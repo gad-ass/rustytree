@@ -10,6 +10,7 @@
 - [Preview](#preview)
 - [Duplicates](#duplicates)
 - [Older versions](#older-versions)
+- [Finding and sparing in "Clean up"](#finding-and-sparing-in-clean-up)
 - [Moving things to the Recycle Bin](#moving-things-to-the-recycle-bin)
 - [Emptying the Recycle Bin](#emptying-the-recycle-bin)
 - [In a tab of rustyfiles](#in-a-tab-of-rustyfiles)
@@ -116,6 +117,10 @@ and in the lists. Hold Space and move, and the preview follows. The arrows go on
 closes it, and so does letting go of a Space that was held for 0.4 seconds, unless that is switched off in the DirectLook settings of that
 rustyfiles. Delete in the preview only leads to the question of RustyTree, and the preview closes when a question opens.
 
+From the tree the preview opens over the middle of the map. From the map it opens over the tree and the edge of the map, in the same place for every
+tile; near that edge it is narrower, so that it does not cover what is pointed at. From a list it opens over the tree. In a window that is too small for
+this it opens in the middle. When you move it or change its size, the next ones open there until RustyTree is closed.
+
 Of numbered files it shows the first. Of a version that is a folder it shows the first frame, the largest film or the largest picture, and of any
 other folder its size and what it holds. What is only in the cloud is not shown, because that would download it.
 
@@ -142,6 +147,8 @@ On the map beside the list the copy that stays is blue, the spare ones are red a
 colour for each file" gives the eight files that would free the most a colour and a number, on the map and in the list. A click on a
 tile opens its group in the list, and the tree has a column with what the duplicates in each folder take. In a narrow window the map is above the
 list, and where that leaves no room for five lines the list is there alone.
+
+In a narrow tree the column with the duplicates goes first, so that the names can be read.
 
 The smallest size can be changed after the search. A larger one only hides the smaller files. For a smaller one only the files not read yet are
 read. "Search again" reads everything anew.
@@ -173,7 +180,8 @@ A group stands under "Check first", sorted by the reason, when something does no
 - the newest one is empty, much smaller or has gaps;
 - an older one was changed after a newer one;
 - all were saved at the same time, or one number is there twice;
-- a folder could not be read.
+- a folder could not be read;
+- it is also in a cloud.
 
 Nothing there is marked by a button, only by hand, and the question before the move says once more what does not fit.
 
@@ -182,11 +190,27 @@ a newest version. Shift and a click do the same for all lines from the one click
 
 Windows, programs and their code are left out here, and so are folders whose name starts with a dot.
 
+## Finding and sparing in "Clean up"
+
+The field over "Older versions" and "Duplicates" lists only what fits all of the words, each anywhere in a name or in the folders around it. The folders
+above the one scanned count only in a word with `\` or `:`. "Mark what was found" and "Unmark what was found" are about these lines alone. The marks and
+the map stay as they are: the map still shows everything, and over the button that moves things stands how many of the marked ones are not in the list now.
+Esc empties the field.
+
+"Never mark in ..." in the right-click menu of a folder, or of a line in these lists, keeps every button away from that folder and all in it. What is
+marked there loses its mark. You can still mark it by hand. Such files have a small shield, and the settings list the folders and let you take them off.
+
+**Folders in a cloud.** What is deleted in a folder that is synced with a cloud is deleted there too, also for the people it is shared with. RustyTree
+knows the folders that a cloud program has registered with Windows, those of OneDrive and Dropbox, and those that Google Drive mirrors, by the hidden
+folders it keeps in them. Any other can be added in the settings. What lies there has a small cloud. No button marks its copies, its older versions stand
+under "Check first", and the question before a move says it. "Leave those out" takes them out of that question.
+
 ## Moving things to the Recycle Bin
 
 Nothing moves without a question. Several things can go after one question: drag them from the tree, the map or a list to the strip at the bottom, or
 use "Collect for the Recycle Bin" in their menu. They stay where they are until you answer, and can be taken out again. What lies in a folder that is
-collected already does not count twice. A scan of another folder, or closing the window, forgets the collection.
+collected already does not count twice. A scan of another folder forgets the collection, unless something of the first one is still on
+its way to the bin; closing the window always does.
 
 What a question, a message or the collection lists can be looked at: Space shows the row under the pointer, and a right click offers the preview, the
 folder, the path, the place in the tree (which closes the question; nothing moves) and "Remove from the list". That one stays where it is and loses its
@@ -208,8 +232,19 @@ When a whole Desktop, Documents, Downloads, Pictures, Videos, Music or OneDrive 
 Right before a duplicate or an older version moves, RustyTree looks whether one that stays is there and unchanged: by its id on the drive, its size and
 the time it was last written, not by reading it once more. A program that changes a file and sets the old time again would not be noticed.
 
-While files go, the tree, the map and the lists follow, and Stop leaves the rest where it is. Afterwards RustyTree looks whether the bin has that very
-item; when that cannot be seen, it says so.
+While files go, the tree, the map and the lists follow. A line at the top of every view and of the first screen says what goes and how far it is. You can
+scan another folder meanwhile: "Show" in that line leads back to the list, and "Back to ..." to where you were. Neither needs a new scan, unless that one had
+not been finished.
+
+More lists can be sent off in the meantime. They go one after another, and each is looked at anew before it begins. "Waiting" shows them, and each can be
+taken out. Only what is on its way is locked: it has a small clock in the place of its box, and it never counts as the version or the copy that stays. Stop
+leaves the rest where it is, and what was not moved is marked again. When a list is through, the line says what was moved; "Why?" gives the reason for each
+thing that was not.
+
+Closing the window while a list is on its way asks whether to finish in the background or to stop. A tab of rustyfiles closes without that
+question, and what had not been moved by then stays where it is.
+
+Afterwards RustyTree looks whether the bin has that very item; when that cannot be seen, it says so.
 
 The bin is Windows' own. What Windows does with it later, and what another program changes during the move, is not in RustyTree's hands.
 

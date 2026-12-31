@@ -14,10 +14,23 @@ New
 - The map can be coloured by age: "Age" beside "Size", blue for new and red for old, with how much there is of each age under the map. A click on an age leaves only what is as old or older in colour. Two more views are beside it: "Old and large", and "Sleeping folders" in which no file changed for half a year.
 - The map of "Clean up" shows what could go: the older versions, with how much each folder would free, or all versions by age; the copy that stays in blue and the spare ones in red, or a colour and a number for each file with copies. The usual colours are beside it.
 - "Mark all but the original" keeps the copy that was created first, and one in Downloads only when there is no other. It is also what a box of a group marks until another button is pressed.
+- While things move to the Recycle Bin, a line at the top of every view says what goes, how far it is and about how long it still takes. "Show" leads back to the list it was chosen in, as you left it.
+- More can be sent to the Recycle Bin meanwhile, also from another folder. The lists go one after another, and each can be taken out again. What was not moved is said, with the reasons under "Why?".
+- Closing the window while a list is on its way asks first: "Finish in background" or "Stop".
+- A field over "Older versions" and "Duplicates" finds names and folders in the list. What was found can be marked and unmarked at once. What is marked but not in the list now stays marked, and a line over the button below says how many those are.
+- "Never mark in ..." in the right-click menu keeps the buttons of "Clean up" away from a folder. The settings list these folders.
+- What is also in OneDrive, Dropbox, Google Drive or another cloud has a small cloud in the lists. The question before a move says that it is deleted there too, and can leave it out. A folder that RustyTree does not know as one of these can be added in the settings.
 
 Changed
 - New settings begin with colours by size. Settings saved before stay as they are.
 - The buttons over "Older versions" stay in their places when another number of versions is kept.
+- Older versions in a folder that is synced with a cloud stand under "Check first", and no button marks copies in such a folder.
+- The preview has a steady place: from the tree over the map, from the map over the tree. Where you move it, the next ones open too, until RustyTree is closed.
+- Duplicates are found sooner on an SSD, and so are older versions and changes in a large scan.
+- A long list goes to the Recycle Bin faster.
+- The map moves with less work when it has thousands of tiles.
+- In a small window the lists of "Clean up" come before the map: where it would leave less than five lines, the list is there alone.
+- In a narrow tree the column "Duplicates" goes first, and the names have its room.
 - The program is about 15% smaller.
 - The question about the download for the preview begins with what is downloaded, and says how much it takes on the disk: about 109 MB.
 - When that download fails because of the network or of GitHub, the message says what happened and what to do, with a button to the page of rustyfiles.
@@ -25,6 +38,9 @@ Changed
 Fixed
 - Without rustyfiles, an open window follows at once when Windows changes between light and dark.
 - Without rustyfiles, "Scan with RustyTree" in the menu of folders went on opening the old version after a newer one was started. Now the newer one takes the entry over.
+- With Space held, the preview missed some of the files pointed at. Now it goes to every one.
+- The small tiles of the map flickered while a large drive was read.
+- "Show in folder" on a folder opened it. Now it is selected in the folder around it, as a file is.
 
 ## 2612.30.1 (30 December 2026)
 
