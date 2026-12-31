@@ -22,7 +22,7 @@ Pick a drive or a folder and the map fills while it is being read. Click a tile 
 
 ### Look at a file before you decide
 
-Point at something and press Space. Keep Space held and move on, and the preview follows. This part needs rustyfiles 1.3.3 or later. If you do not have it, RustyTree offers to download the official portable one for the preview (about 48 MB).
+Point at something and press Space. Keep Space held and move on, and the preview follows. This part needs rustyfiles 1.3.3 or later. If you do not have it, RustyTree offers to download the official portable one for the preview (about 45 MB, and about 109 MB on the disk).
 
 ![Space held over a list of pictures and a film: the preview changes with the pointer](docs/pictures/preview.gif)
 

@@ -60,6 +60,11 @@ pub fn size(b: u64) -> String {
     if u == 0 || v >= 99.95 { format!("{v:.0} {unit}") } else { format!("{} {unit}", decimal(v)) }
 }
 
+/// Something that is only known roughly, in whole MB.
+pub fn about(b: u64) -> String {
+    format!("{} {}", b >> 20, units()[2])
+}
+
 pub fn count(n: u64) -> String {
     let s = n.to_string();
     // (these write four digits together)

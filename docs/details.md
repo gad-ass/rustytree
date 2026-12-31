@@ -123,6 +123,8 @@ RustyTree is a window of its own, with the whole folder tree, a map deeper than 
 
 **Updates** come through rustyfiles: a new version shows in the same list, with an Update button. It also works while RustyTree is open; the open window stays the old version until you close it. The version you have is at the bottom of RustyTree's settings, with "What's new" beside it: the list of changes, also in [CHANGELOG.md](../CHANGELOG.md).
 
+RustyTree does not look for new versions by itself. Without rustyfiles, "Releases page" beside the version opens [the list of releases](https://github.com/gad-ass/rustytree/releases) in your browser: download the new zip there and unpack it.
+
 The other files of a release are not needed for this: each `.sha256` file holds the checksum of its zip, to check the download with, and `rustytree-256.png` is the program's picture for the add-on list.
 
 When RustyTree opens for the first time, it asks whether folders and drives should get "Scan with RustyTree" in their right-click menu. Later the same switch is at the bottom of the settings.

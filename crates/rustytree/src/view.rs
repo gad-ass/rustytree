@@ -47,6 +47,8 @@ use crate::Args;
 /// So long the map keeps its places while files go to the bin.
 const MAP_RESTS: Duration = Duration::from_secs(2);
 const ROW: f32 = 30.;
+/// Where newer versions are. Only a click goes there: this program never looks for them by itself.
+const RELEASES: &str = "https://github.com/gad-ass/rustytree/releases";
 
 /// Why an entry has no box.
 fn needed() -> &'static str {
@@ -140,6 +142,8 @@ enum Over {
     Problem(Said),
     /// Whether the preview is fetched, because no rustyfiles is here.
     GetPreview,
+    /// It could not be fetched, because of the network or of GitHub: why, with a way to its page.
+    NotFetched(&'static str),
     /// What was collected for the bin, with a way to take it out again.
     Basket,
     /// It is being looked at whether the bin takes all of that, and then whether it goes.
@@ -162,7 +166,7 @@ enum Over {
 impl Over {
     /// Enter closes it: "OK" under a message, and "Cancel" under a question before the bin, never what the question is about.
     fn enter_closes(&self) -> bool {
-        matches!(self, Over::Problem(_) | Over::Check(..) | Over::Delete(..) | Over::DeleteNumbered(_) | Over::Hidden(..) | Over::DeleteCopies(..) | Over::CheckOlder | Over::DeleteOlder(_)
+        matches!(self, Over::Problem(_) | Over::NotFetched(_) | Over::Check(..) | Over::Delete(..) | Over::DeleteNumbered(_) | Over::Hidden(..) | Over::DeleteCopies(..) | Over::CheckOlder | Over::DeleteOlder(_)
             | Over::CheckBasket | Over::DeleteBasket(_) | Over::EmptyBin(..) | Over::Forget(..))
     }
 
@@ -858,6 +862,16 @@ impl View {
                 }
             }
         }).detach();
+        // without rustyfiles' look the window is as light or dark as Windows, also when that changes; Windows tells it
+        if !matches!(a.theme.as_deref(), Some("light" | "dark" | "black")) {
+            cx.observe_window_appearance(window, |v, window, cx| {
+                let dark = rf_ui::theme::dark(window.appearance());
+                if v.look_time.is_none() && v.look.dark != dark {
+                    let l = Look { language: v.look.language.clone(), ..Look::plain(dark) };
+                    v.wear(l, window, cx);
+                }
+            }).detach();
+        }
         // rustyfiles writes its look anew when it changes: looked at now and then, off this thread
         cx.spawn_in(window, async move |this, cx| {
             loop {
@@ -883,11 +897,8 @@ impl View {
                     if let Some(code) = &v.lang {
                         l.language = code.clone();
                     }
-                    set_language(&v.settings, &l);
-                    set_theme(&l, cx);
-                    v.glass = lay_material(&l, window);
-                    (v.look, v.look_time) = (l, Some(time));
-                    window.refresh();
+                    v.look_time = Some(time);
+                    v.wear(l, window, cx);
                 });
                 if done.is_err() {
                     return;
@@ -895,6 +906,15 @@ impl View {
             }
         }).detach();
         v
+    }
+
+    /// Another look, while the window is open.
+    fn wear(&mut self, l: Look, window: &mut Window, cx: &mut Context<Self>) {
+        set_language(&self.settings, &l);
+        set_theme(&l, cx);
+        self.glass = lay_material(&l, window);
+        self.look = l;
+        window.refresh();
     }
 
     fn read_menu(&self, cx: &mut Context<Self>) {
@@ -2009,16 +2029,18 @@ impl View {
             let r = cx.background_spawn(async move { fetch::fetch(&f, crate::preview::fits) }).await;
             let _ = this.update(cx, |v, cx| {
                 v.fetching = None;
+                let sorry = |p| Over::Problem(Said::new(Tone::Error, say("Error"), p));
                 let problem = match r {
                     Ok(()) => None,
                     Err(Bad::Stopped) => return cx.notify(),
-                    Err(Bad::NoServer) => Some(say("couldn't connect to the server").to_string()),
-                    Err(Bad::Damaged(what)) => Some(say("The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})").replace("{what}", &what)),
-                    Err(Bad::Other(e)) => Some(e),
+                    Err(Bad::NoServer) => Some(Over::NotFetched(say("RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page."))),
+                    Err(Bad::Refused) => Some(Over::NotFetched(say("GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page."))),
+                    Err(Bad::Damaged(what)) => Some(sorry(say("The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})").replace("{what}", &what))),
+                    Err(Bad::Other(e)) => Some(sorry(e)),
                 };
                 // (not over a question that came up meanwhile)
                 match problem {
-                    Some(p) => v.over = Some(Over::Problem(Said::new(Tone::Error, say("Error"), p))),
+                    Some(p) => v.over = Some(p),
                     None if v.over.is_none() && v.preview.shown().is_none() => v.look_inside(false, cx),
                     None => {}
                 }
@@ -5292,7 +5314,10 @@ impl View {
                 .child(self.button("defaults", Some(I::RotateCcw), say("Reset to defaults"), true).on_click(cx.listener(|v, _, _, cx| v.set(|s| s.choose_as(Settings::default()), cx))))
                 .child(self.button("undo", Some(I::Undo2), say("Undo"), !self.before.is_empty())
                     .tooltip(Self::tip(format!("{} (Ctrl+Z)", say("Undo")))).on_click(cx.listener(|v, _, _, cx| v.undo(cx)))))
-            .child(h_flex().pt(px(6.)).justify_between().child(div().text_color(l.ink3).text_size(self.px(12.)).child(concat!("RustyTree ", env!("CARGO_PKG_VERSION"))))
+            .child(h_flex().pt(px(6.)).justify_between()
+                .child(h_flex().flex_wrap().gap(px(6.)).min_w_0().text_color(l.ink3).text_size(self.px(12.)).child(concat!("RustyTree ", env!("CARGO_PKG_VERSION")))
+                    .when(!self.admin, |d| d.child("·").child(div().id("releases").cursor_pointer().text_color(l.accent).hover(|s| s.underline()).child(say("Releases page"))
+                        .tooltip(Self::tip(RELEASES)).on_click(cx.listener(|_, _, _, cx| cx.background_spawn(async { win::open_page(RELEASES) }).detach())))))
                 .child(self.button("news", Some(I::Sparkles), say("What's new"), true).on_click(cx.listener(|v, _, _, cx| v.show_news(cx)))));
         // (the bar says that there is more below)
         self.panel().id("options").relative().w(self.px(420.)).max_h(relative(0.94))
@@ -5470,9 +5495,11 @@ impl View {
                 Card { text: vec![how, say("You can change this in the settings at any time.").into()], main: Some((say("Yes, turn it on"), false)), ..Card::new(Tone::Info, say("Add RustyTree to the menu of folders?"), say("Not now")) }
             }
             Over::GetPreview => {
-                let how = say("Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.").replace("{size}", &text::size(fetch::ABOUT));
-                Card { text: vec![no_program_words().into(), how], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
+                let what = say("For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.")
+                    .replace("{size}", &text::about(fetch::ABOUT)).replace("{disk}", &text::about(fetch::UNPACKED));
+                Card { text: vec![what, say("If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.").into()], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
             }
+            Over::NotFetched(why) => Card { text: vec![(*why).into()], main: Some((say("Releases page"), false)), ..Card::new(Tone::Warning, say("Preview (Space)"), "OK") },
             Over::Problem(p) => {
                 let text = if p.text.is_empty() { Vec::new() } else { vec![p.text.clone()] };
                 Card { text, list: (!p.rows.is_empty()).then(|| List::of(p.rows.clone())), ..Card::new(p.tone, p.title.clone(), "OK") }
@@ -5505,6 +5532,10 @@ impl View {
                 self.do_menu(cx, |label| win::answer_menu(true, label));
             }
             Some(Over::GetPreview) => self.get_preview(cx),
+            Some(Over::NotFetched(_)) => {
+                self.close_over(cx);
+                cx.background_spawn(async { win::open_page(fetch::PAGE) }).detach();
+            }
             _ => {}
         }
     }
@@ -5951,7 +5982,7 @@ mod tests {
     #[test]
     fn the_line_of_a_group_is_nothing_that_can_be_deleted_and_enter_never_says_yes() {
         assert_eq!([target(Some(4), false), target(Some(4), true), target(None, false)], [Some(4), None, None]);
-        assert!([Over::Problem(Said::new(Tone::Info, "x", "")), Over::Hidden(1, 1, 1), Over::DeleteCopies(1, 1, None, Rc::default()), Over::CheckOlder, Over::CheckBasket, Over::EmptyBin(None, recycle::Held::default(), false)].iter().all(Over::enter_closes));
+        assert!([Over::Problem(Said::new(Tone::Info, "x", "")), Over::NotFetched("x"), Over::Hidden(1, 1, 1), Over::DeleteCopies(1, 1, None, Rc::default()), Over::CheckOlder, Over::CheckBasket, Over::EmptyBin(None, recycle::Held::default(), false)].iter().all(Over::enter_closes));
         assert!(![Over::Settings, Over::Basket, Over::First, Over::GetPreview].iter().any(Over::enter_closes));
     }
 

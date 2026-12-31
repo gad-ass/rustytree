@@ -20,12 +20,15 @@ use std::time::Duration;
 use windows_sys::Win32::Networking::WinHttp::*;
 use windows_sys::Win32::Security::Cryptography::{BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_SHA256_ALGORITHM, BCryptCloseAlgorithmProvider, BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash, BCryptHashData, BCryptOpenAlgorithmProvider};
 
-/// About so much is fetched: said in the question, before anything is asked of the network.
-pub const ABOUT: u64 = 46 << 20;
+/// About so much is fetched, and so much it takes on the disk: said in the question, before anything is asked of the network.
+pub const ABOUT: u64 = 45 << 20;
+pub const UNPACKED: u64 = 109 << 20;
 /// No release was ever near it: whatever is larger is not what was meant.
 const MOST: u64 = 300 << 20;
 const NEWEST: &str = "https://api.github.com/repos/gelenmedya/rustyfiles/releases/latest";
 const FROM: &str = "https://github.com/gelenmedya/rustyfiles/releases/download/";
+/// Where the user finds it, when this program could not fetch it.
+pub const PAGE: &str = "https://github.com/gelenmedya/rustyfiles/releases";
 const FILE: &str = if cfg!(target_arch = "aarch64") { "rustyfiles-win-arm64-Portable.zip" } else { "rustyfiles-win-Portable.zip" };
 
 /// How far it is, for the window; and its Stop.
@@ -70,6 +73,8 @@ impl Fetch {
 pub enum Bad {
     Stopped,
     NoServer,
+    /// GitHub answers, but does not give it out for now.
+    Refused,
     /// Not the file that was promised.
     Damaged(String),
     Other(String),
@@ -82,6 +87,15 @@ impl From<io::Error> for Bad {
             Some(12_000..=12_999) => Bad::NoServer,
             _ => Bad::Other(e.to_string()),
         }
+    }
+}
+
+/// What a server's answer other than "here it is" means.
+fn no(host: &str, code: u32) -> Bad {
+    match code {
+        // (too many were asked for from this address, which GitHub also says with 403; or something is broken there)
+        403 | 429 | 500..=599 => Bad::Refused,
+        _ => Bad::Other(format!("{host}: HTTP {code}")),
     }
 }
 
@@ -299,7 +313,7 @@ fn get(url: &str, part: Part) -> Result<(), Bad> {
         let (mut code, mut n) = (0u32, 4u32);
         ok(WinHttpQueryHeaders(r.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, null(), (&raw mut code).cast(), &mut n, null_mut()))?;
         if code != 200 {
-            return Err(Bad::Other(format!("{host}: HTTP {code}")));
+            return Err(no(host, code));
         }
         let mut some = vec![0u8; 1 << 16];
         loop {
@@ -338,6 +352,17 @@ mod tests {
     #[test]
     fn a_sum_is_the_known_one() {
         assert_eq!(sum_of(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+
+    #[test]
+    fn a_server_that_is_away_or_refuses_is_told_from_other_errors() {
+        // (no name found, no connection, too slow)
+        for e in [12_007, 12_029, 12_002] {
+            assert_eq!(Bad::from(io::Error::from_raw_os_error(e)), Bad::NoServer);
+        }
+        assert!([403, 429, 500, 503].iter().all(|&c| no("api.github.com", c) == Bad::Refused));
+        assert_eq!(no("api.github.com", 404), Bad::Other("api.github.com: HTTP 404".into()));
+        assert!(matches!(Bad::from(io::Error::from_raw_os_error(112)), Bad::Other(_)), "a full disk is no matter of the server");
     }
 
     #[test]
