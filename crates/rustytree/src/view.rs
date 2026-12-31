@@ -826,6 +826,16 @@ impl View {
                 }
             }
         }).detach();
+        // without rustyfiles' look the window is as light or dark as Windows, also when that changes; Windows tells it
+        if !matches!(a.theme.as_deref(), Some("light" | "dark" | "black")) {
+            cx.observe_window_appearance(window, |v, window, cx| {
+                let dark = rf_ui::theme::dark(window.appearance());
+                if v.look_time.is_none() && v.look.dark != dark {
+                    let l = Look { language: v.look.language.clone(), ..Look::plain(dark) };
+                    v.wear(l, window, cx);
+                }
+            }).detach();
+        }
         // rustyfiles writes its look anew when it changes: looked at now and then, off this thread
         cx.spawn_in(window, async move |this, cx| {
             loop {
@@ -851,11 +861,8 @@ impl View {
                     if let Some(code) = &v.lang {
                         l.language = code.clone();
                     }
-                    set_language(&v.settings, &l);
-                    set_theme(&l, cx);
-                    v.glass = lay_material(&l, window);
-                    (v.look, v.look_time) = (l, Some(time));
-                    window.refresh();
+                    v.look_time = Some(time);
+                    v.wear(l, window, cx);
                 });
                 if done.is_err() {
                     return;
@@ -863,6 +870,15 @@ impl View {
             }
         }).detach();
         v
+    }
+
+    /// Another look, while the window is open.
+    fn wear(&mut self, l: Look, window: &mut Window, cx: &mut Context<Self>) {
+        set_language(&self.settings, &l);
+        set_theme(&l, cx);
+        self.glass = lay_material(&l, window);
+        self.look = l;
+        window.refresh();
     }
 
     fn read_menu(&self, cx: &mut Context<Self>) {
