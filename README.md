@@ -2,7 +2,7 @@
 
 RustyTree shows what takes up the space on a Windows drive or in a folder: the folder tree on one side, a map on the other. A bigger file is a bigger tile.
 
-![The folder tree, and beside it the map: videos red, pictures purple](docs/pictures/map.png)
+![The folder tree, and beside it the map coloured by file type: videos red, pictures purple, archives orange, documents green, code light blue, programs blue](docs/pictures/map.png)
 
 *The pictures show demo files and drives; their names and sizes are made up.*
 

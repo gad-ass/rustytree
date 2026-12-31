@@ -61,7 +61,7 @@ is opened or scrolled for it.
 Tiles are coloured by size (at the start, green to red), by file type, by how much of its folder a file takes or by depth. Files of 1% of the
 scan or more have a frame, which can be switched off. Small files can be drawn one by one or as one tile.
 
-![The map coloured by file type: videos red, pictures purple](pictures/map.png)
+![The map coloured by file type: videos red, pictures purple, archives orange, documents green, code light blue, programs blue](pictures/map.png)
 
 There are lists of the largest files and of the file types. A click on a type shows only its files, and a second click shows all again.
 
