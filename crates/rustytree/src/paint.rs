@@ -1,5 +1,6 @@
 //! Drawing the map: some thousand rectangles and the names that fit, straight into the window (an element for each would be slow).
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -158,6 +159,8 @@ pub struct Map {
     pub marked: Option<Marked>,
     /// The colours say what changed since an earlier scan.
     pub changes: bool,
+    /// The colour of each tile, reckoned once: for each the tree is asked, and on the way a map is drawn many times in the same colours.
+    pub colors: Rc<OnceCell<Vec<Hsla>>>,
 }
 
 /// More than before, less than before, and as it was.
@@ -318,7 +321,7 @@ impl Map {
         let high = 16. * self.look.text;
         let line = px(high);
         // every rectangle first, then every text: the renderer draws each kind in one go
-        let mut colors = Vec::with_capacity(m.tiles.len());
+        let colors = self.colors.get_or_init(|| m.tiles.iter().map(|t| fade(self.color(t, largest), self.is_marked(t))).collect());
         {
             let gone = |above: bool, window: &mut Window| {
                 let Some((f, at)) = way.filter(|(f, _)| f.gone_above() == above) else { return };
@@ -336,13 +339,11 @@ impl Map {
                 }
             };
             gone(false, window);
-            for (i, t) in m.tiles.iter().enumerate() {
-                let marked = self.is_marked(t);
-                let c = fade(self.color(t, largest), marked);
-                colors.push(c);
+            for (i, (t, &c)) in m.tiles.iter().zip(colors).enumerate() {
                 if !drawn(i) {
                     continue;
                 }
+                let marked = self.is_marked(t);
                 let (rect, seen) = place(i, t);
                 let round = s.round.min(rect.w * 0.13).min(rect.h * 0.13);
                 // (a fine edge on every tile that has room for one; on the smallest it would be a net over the map)
@@ -380,7 +381,7 @@ impl Map {
             gone(true, window);
         }
         let words = way.map_or(1., |(f, at)| f.words(at));
-        for (i, (t, c)) in m.tiles.iter().zip(colors).enumerate() {
+        for (i, (t, &c)) in m.tiles.iter().zip(colors).enumerate() {
             // (the words are those of the new place, so that they are cut once and not in every frame; they are there once they fit)
             let r = &t.rect;
             // (asked first: of some thousand tiles most are too small for words)

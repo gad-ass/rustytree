@@ -478,6 +478,8 @@ pub struct View {
     model_area: (f32, f32),
     /// The tiles are on their way to the model's places.
     flow: Option<Rc<Flow>>,
+    /// The map as it was drawn last, while its tiles are on their way.
+    on_way: RefCell<Option<Rc<Map>>>,
     /// The folder that `model` shows.
     model_view: NodeId,
     asking: bool,
@@ -701,6 +703,7 @@ impl View {
             model: Rc::default(),
             model_area: (0., 0.),
             flow: None,
+            on_way: RefCell::default(),
             model_view: 0,
             asking: false,
             again: false,
@@ -4058,7 +4061,14 @@ impl View {
             }
             _ => None,
         };
-        let map = Rc::new(Map { model: self.model.clone(), tree: tree.clone(), settings: self.settings.clone(), look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked, changes: self.tab == Tab::Changes });
+        let mut map = Map { model: self.model.clone(), tree: tree.clone(), settings: self.settings.clone(), look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked, changes: self.tab == Tab::Changes, colors: Rc::default() };
+        // (the frame before, while the tiles are on their way: this one has its colours)
+        let mut on_way = self.on_way.borrow_mut();
+        if let Some(last) = on_way.as_ref().filter(|l| l.is_same(&map)) {
+            map.colors = last.colors.clone();
+        }
+        let map = Rc::new(map);
+        *on_way = self.flow.is_some().then(|| map.clone());
         let tiles = if self.flow.is_some() {
             let map = map.clone();
             canvas(|_, _, _| {}, move |b, _, window, cx| map.paint(b, window, cx)).absolute().size_full().into_any_element()
