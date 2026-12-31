@@ -23,7 +23,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows_core::{HRESULT, PCWSTR, Ref, implement};
 use windows_sys::core::GUID;
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SHARING_VIOLATION, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_DWORD, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW};
 use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_SkyDrive, FOLDERID_Videos, FOLDERID_LocalAppData, FOLDERID_LocalAppDataLow, FOLDERID_Profile, FOLDERID_ProgramData, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86, FOLDERID_Public, FOLDERID_RoamingAppData, FOLDERID_UserProfiles, FOLDERID_Windows, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND, SHEmptyRecycleBinW, SHGetKnownFolderPath, SHQUERYRBINFO, SHQueryRecycleBinW};
@@ -783,7 +783,7 @@ impl Run {
         let mut bins = if first { None } else { self.bins.take() };
         let now = check_by(asked, &mut bins, Some(self)).ok();
         self.bins = bins;
-        // (Windows tries a file that is open elsewhere for a second: the others do not wait for that)
+        // (Windows tries a file that is open elsewhere for a second, and one that fails ends the go of the others)
         now.filter(|c| !is_held(&c.path))
     }
 
@@ -1205,15 +1205,15 @@ fn is_as_it_was(p: &Path, asked: &Checked) -> bool {
     is_same(p, asked) && (asked.dir || look_after(asked) == After::Whole)
 }
 
-/// Whether another program has it open and does not let it be deleted.
+/// Whether it cannot be opened to be deleted: another program has it open, or it is not allowed. (Where the folder allows it, the
+/// engine can still take it.)
 fn is_held(p: &Path) -> bool {
     let w = wide(literal(p));
     let h = unsafe { CreateFileW(w.as_ptr(), DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, null(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, null_mut()) };
     if h != INVALID_HANDLE_VALUE {
         unsafe { CloseHandle(h) };
-        return false;
     }
-    std::io::Error::last_os_error().raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)
+    h == INVALID_HANDLE_VALUE
 }
 
 /// Is it in the Recycle Bin of its drive, and the same item? (On one NTFS drive a move keeps the id.)
@@ -1972,7 +1972,6 @@ mod tests {
         assert!(!is_there(&empty), "an empty folder is no version");
     }
 
-    /// The case of the report: a file larger than the bin. It is sparse, takes no room, and never reaches Windows' engine.
     /// Each of them has room, all of them together have not: not one goes with the others.
     #[test]
     fn files_that_are_too_much_together_do_not_go_together() {
@@ -2002,6 +2001,7 @@ mod tests {
         assert!(run.recycle_many(&list, &mut |_| panic!("nothing goes")).is_empty() && files.iter().all(|f| f.exists()));
     }
 
+    /// The case of the report: a file larger than the bin. It is sparse, takes no room, and never reaches Windows' engine.
     #[test]
     fn a_file_larger_than_the_bin_stays() {
         let t = Temp::new("large");

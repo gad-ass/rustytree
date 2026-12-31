@@ -1051,7 +1051,14 @@ impl<'a, H: Hand> Steps<'a, H> {
 
 impl<H: Hand> Way for Steps<'_, H> {
     fn one(&self, i: usize) -> Result<(), No> {
-        self.hand.one(self.list[i].size, &self.list[i].file)
+        // (it may have waited for others since it was looked at: what stays can be gone by now, or this one written to)
+        self.still(i)?;
+        self.still_all(i)?;
+        let s = &self.list[i];
+        if s.of.frames.is_empty() && !self.hand.same(s.all, s.of) {
+            return Err(No::Changed);
+        }
+        self.hand.one(s.size, &s.file)
     }
     fn still(&self, i: usize) -> Result<(), No> {
         let s = &self.list[i];
@@ -1821,6 +1828,42 @@ mod tests {
         // one of those to go changed: only that one is left
         let m = run(&|c| c.node != 1);
         assert!(m.gone == [2] && m.left == [(1, No::Changed)] && m.freed == 10);
+    }
+
+    /// The copy that stays is there when a file's turn comes, and gone a moment later, before the file is sent.
+    #[test]
+    fn a_file_that_goes_alone_after_all_is_looked_at_once_more() {
+        // 1: goes, 2: stays. `late`: what is no longer as it was read once the engine had its turn, or right after the first look.
+        struct Hands { late: NodeId, together: bool, asked: Cell<usize>, over: Cell<bool>, sent: RefCell<Vec<NodeId>> }
+        impl Hand for Hands {
+            fn same(&self, _: u64, c: &Copy) -> bool {
+                if c.node != self.late {
+                    return true;
+                }
+                self.asked.set(self.asked.get() + 1);
+                if self.together { !self.over.get() } else { self.asked.get() < 2 }
+            }
+            fn one(&self, _: u64, c: &Copy) -> Result<(), No> {
+                self.sent.borrow_mut().push(c.node);
+                Ok(())
+            }
+            fn look(&self, size: u64, c: &Copy, _: bool) -> Option<Checked> {
+                self.together.then(|| Checked::for_tests(PathBuf::from(format!("{}", c.node)), c.id, size))
+            }
+            // (the engine ended before it got to any)
+            fn many(&self, list: &[Checked], _: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+                self.over.set(true);
+                list.iter().map(|_| None).collect()
+            }
+        }
+        let group = |a: NodeId, b: NodeId| (Group { size: 10, files: vec![copy(a, 0), copy(b, 0)] }, HashSet::from([a]));
+        let list = [group(1, 2), group(3, 4)];
+        for (late, together, no) in [(2, false, No::Last), (2, true, No::Last), (1, false, No::Changed), (1, true, No::Changed)] {
+            let (m, hand) = (Moving::of(2), Hands { late, together, asked: Cell::new(0), over: Cell::new(false), sent: RefCell::default() });
+            let r = move_by(&list, &m, &hand);
+            assert_eq!((r.gone, hand.sent.take(), hand.over.get()), (vec![3], vec![3], together), "{late} {together}");
+            assert_eq!((r.left, m.done()), (vec![(1, no)], 2));
+        }
     }
 
     #[test]
