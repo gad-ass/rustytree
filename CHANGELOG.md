@@ -5,10 +5,21 @@ The newest version comes first. A version's number is its date: year and month, 
 ## 2612.31.1 (31 December 2026)
 
 New
+- The first screen shows all your drives by size, with what is used and free. Click one to scan it.
 - RustyTree remembers its last scans of a folder and shows what grew since: the tab "Changes" lists what is new, larger, smaller or gone, the map colours it, the tree has a column for it, and the line at the bottom says how much it is. The scans stay on this computer. A switch in the settings turns it off, and a button there forgets them.
 - What a question, a message or "Collect for the Recycle Bin" lists can be looked at: Space shows the row under the pointer, and a right click has the preview, the folder, the path and the place in the tree.
 - "Remove from the list" in that menu leaves one thing out of what goes to the Recycle Bin, without starting again.
 - The disk usage button of a drive on Home of rustyfiles can open RustyTree in a tab, in a rustyfiles whose tabs can show add-ons. The switch is in the settings, under "rustyfiles", and is off until you turn it on. Made by Youssef Ayman (@ELJoOker2004).
+- "Releases page" beside the version in the settings opens the list of newer versions in the browser. RustyTree still never looks for them by itself.
+
+Changed
+- The program is about 20% smaller.
+- The question about the download for the preview begins with what is downloaded, and says how much it takes on the disk: about 109 MB.
+- When that download fails because of the network or of GitHub, the message says what happened and what to do, with a button to the page of rustyfiles.
+
+Fixed
+- Without rustyfiles, an open window follows at once when Windows changes between light and dark.
+- Without rustyfiles, "Scan with RustyTree" in the menu of folders went on opening the old version after a newer one was started. Now the newer one takes the entry over.
 
 ## 2612.30.1 (30 December 2026)
 

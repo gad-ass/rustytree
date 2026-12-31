@@ -12,6 +12,7 @@ RustyTree is a window of its own, with the whole folder tree, a map deeper than 
 ## Everything it does
 
 - **Tree and map together.** The bigger the file, the bigger the tile. Click a tile and the tree opens at that file. Double-click to look at one folder alone.
+- **All drives at the start.** The first screen lists every drive and shows them by size, with what is used and what is free; one with less than a tenth free is marked. A click starts the scan, and so do Tab, the arrows and Enter.
 - **You watch it while it scans**, and can stop at any time. No administrator rights needed.
 - **Filter.** Type `ext:zip`, `kind:video`, `size:>1gb`, `date:<2024`, `*.rar *.zip` or a part of a name, or pick from a list of ready ones. The map, the tree and the lists then show and count only what matches. Two file types mean "or"; different conditions mean "and". A folder that holds more than the filter shows is not deleted.
 - **Look before you delete.** Space shows what is under the pointer, without a click, in the preview of rustyfiles: pictures, films, PDFs, texts, what is inside an archive. Hold it and move, and the preview follows. The arrows go on to the next one in the list, Space or Esc closes it, and Delete there asks the same question as in RustyTree. It needs rustyfiles 1.3.3 or later: the one that started RustyTree, an installed one, or one that is running.
@@ -24,7 +25,7 @@ RustyTree is a window of its own, with the whole folder tree, a map deeper than 
 - **What changed since the last scan.** RustyTree remembers its last scans of a folder. After the next one the tab "Changes" lists what is new, larger, smaller or gone, the largest change first, the map colours the same (red for more, green for less), and the tree has a column with it. The line at the bottom says how much came since the last scan. An older scan can be chosen instead.
 - **Careful deleting.** Only to the Recycle Bin, and only after asking. It first checks that the bin has room for the item. On network drives, memory sticks and anything else it cannot be sure about, it refuses and tells you why. Windows' own folders are never offered. While files go, the tree, the map and the lists follow, and Stop leaves the rest where it is.
 - **Your look.** It follows rustyfiles' theme, accent colour, font, text size and glass.
-- **49 languages**, the ones of rustyfiles, also from right to left. 110 of the 269 texts are rustyfiles' own; the other 159 were translated by machine and not checked by speakers. Corrections are welcome.
+- **49 languages**, the ones of rustyfiles, also from right to left. 110 of the 275 texts are rustyfiles' own; the other 165 were translated by machine and not checked by speakers. Corrections are welcome.
 
 ## The finer points
 
