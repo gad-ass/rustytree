@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{AnimationExt, AnyElement, App, Bounds, ClickEvent, ClipboardItem, Context, Div, DragMoveEvent, Entity, FocusHandle, FontWeight, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, NavigationDirection, Pixels,
+use gpui::{AnimationExt, AnyElement, App, Bounds, ClickEvent, ClipboardItem, Context, Div, DragMoveEvent, Entity, FocusHandle, FontWeight, HoverListenerMode, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, NavigationDirection, Pixels,
     Point, ScrollHandle, ScrollStrategy, SharedString, Stateful, StyleRefinement, UniformListScrollHandle, Window, WindowBackgroundAppearance, canvas, div, px, relative, uniform_list};
 use rf_ui::input::{Input, InputEvent, InputState};
 use rf_ui::scrollbar::{Scrollbar, ScrollbarMode};
@@ -531,6 +531,8 @@ pub struct View {
     looked_at: Option<(NodeId, bool)>,
     /// An arrow key was pressed after the pointer last moved, and where that was: then Space means what is chosen.
     by_keys: bool,
+    /// Space was the last key: what is under the pointer stays so meanwhile.
+    by_space: bool,
     pointer_was: Point<Pixels>,
     preview: Preview,
     /// The preview is on its way from the network.
@@ -741,6 +743,7 @@ impl View {
             only_gone: false,
             looked_at: None,
             by_keys: false,
+            by_space: false,
             pointer_was: Point::default(),
             preview,
             fetching: None,
@@ -1388,7 +1391,7 @@ impl View {
             // (it is nowhere: a click shows where it was. Nothing can be done with it, and it has no menu.)
             return Some(row.on_click(cx.listener(move |v, _, _, cx| v.pick(around, false, cx))));
         }
-        let row = row.on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, false, *on, cx))).on_click(cx.listener(move |v, _, _, cx| v.pick(n, false, cx)))
+        let row = row.hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, false, *on, cx))).on_click(cx.listener(move |v, _, _, cx| v.pick(n, false, cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| {
                 v.open_menu(n, false, e.position, true, cx);
                 v.in_list = true;
@@ -2919,6 +2922,12 @@ impl View {
         !lit.is_empty() && (lit.contains(&n) || self.model.totals.piles().around(tree, n).is_some_and(|n| lit.contains(&n)))
     }
 
+    /// After a key nothing counts as pointed at until the pointer moves, and a held key is pressed again and again: with Space held
+    /// the preview would lose what the pointer rests on. So for Space it still counts.
+    fn hover_mode(&self) -> HoverListenerMode {
+        if self.by_space && !self.by_keys { HoverListenerMode::InputModalityIndependent } else { HoverListenerMode::InputModalityAware }
+    }
+
     /// The pointer comes to a row of the tree or a line of the list, or leaves it.
     fn point_at(&mut self, n: NodeId, alone: bool, on: bool, cx: &mut Context<Self>) {
         // (the next one may say so before this one is left)
@@ -3472,6 +3481,7 @@ impl View {
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &e.keystroke;
+        self.by_space = k.key == "space";
         // (what is carried goes nowhere)
         if k.key == "escape" && self.carrying.take().is_some() {
             cx.stop_active_drag(window);
@@ -3922,7 +3932,7 @@ impl View {
                 d.child(h_flex().w(self.px(COPIES)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(l.ink2)
                     .children(size.map(|s| h_flex().gap(px(6.)).child(div().size(px(7.)).flex_shrink_0().rounded_full().bg(l.accent)).child(text::size(s)))))
             })
-            .on_hover(cx.listener(move |v, on: &bool, _, cx| {
+            .hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| {
                 if !r.files {
                     return v.point_at(r.node, !r.pile, *on, cx);
                 }
@@ -4154,7 +4164,7 @@ impl View {
                     cx.notify();
                 }
             }))
-            .on_hover(cx.listener(|v, on: &bool, _, cx| {
+            .hover_listener_mode(self.hover_mode()).on_hover(cx.listener(|v, on: &bool, _, cx| {
                 // (the row beside it may have said so before)
                 if !on && v.hover_map {
                     (v.hover, v.hover_map) = (None, false);
@@ -4307,7 +4317,7 @@ impl View {
                 let folder = tree.parent(n).map(|p| tree.path(p)).map(|p| p.strip_prefix(tree.root()).unwrap_or(&p).to_string_lossy().into_owned()).unwrap_or_default();
                 let cut = |d: Div| d.flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap();
                 let row = h_flex().id(("big", i)).w_full().h(v.px(ROW)).px(px(12.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(v.is_lit_line(&tree, &lit, n), |d| d.bg(l.hover)).when(v.selected == Some(n), |d| d.bg(l.selection))
-                    .on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, false, *on, cx)))
+                    .hover_listener_mode(v.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, false, *on, cx)))
                     .child(div().size(px(10.)).flex_shrink_0().rounded(px(3.)).bg(v.settings.color(tree.kind(n))))
                     .child(match m.pile(n, false) {
                         None => cut(div()).child(tree.name(n).into_owned().replace(char::is_control, " ")),
@@ -4588,7 +4598,7 @@ impl View {
         let clean = |s: String| s.replace(char::is_control, " ");
         // (its copies stand out on the map meanwhile)
         let file = match *line { Line::File(_, i) => Some(found.groups.get(group)?.files.get(i)?.node), Line::Head(_) => None };
-        let row = row.rounded(px(5.)).hover(|s| s.bg(l.hover)).on_hover(cx.listener(move |v, on: &bool, _, cx| {
+        let row = row.rounded(px(5.)).hover(|s| s.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| {
             if let Some(n) = file {
                 v.point_at(n, true, *on, cx);
             }
@@ -4790,7 +4800,7 @@ impl View {
                 let (n, alone) = (*p.ids.first()?, p.ids.len() == 1);
                 let icon = if alone { kind_icon(tree.kind(n)) } else { I::Files };
                 let whole = if p.place.is_empty() { p.name.clone() } else { format!("{}\\{}", p.place, p.name) };
-                return Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n), |d| d.bg(l.selection))
+                return Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n), |d| d.bg(l.selection))
                     .child(div().w(self.inset_inside()).flex_shrink_0()).child(Icon::new(icon).size(self.px(14.)).text_color(l.ink3))
                     .child(cut(div()).text_color(l.ink2).child(clean(&p.name))).child(cut(div()).flex_1().text_color(l.ink3).child(clean(&p.place)))
                     .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().text_color(l.ink2).child(text::size(p.size)))
@@ -4814,7 +4824,7 @@ impl View {
             0 => group.versions.first().is_some_and(|f| f.number == v.number).then(|| say("newest")),
             _ => (!on).then(|| say("stays")),
         };
-        Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection))
+        Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection))
             // (the arrow of a folder has its place in front of the box, where the lines are set in)
             .child(h_flex().w(self.inset()).h_full().flex_shrink_0().justify_end().children(self.older.contents(g, i).map(|_| {
                 let open = self.older.is_unfolded(g, i);
@@ -4862,7 +4872,7 @@ impl View {
             .when(marked > 0, |d| d.child(div().flex_shrink_0().text_color(l.accent).child(text::part_of(&text::count(marked as u64), &text::count(group.versions.len() as u64)))))
             .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().child(frees))
             .tooltip(Self::tip(hint))
-            .on_hover(cx.listener(move |v, on: &bool, _, cx| {
+            .hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| {
                 v.point_at(n, alone, *on, cx);
                 // (the next line may say so before this one is left)
                 let now = if *on { Some((at, g)) } else { v.over_group.filter(|o| o.0 != at) };
@@ -5029,7 +5039,7 @@ impl View {
         let rows = self.basket.items.iter().enumerate().take(300).map(|(i, item)| {
             let path = self.tree.as_ref().map(|t| t.path(item.files[0].0)).map(|p| if item.files.len() > 1 { p.with_file_name(&item.name) } else { p }).unwrap_or_default();
             h_flex().id(("kept", i)).w_full().flex_shrink_0().h(self.px(30.)).pl(px(10.)).pr(px(4.)).gap(px(10.)).rounded(px(5.)).when(self.lit_ask_row() == Some(i), |d| d.bg(l.hover))
-                .on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at_row(i, *on, cx)))
+                .hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at_row(i, *on, cx)))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| v.open_row_menu(i, e.position, cx)))
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(item.name.clone()))
                 .child(div().flex_shrink_0().text_color(l.ink2).child(text::size(item.size())))
@@ -5565,6 +5575,7 @@ impl View {
         });
         let no = cx.listener(|v, _: &ClickEvent, _, cx| v.close_over(cx));
         let hands = ask::Hands {
+            mode: self.hover_mode(),
             hover: Rc::new(cx.listener(|v, &(i, on): &(usize, bool), _, cx| v.point_at_row(i, on, cx))),
             menu: Rc::new(cx.listener(|v, &(i, at): &(usize, Point<Pixels>), _, cx| v.open_row_menu(i, at, cx))),
             lit: self.lit_ask_row(),
