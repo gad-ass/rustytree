@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Zabudnúť zapamätané skenovania",
  "Your files stay as they are.": "Vaše súbory zostanú, ako sú.",
  "New": "Nová položka",
- "Used space": "Využité miesto"
+ "Used space": "Využité miesto",
+ "Fast scan": "Rýchle skenovanie",
+ "Almost full": "Takmer plný",
+ "Drives by size": "Disky podľa veľkosti"
 }

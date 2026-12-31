@@ -270,5 +270,8 @@
  "Forget the remembered scans": "忘記已記住的掃描",
  "Your files stay as they are.": "您的檔案保持原樣。",
  "New": "新增",
- "Used space": "已用空間"
+ "Used space": "已用空間",
+ "Fast scan": "快速掃描",
+ "Almost full": "即將已滿",
+ "Drives by size": "依大小顯示磁碟機"
 }

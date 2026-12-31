@@ -270,5 +270,8 @@
  "Forget the remembered scans": "De onthouden scans vergeten",
  "Your files stay as they are.": "Je bestanden blijven zoals ze zijn.",
  "New": "Nieuw",
- "Used space": "Gebruikte ruimte"
+ "Used space": "Gebruikte ruimte",
+ "Fast scan": "Snelle scan",
+ "Almost full": "Bijna vol",
+ "Drives by size": "Stations op grootte"
 }

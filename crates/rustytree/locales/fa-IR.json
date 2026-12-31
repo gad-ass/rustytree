@@ -270,5 +270,8 @@
  "Forget the remembered scans": "فراموش کردن پویش‌های به‌خاطرسپرده",
  "Your files stay as they are.": "فایل‌های شما همان‌طور که هستند می‌مانند.",
  "New": "جدید",
- "Used space": "فضای استفاده‌شده"
+ "Used space": "فضای استفاده‌شده",
+ "Fast scan": "اسکن سریع",
+ "Almost full": "تقریباً پر",
+ "Drives by size": "درایوها بر اساس اندازه"
 }

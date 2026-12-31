@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Kalimutan ang mga natandaang scan",
  "Your files stay as they are.": "Mananatili ang mga file mo kung ano sila.",
  "New": "Bago",
- "Used space": "Ginamit na espasyo"
+ "Used space": "Ginamit na espasyo",
+ "Fast scan": "Mabilis na pag-scan",
+ "Almost full": "Halos puno na",
+ "Drives by size": "Mga drive ayon sa laki"
 }

@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Harro skanimet e mbajtura mend",
  "Your files stay as they are.": "Skedarët tuaj mbeten siç janë.",
  "New": "i/e Re",
- "Used space": "Hapësira e përdorur"
+ "Used space": "Hapësira e përdorur",
+ "Fast scan": "Skanim i shpejtë",
+ "Almost full": "Pothuajse plot",
+ "Drives by size": "Disqet sipas madhësisë"
 }

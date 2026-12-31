@@ -270,5 +270,8 @@
  "Forget the remembered scans": "បំភ្លេចការស្កេនដែលបានចងចាំ",
  "Your files stay as they are.": "ឯកសាររបស់អ្នកនៅដដែល។",
  "New": "ថ្មី",
- "Used space": "ទំហំដែលបានប្រើ"
+ "Used space": "ទំហំដែលបានប្រើ",
+ "Fast scan": "ស្កេនរហ័ស",
+ "Almost full": "ជិតពេញ",
+ "Drives by size": "ដ្រាយតាមទំហំ"
 }

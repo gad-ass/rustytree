@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Забыць запомненыя сканаванні",
  "Your files stay as they are.": "Вашы файлы застаюцца як ёсць.",
  "New": "Новы",
- "Used space": "Занятая прастора"
+ "Used space": "Занятая прастора",
+ "Fast scan": "Хуткае сканаванне",
+ "Almost full": "Амаль запоўнены",
+ "Drives by size": "Дыскі паводле памеру"
 }

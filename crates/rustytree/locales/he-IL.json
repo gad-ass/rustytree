@@ -270,5 +270,8 @@
  "Forget the remembered scans": "לשכוח את הסריקות השמורות",
  "Your files stay as they are.": "הקבצים שלך נשארים כפי שהם.",
  "New": "חדש",
- "Used space": "מקום בשימוש"
+ "Used space": "מקום בשימוש",
+ "Fast scan": "סריקה מהירה",
+ "Almost full": "כמעט מלא",
+ "Drives by size": "כוננים לפי גודל"
 }

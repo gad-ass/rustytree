@@ -270,5 +270,8 @@
  "Forget the remembered scans": "ลืมการสแกนที่จดจำไว้",
  "Your files stay as they are.": "ไฟล์ของคุณจะยังคงเหมือนเดิม",
  "New": "สร้าง",
- "Used space": "พื้นที่ที่ใช้"
+ "Used space": "พื้นที่ที่ใช้",
+ "Fast scan": "สแกนด่วน",
+ "Almost full": "เกือบเต็ม",
+ "Drives by size": "ไดรฟ์ตามขนาด"
 }

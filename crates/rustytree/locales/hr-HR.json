@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Zaboravi zapamćena skeniranja",
  "Your files stay as they are.": "Vaše datoteke ostaju kakve jesu.",
  "New": "Novo",
- "Used space": "Zauzet prostor"
+ "Used space": "Zauzet prostor",
+ "Fast scan": "Brzo skeniranje",
+ "Almost full": "Gotovo pun",
+ "Drives by size": "Pogoni prema veličini"
 }

@@ -270,5 +270,8 @@
  "Forget the remembered scans": "A megjegyzett vizsgálatok elfelejtése",
  "Your files stay as they are.": "A fájljai úgy maradnak, ahogy vannak.",
  "New": "Új",
- "Used space": "Használt terület"
+ "Used space": "Használt terület",
+ "Fast scan": "Gyors vizsgálat",
+ "Almost full": "Majdnem megtelt",
+ "Drives by size": "Meghajtók méret szerint"
 }

@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Oublier les analyses mémorisées",
  "Your files stay as they are.": "Vos fichiers restent tels quels.",
  "New": "Nouveau",
- "Used space": "Espace utilisé"
+ "Used space": "Espace utilisé",
+ "Fast scan": "Analyse rapide",
+ "Almost full": "Presque plein",
+ "Drives by size": "Lecteurs par taille"
 }

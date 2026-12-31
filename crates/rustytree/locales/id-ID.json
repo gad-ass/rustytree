@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Lupakan pemindaian yang diingat",
  "Your files stay as they are.": "File Anda tetap seperti semula.",
  "New": "Baru",
- "Used space": "Ruang terpakai"
+ "Used space": "Ruang terpakai",
+ "Fast scan": "Pemindaian cepat",
+ "Almost full": "Hampir penuh",
+ "Drives by size": "Drive menurut ukuran"
 }

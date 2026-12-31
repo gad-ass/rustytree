@@ -270,5 +270,8 @@
  "Forget the remembered scans": "記憶したスキャンを消去",
  "Your files stay as they are.": "ファイルはそのまま残ります。",
  "New": "新規作成",
- "Used space": "使用済み領域"
+ "Used space": "使用済み領域",
+ "Fast scan": "高速スキャン",
+ "Almost full": "空き容量わずか",
+ "Drives by size": "サイズ別のドライブ"
 }

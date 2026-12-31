@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Unohda muistetut tarkistukset",
  "Your files stay as they are.": "Tiedostosi pysyvät ennallaan.",
  "New": "Uusi",
- "Used space": "Käytetty tila"
+ "Used space": "Käytetty tila",
+ "Fast scan": "Pikaskannaus",
+ "Almost full": "Lähes täynnä",
+ "Drives by size": "Asemat koon mukaan"
 }

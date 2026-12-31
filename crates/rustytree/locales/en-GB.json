@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Forget the remembered scans",
  "Your files stay as they are.": "Your files stay as they are.",
  "New": "New",
- "Used space": "Used space"
+ "Used space": "Used space",
+ "Fast scan": "Fast scan",
+ "Almost full": "Almost full",
+ "Drives by size": "Drives by size"
 }

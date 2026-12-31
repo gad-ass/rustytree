@@ -270,5 +270,8 @@
  "Forget the remembered scans": "忘记已记住的扫描",
  "Your files stay as they are.": "您的文件保持原样。",
  "New": "新建",
- "Used space": "已用空间"
+ "Used space": "已用空间",
+ "Fast scan": "快速扫描",
+ "Almost full": "几乎已满",
+ "Drives by size": "按大小显示驱动器"
 }

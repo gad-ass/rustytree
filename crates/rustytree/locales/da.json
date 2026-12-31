@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Glem de huskede scanninger",
  "Your files stay as they are.": "Dine filer bliver, som de er.",
  "New": "Ny",
- "Used space": "Brugt plads"
+ "Used space": "Brugt plads",
+ "Fast scan": "Hurtig scanning",
+ "Almost full": "Næsten fuldt",
+ "Drives by size": "Drev efter størrelse"
 }

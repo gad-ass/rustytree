@@ -44,6 +44,9 @@ use crate::text;
 use crate::win::{self, Drive};
 use crate::Args;
 
+#[path = "start.rs"]
+mod start;
+
 /// So long the map keeps its places while files go to the bin.
 const MAP_RESTS: Duration = Duration::from_secs(2);
 const ROW: f32 = 30.;
@@ -460,6 +463,7 @@ pub struct View {
     /// The settings before each change made in this window, for taking it back.
     before: Vec<Settings>,
     drives: Vec<Drive>,
+    first: start::State,
     /// The folder scanned, and by the file table?
     root: Option<PathBuf>,
     fast: bool,
@@ -686,6 +690,7 @@ impl View {
             settings,
             before: Vec::new(),
             drives: Vec::new(),
+            first: Default::default(),
             root: None,
             fast: a.fast,
             scan: None,
@@ -977,22 +982,6 @@ impl View {
         }).detach();
     }
 
-    fn read_drives(&self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            // the computer's own first: they do not wait for a network drive that is away
-            for network in [false, true] {
-                let d = cx.background_spawn(async move { win::drives(network) }).await;
-                let _ = this.update(cx, |v, cx| {
-                    // (a network drive found before stays in the list until this look at them is done)
-                    let kept = v.drives.iter().filter(|o| o.network && !network).cloned();
-                    v.drives = kept.chain(d).collect();
-                    v.drives.sort_by(|a, b| a.root.cmp(&b.root));
-                    cx.notify();
-                });
-            }
-        }).detach();
-    }
-
     /// The drive the scanned folder is on.
     fn own_drive(&self) -> Option<PathBuf> {
         self.root.as_deref().and_then(Path::components_drive).filter(|d| d.len() == 2).map(|d| format!("{d}\\").into())
@@ -1002,7 +991,7 @@ impl View {
         let own = self.own_drive();
         cx.spawn(async move |this, cx| {
             let (bins, all) = cx.background_spawn(async move {
-                let mut roots: Vec<PathBuf> = win::drives(false).into_iter().map(|d| d.root).collect();
+                let mut roots: Vec<PathBuf> = win::own_drives().into_iter().map(|d| d.root).collect();
                 roots.extend(own.filter(|o| !roots.contains(o)));
                 let bins: Vec<_> = roots.into_iter().filter_map(|r| recycle::held(Some(&r)).filter(|h| h.items > 0).map(|h| (r, h))).collect();
                 (bins, recycle::held(None).unwrap_or_default())
@@ -3535,6 +3524,9 @@ impl View {
                 _ => return,
             }
         }
+        if self.is_first() && self.first_key(e, cx) {
+            return;
+        }
         if matches!(k.key.as_str(), "up" | "down" | "left" | "right" | "enter" | "delete") {
             self.choose_looked_at(cx);
         }
@@ -3667,12 +3659,14 @@ impl View {
         self.button("settings", Some(I::Settings), if labelled { label } else { "" }, true)
             .when(labelled, |d| d.bg(self.look.card).border_1().border_color(self.look.border))
             .when(!labelled, |d| d.tooltip(Self::tip(label)))
-            .on_click(cx.listener(|v, _, _, cx| {
-                v.over = if matches!(v.over, Some(Over::Settings)) { None } else { Some(Over::Settings) };
-                v.read_kept(cx);
-                v.look_for_fetched(cx);
-                cx.notify();
-            }))
+            .on_click(cx.listener(|v, _, _, cx| v.settings_or_not(cx)))
+    }
+
+    fn settings_or_not(&mut self, cx: &mut Context<Self>) {
+        self.over = if matches!(self.over, Some(Over::Settings)) { None } else { Some(Over::Settings) };
+        self.read_kept(cx);
+        self.look_for_fetched(cx);
+        cx.notify();
     }
 
     fn top(&self, cx: &Context<Self>) -> Div {
@@ -5132,14 +5126,13 @@ impl View {
         let l = &self.look;
         let title = |s: &'static str| div().px(px(10.)).pt(px(8.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(s);
         let line = |id: (&'static str, usize)| h_flex().id(id).w_full().px(px(10.)).py(px(7.)).gap(px(12.)).rounded(px(7.)).hover(|s| s.bg(l.hover));
-        let is_fast = |d: &win::Drive| d.fixed && d.fs == "NTFS" && !self.admin;
-        let shields = self.drives.iter().any(is_fast);
+        let shields = self.drives.iter().any(|d| self.is_fast(d));
         let drives = self.drives.iter().enumerate().map(|(i, d)| {
             let used = d.all.saturating_sub(d.free);
             let letter = d.root.to_string_lossy().trim_end_matches('\\').to_string();
             let name = if d.label.is_empty() { letter } else { format!("{} ({letter})", d.label) };
             let sizes = free_words(d);
-            let (root, fast) = (d.root.clone(), is_fast(d));
+            let (root, fast) = (d.root.clone(), self.is_fast(d));
             line(("drive", i)).child(Icon::new(if d.network { I::Network } else { I::HardDrive }).size(self.px(20.)).text_color(l.ink2))
                 .child(v_flex().flex_1().min_w_0().gap(px(5.))
                     .child(h_flex().justify_between().gap(px(12.)).child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name)).child(div().flex_shrink_0().text_color(l.ink2).child(sizes)))
@@ -5150,15 +5143,7 @@ impl View {
                     let root = d.root.clone();
                     row.child(self.button("fast", Some(I::ShieldCheck), "", true).tooltip(Self::tip(say("Faster: reads the drive's file table. Windows asks for administrator rights."))).on_click(cx.listener(move |v, _, _, cx| {
                         cx.stop_propagation();
-                        v.over = None;
-                        let root = root.clone();
-                        cx.spawn(async move |_, cx| {
-                            // (the new window takes over; this one stays when the user says no)
-                            if cx.background_spawn(async move { win::restart_as_admin(&root) }).await {
-                                let _ = cx.update(|cx| cx.quit());
-                            }
-                        }).detach();
-                        cx.notify();
+                        v.scan_fast(root.clone(), cx);
                     })))
                 })
                 .on_click(cx.listener(move |v, _, _, cx| v.start(root.clone(), cx)))
@@ -5798,7 +5783,7 @@ impl Render for View {
             height: rf_ui::tokens::caption::HEIGHT,
             content: h_flex().gap(px(9.)).child(mark(window.scale_factor())).child(div().text_color(l.ink2).child("RustyTree")).into_any_element(),
         };
-        let mut all = v_flex().size_full().relative().bg(l.window).text_color(l.ink).text_size(self.px(13.)).line_height(relative(1.35))
+        let all = v_flex().size_full().relative().bg(l.window).text_color(l.ink).text_size(self.px(13.)).line_height(relative(1.35))
             .track_focus(&self.focus).on_key_down(cx.listener(|v, e: &KeyDownEvent, window, cx| v.key(e, window, cx)))
             .on_key_up(cx.listener(|v, e: &gpui::KeyUpEvent, _, cx| if e.keystroke.key == "space" { v.space_let_go(cx) }))
             .on_drop(cx.listener(|v, c: &Carried, window, cx| v.let_go(c, window.mouse_position(), cx)))
@@ -5818,15 +5803,8 @@ impl Render for View {
             // (first: it hears a press before every list)
             .child(crate::wheel_pan::in_window(window, cx)).when(!crate::page::embedded(), |d| d.child(title));
         self.follow_question(window);
-        let failed = matches!(&self.outcome, Some(Err(_)));
-        if self.tree.is_none() || failed {
-            let problem = if let Some(Err(e)) = &self.outcome { Some(e.clone()) } else { None };
-            // (over the list's side: a bar of its own took 44 px from the drives; in a narrow window the word goes)
-            let settings = div().absolute().top_0().right(px(12.)).child(self.settings_button(f32::from(window.viewport_size().width) >= 900., cx));
-            all = all.child(div().relative().flex_1().min_h_0().flex().items_center().justify_center().child(settings).child(v_flex().w(self.px(480.)).gap(px(14.))
-                .when_some(problem, |d, e| d.child(div().text_color(l.danger).child(format!("{}: {e}", self.root.as_deref().unwrap_or(Path::new("")).display()))))
-                .child(div().rounded(px(10.)).bg(l.content).border_1().border_color(l.border).child(self.places(cx)))));
-            return all.children(self.overlay(window, cx)).children(self.going_question(window));
+        if self.is_first() {
+            return all.child(self.first(window, cx)).children(self.overlay(window, cx)).children(self.going_question(window));
         }
         let wide = f32::from(window.viewport_size().width);
         let split = self.split();

@@ -34,24 +34,50 @@ pub struct Drive {
     pub free: u64,
 }
 
-/// The drives that can be read now, those of the network only when asked for: one that is away can take seconds to say so.
-pub fn drives(network: bool) -> Vec<Drive> {
+/// The drives there are, and whether each is one of the network. None of them is asked anything, so this is answered at once.
+pub fn roots() -> Vec<(PathBuf, bool)> {
+    if let Some(all) = trial_drives() {
+        return all.into_iter().map(|(d, _)| (d.root, d.network)).collect();
+    }
     let bits = unsafe { GetLogicalDrives() };
-    (0..26).filter(|i| bits >> i & 1 == 1).filter_map(|i| {
+    (0..26).filter(|i| bits >> i & 1 == 1).map(|i| {
         let root = format!("{}:\\", (b'A' + i as u8) as char);
-        let w = wide(&root);
-        let kind = unsafe { GetDriveTypeW(w.as_ptr()) };
-        if kind == 4 && !network {
-            return None;
-        }
-        let (mut free, mut all, mut label, mut fs) = (0, 0, [0u16; 64], [0u16; 32]);
-        let ok = unsafe { GetDiskFreeSpaceExW(w.as_ptr(), null_mut(), &mut all, &mut free) } != 0;
-        if !ok || all == 0 {
-            return None;
-        }
-        unsafe { GetVolumeInformationW(w.as_ptr(), label.as_mut_ptr(), 64, null_mut(), null_mut(), null_mut(), fs.as_mut_ptr(), 32) };
-        Some(Drive { root: root.into(), label: text(&label), fs: text(&fs), fixed: kind == 3, network: kind == 4, all, free })
+        let network = unsafe { GetDriveTypeW(wide(&root).as_ptr()) } == 4;
+        (root.into(), network)
     }).collect()
+}
+
+/// What a drive says of itself; `None` for one that cannot be read now. One that sleeps, or is away in the network, can take seconds.
+pub fn drive(root: &Path) -> Option<Drive> {
+    if let Some(all) = trial_drives() {
+        let (d, wait) = all.into_iter().find(|d| d.0.root == root)?;
+        std::thread::sleep(wait);
+        return Some(d);
+    }
+    let w = wide(root);
+    let kind = unsafe { GetDriveTypeW(w.as_ptr()) };
+    let (mut free, mut all, mut label, mut fs) = (0, 0, [0u16; 64], [0u16; 32]);
+    let ok = unsafe { GetDiskFreeSpaceExW(w.as_ptr(), null_mut(), &mut all, &mut free) } != 0;
+    if !ok || all == 0 {
+        return None;
+    }
+    unsafe { GetVolumeInformationW(w.as_ptr(), label.as_mut_ptr(), 64, null_mut(), null_mut(), null_mut(), fs.as_mut_ptr(), 32) };
+    Some(Drive { root: root.into(), label: text(&label), fs: text(&fs), fixed: kind == 3, network: kind == 4, all, free })
+}
+
+/// The drives that can be read now, without those of the network.
+pub fn own_drives() -> Vec<Drive> {
+    roots().into_iter().filter(|r| !r.1).filter_map(|r| drive(&r.0)).collect()
+}
+
+/// For trials and pictures: `RUSTYTREE_DRIVES=C|System|NTFS|fixed|931|203|0;...` in the place of this computer's own. The numbers: the size
+/// and what is free, in GB, and the seconds until it answers.
+fn trial_drives() -> Option<Vec<(Drive, std::time::Duration)>> {
+    let gb = |s: &str| s.parse::<f64>().ok().map(|v| (v * (1u64 << 30) as f64) as u64);
+    Some(std::env::var("RUSTYTREE_DRIVES").ok()?.split(';').filter_map(|d| {
+        let [letter, label, fs, kind, all, free, wait]: [&str; 7] = d.split('|').collect::<Vec<_>>().try_into().ok()?;
+        Some((Drive { root: format!("{letter}:\\").into(), label: label.into(), fs: fs.into(), fixed: kind == "fixed", network: kind == "network", all: gb(all)?, free: gb(free)? }, std::time::Duration::try_from_secs_f32(wait.parse().ok()?).ok()?))
+    }).collect())
 }
 
 /// Whether `path` is on a stick or card. A folder held open there keeps Windows from letting it go.
@@ -593,7 +619,7 @@ mod tests {
 
     #[test]
     fn this_computer_has_its_drive() {
-        let d = drives(false);
+        let d = own_drives();
         assert!(d.iter().any(|d| d.root == Path::new("C:\\") && d.all > d.free && !d.fs.is_empty()), "{d:?}");
         let s = local_day(1_798_329_600);
         assert_eq!((s.wYear, s.wMonth), (2026, 12));

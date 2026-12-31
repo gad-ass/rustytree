@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Oblida les anàlisis recordades",
  "Your files stay as they are.": "Els vostres fitxers es queden com estan.",
  "New": "Nou",
- "Used space": "Espai utilitzat"
+ "Used space": "Espai utilitzat",
+ "Fast scan": "Anàlisi ràpida",
+ "Almost full": "Gairebé plena",
+ "Drives by size": "Unitats per mida"
 }

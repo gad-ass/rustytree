@@ -270,5 +270,8 @@
  "Forget the remembered scans": "დამახსოვრებული სკანირებების დავიწყება",
  "Your files stay as they are.": "თქვენი ფაილები ისეთივე რჩება.",
  "New": "ახალი",
- "Used space": "დაკავებული სივრცე"
+ "Used space": "დაკავებული სივრცე",
+ "Fast scan": "სწრაფი სკანირება",
+ "Almost full": "თითქმის სავსეა",
+ "Drives by size": "დისკები ზომის მიხედვით"
 }

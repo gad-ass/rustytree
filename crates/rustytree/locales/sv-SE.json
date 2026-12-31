@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Glöm de sparade genomsökningarna",
  "Your files stay as they are.": "Dina filer förblir som de är.",
  "New": "Nya",
- "Used space": "Använt utrymme"
+ "Used space": "Använt utrymme",
+ "Fast scan": "Snabbskanning",
+ "Almost full": "Nästan full",
+ "Drives by size": "Enheter efter storlek"
 }

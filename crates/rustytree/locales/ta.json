@@ -270,5 +270,8 @@
  "Forget the remembered scans": "நினைவில் உள்ள ஸ்கேன்களை மற",
  "Your files stay as they are.": "உங்கள் கோப்புகள் அப்படியே இருக்கும்.",
  "New": "புதியது",
- "Used space": "பயன்படுத்தப்பட்ட இடம்"
+ "Used space": "பயன்படுத்தப்பட்ட இடம்",
+ "Fast scan": "விரைவு ஸ்கேன்",
+ "Almost full": "கிட்டத்தட்ட நிரம்பியது",
+ "Drives by size": "அளவின்படி இயக்ககங்கள்"
 }

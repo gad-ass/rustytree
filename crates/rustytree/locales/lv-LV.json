@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Aizmirst iegaumētās skenēšanas",
  "Your files stay as they are.": "Jūsu faili paliek, kādi tie ir.",
  "New": "Jauns",
- "Used space": "Izmantotā vieta"
+ "Used space": "Izmantotā vieta",
+ "Fast scan": "Ātrā skenēšana",
+ "Almost full": "Gandrīz pilns",
+ "Drives by size": "Diski pēc lieluma"
 }

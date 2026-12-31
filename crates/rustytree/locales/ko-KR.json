@@ -270,5 +270,8 @@
  "Forget the remembered scans": "기억된 검사 지우기",
  "Your files stay as they are.": "파일은 그대로 유지됩니다.",
  "New": "새로 만들기",
- "Used space": "사용한 공간"
+ "Used space": "사용한 공간",
+ "Fast scan": "빠른 검사",
+ "Almost full": "거의 가득 참",
+ "Drives by size": "크기별 드라이브"
 }

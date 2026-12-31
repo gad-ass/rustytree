@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Hatırlanan taramaları unut",
  "Your files stay as they are.": "Dosyalarınız olduğu gibi kalır.",
  "New": "Yeni",
- "Used space": "Kullanılan alan"
+ "Used space": "Kullanılan alan",
+ "Fast scan": "Hızlı tarama",
+ "Almost full": "Neredeyse dolu",
+ "Drives by size": "Boyuta göre sürücüler"
 }

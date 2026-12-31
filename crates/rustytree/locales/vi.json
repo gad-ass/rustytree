@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Quên các lần quét đã ghi nhớ",
  "Your files stay as they are.": "Các tệp của bạn vẫn giữ nguyên.",
  "New": "Mới",
- "Used space": "Dung lượng đã dùng"
+ "Used space": "Dung lượng đã dùng",
+ "Fast scan": "Quét nhanh",
+ "Almost full": "Gần đầy",
+ "Drives by size": "Ổ đĩa theo dung lượng"
 }

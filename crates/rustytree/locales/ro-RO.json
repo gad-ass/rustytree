@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Uită scanările reținute",
  "Your files stay as they are.": "Fișierele tale rămân așa cum sunt.",
  "New": "Nou",
- "Used space": "Spațiu utilizat"
+ "Used space": "Spațiu utilizat",
+ "Fast scan": "Scanare rapidă",
+ "Almost full": "Aproape plin",
+ "Drives by size": "Unități după dimensiune"
 }

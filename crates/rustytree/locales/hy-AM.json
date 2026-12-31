@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Մոռանալ հիշված սկանավորումները",
  "Your files stay as they are.": "Ձեր ֆայլերը մնում են այնպես, ինչպես կան։",
  "New": "Նոր",
- "Used space": "Զբաղված տարածք"
+ "Used space": "Զբաղված տարածք",
+ "Fast scan": "Արագ սկանավորում",
+ "Almost full": "Գրեթե լի է",
+ "Drives by size": "Սկավառակներն ըստ չափի"
 }

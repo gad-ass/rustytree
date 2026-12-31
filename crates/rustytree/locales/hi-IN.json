@@ -270,5 +270,8 @@
  "Forget the remembered scans": "याद रखे गए स्कैन भूलें",
  "Your files stay as they are.": "आपकी फ़ाइलें जैसी हैं वैसी ही रहेंगी।",
  "New": "नया(N)",
- "Used space": "उपयोग किया गया स्थान"
+ "Used space": "उपयोग किया गया स्थान",
+ "Fast scan": "तेज़ स्कैन",
+ "Almost full": "लगभग भरा हुआ",
+ "Drives by size": "आकार के अनुसार ड्राइव"
 }

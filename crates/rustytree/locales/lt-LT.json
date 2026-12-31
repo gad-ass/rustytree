@@ -270,5 +270,8 @@
  "Forget the remembered scans": "Pamiršti įsimintus nuskaitymus",
  "Your files stay as they are.": "Jūsų failai lieka tokie, kokie yra.",
  "New": "Kurti naują",
- "Used space": "Užimta vieta"
+ "Used space": "Užimta vieta",
+ "Fast scan": "Greitas nuskaitymas",
+ "Almost full": "Beveik pilnas",
+ "Drives by size": "Diskai pagal dydį"
 }
