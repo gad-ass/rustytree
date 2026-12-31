@@ -56,6 +56,8 @@ pub struct Ask {
     pub numbered: Arc<Mutex<Numbered>>,
     /// The earlier scan this one is held against.
     pub compare: Option<Arc<Compare>>,
+    /// The map is coloured by age, and in which way.
+    pub ages: Option<crate::shade::Way>,
     /// The rows are in the order of what changed: the largest growth first, or last.
     pub by_change: Option<bool>,
 }
@@ -105,6 +107,7 @@ pub struct Model {
     pub types: Vec<(Kind, Sum, Vec<(String, Sum)>)>,
     /// What changed since the earlier scan, while there is one beside this.
     pub changed: Option<Since>,
+    pub ages: Option<crate::shade::Ages>,
 }
 
 pub struct Since {
@@ -274,6 +277,13 @@ impl Ask {
             m.changed = Some(self.changed(c, ch, &totals, old, &m.tiles));
         }
         drop(ch);
+        if let Some(way) = self.ages {
+            let (begun, now) = (std::time::Instant::now(), crate::shade::now());
+            let newest = stats::newest(t, &totals, self.view, now);
+            let asleep = if way == crate::shade::Way::Asleep { stats::asleep(t, &newest, self.view, crate::shade::ASLEEP, now) } else { HashMap::new() };
+            m.ages = Some(crate::shade::Ages { now, sums: stats::ages(t, &totals, self.view, self.metric, now), newest, asleep });
+            crate::shade::note("sums (not on the interface thread)", begun, m.tiles.len());
+        }
         m.totals = totals;
         m
     }
@@ -386,7 +396,7 @@ mod tests {
 
     fn ask(dir: &std::path::Path) -> Ask {
         let (tree, _) = Scan::start(dir, Options::default()).wait().unwrap();
-        Ask { tree, view: 0, open: HashSet::from([0]), open_files: HashSet::new(), sort: Column::Size, descending: true, metric: Metric::Size, flat: false, loose: None, area: (600., 400.), look: Look::default(), tab: Tab::Map, filter: None, as_one: true, numbered: Default::default(), compare: None, by_change: None }
+        Ask { tree, view: 0, open: HashSet::from([0]), open_files: HashSet::new(), sort: Column::Size, descending: true, metric: Metric::Size, flat: false, loose: None, area: (600., 400.), look: Look::default(), tab: Tab::Map, filter: None, as_one: true, numbered: Default::default(), compare: None, ages: None, by_change: None }
     }
 
     #[test]

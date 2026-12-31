@@ -119,7 +119,7 @@ pub fn ink(c: Hsla) -> Hsla {
 }
 
 /// Black on what is lighter than `from`; at 0.19 always the one that is read better.
-fn ink_from(c: Hsla, from: f32) -> Hsla {
+pub fn ink_from(c: Hsla, from: f32) -> Hsla {
     let l = |v: f32| if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
     let c = Rgba::from(c);
     if 0.2126 * l(c.r) + 0.7152 * l(c.g) + 0.0722 * l(c.b) > from { hsla(0., 0., 0., 0.88) } else { hsla(0., 0., 1., 0.95) }
@@ -158,6 +158,8 @@ pub struct Map {
     pub marked: Option<Marked>,
     /// The colours say what changed since an earlier scan.
     pub changes: bool,
+    /// The colours of an age, or of what could go: instead of the usual ones.
+    pub shade: Option<Rc<crate::shade::Shade>>,
 }
 
 /// More than before, less than before, and as it was.
@@ -228,6 +230,14 @@ impl Map {
             return change_color(look, self.model.changed.as_ref().and_then(|c| c.tiles.get(&t.key()).copied()));
         }
         let paint = if self.changes { Paint::Kind } else { s.paint };
+        if let Some(x) = &self.shade {
+            return match (t.what, x.folders.get(&t.node)) {
+                (What::Folder { .. }, Some(&c)) => mix(ground(look), c, 0.34),
+                (What::Folder { .. }, None) if look.dark => mix(ground(look), white, 0.05 + 0.022 * t.depth.min(6) as f32),
+                (What::Folder { .. }, None) => mix(ground(look), white, 0.035 + 0.012 * t.depth.min(6) as f32),
+                _ => x.tiles.get(&t.key()).copied().unwrap_or(x.calm),
+            };
+        }
         match t.what {
             // (a folder's frame has the colour of its level, darker than what lies in it; its small files are a calm tile among the others)
             What::Folder { .. } if paint == Paint::Level => mix(ground(look), self.level(t), 0.5),
@@ -236,6 +246,8 @@ impl Map {
             // (as strong as the largest of them)
             What::Rest { largest, .. } if matches!(paint, Paint::Size | Paint::Share) => mix(ground(look), self.color(&Tile { node: largest, what: What::Leaf, ..*t }, 0), 0.75),
             What::Rest { .. } => mix(ground(look), white, 0.14),
+            // (its colours come before this)
+            _ if paint == Paint::Age => change_color(look, None),
             What::Folder { .. } if paint == Paint::Share => mix(ground(look), heat_on(look, self.share(t)), 0.34),
             What::Leaf if paint == Paint::Share => heat_on(look, self.share(t)),
             What::Leaf if paint == Paint::Size => heat_on(look, self.model.scale.at(self.size(t))),
@@ -255,7 +267,7 @@ impl Map {
 
     /// (With marks on the map a frame says that, and not the size.)
     fn is_framed(&self, t: &Tile) -> bool {
-        self.marked.is_none() && !self.changes && is_framed(t, &self.tree, &self.model, &self.settings)
+        self.marked.is_none() && !self.changes && (self.shade.is_none() || self.settings.paint == Paint::Age && self.model.ages.is_some()) && is_framed(t, &self.tree, &self.model, &self.settings)
     }
 
     /// (A folder too small to open is as strong as the largest file in it.)
@@ -279,6 +291,7 @@ impl Map {
             return None;
         }
         let c = match self.settings.paint {
+            _ if self.shade.is_some() => *self.shade.as_ref()?.folders.get(&t.node)?,
             Paint::Level => self.level(t),
             Paint::Share => heat_on(&self.look, self.share(t)),
             _ => return None,
@@ -296,7 +309,11 @@ impl Map {
             (Some(a), Some(b)) => a.is_same(b),
             (a, b) => a.is_none() && b.is_none(),
         };
-        marked && self.changes == o.changes && Rc::ptr_eq(&self.model, &o.model) && std::sync::Arc::ptr_eq(&self.tree, &o.tree) && self.settings == o.settings && self.look == o.look && self.font == o.font
+        let shade = match (&self.shade, &o.shade) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        marked && shade && self.changes == o.changes && Rc::ptr_eq(&self.model, &o.model) && std::sync::Arc::ptr_eq(&self.tree, &o.tree) && self.settings == o.settings && self.look == o.look && self.font == o.font
     }
 
     pub fn paint(&self, area: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
@@ -306,7 +323,7 @@ impl Map {
         let way = self.flow.as_deref().and_then(|f| f.at(begun).map(|at| (f, at)));
         let place = |i: usize, t: &Tile| way.map_or((t.rect, 1.), |(f, at)| f.tile(i, t, at));
         let drawn = |i: usize| way.is_none_or(|(f, _)| f.draws(i));
-        let fade = |c: Hsla, marked: bool| if self.marked.is_some() && !marked { faded(&self.look, c) } else { c };
+        let fade = |c: Hsla, marked: bool| if self.marked.is_some() && self.shade.is_none() && !marked { faded(&self.look, c) } else { c };
         // (the tiles' edges are on whole pixels from here on)
         let area = Bounds::new(window.pixel_snap_point(area.origin), area.size);
         let hair = 1. / window.scale_factor();
@@ -351,7 +368,7 @@ impl Map {
                     (hsla(0., 0., 1., 1.), 0.45, 0.25, mix(line, c, 0.35))
                 };
                 let back = if is_stack(t, m) { mix(c, away, behind) } else { c };
-                let soft = s.paint == Paint::Level && t.what == What::Leaf && rect.w >= SHADED && rect.h >= SHADED;
+                let soft = s.paint == Paint::Level && self.shade.is_none() && t.what == What::Leaf && rect.w >= SHADED && rect.h >= SHADED;
                 window.paint_quad(quad(bounds(area.origin, &rect), px(round), back.opacity(seen), px(edge), line.opacity(seen), BorderStyle::Solid));
                 if is_stack(t, m) {
                     // (sheets over one another, the front one with the words on it)
@@ -384,7 +401,7 @@ impl Map {
             // (the words are those of the new place, so that they are cut once and not in every frame; they are there once they fit)
             let r = &t.rect;
             let (now, seen) = place(i, t);
-            let ink = if s.paint == Paint::Kind { ink(c) } else { ink_from(c, 0.19) }.opacity(seen * words);
+            let ink = if s.paint == Paint::Kind && self.shade.is_none() { ink(c) } else { ink_from(c, 0.19) }.opacity(seen * words);
             let at = |dx: f32, dy: f32| point(area.origin.x + px(now.x + dx), area.origin.y + px(now.y + dy));
             let mut put = |l: ShapedLine, dx: f32, dy: f32, window: &mut Window| {
                 if way.is_none() || dx + f32::from(l.width) <= now.w && dy + high <= now.h {
@@ -413,11 +430,17 @@ impl Map {
                 What::Folder { header } => header,
                 _ => r.w > 46. && r.h > high + 3.,
             };
+            let mark = self.shade.as_ref().and_then(|x| x.marks.get(&t.key()).copied());
             if !roomy {
+                if let Some(k) = mark && r.w >= 12. && r.h >= high {
+                    let l = pen.line((k + 1).to_string().into(), true, ink, window);
+                    let w = f32::from(l.width);
+                    put(l, (r.w - w) / 2., (r.h - high) / 2., window);
+                }
                 continue;
             }
             // the figures, the last ones dropped until they fit beside the name
-            let mut parts = Vec::new();
+            let mut parts: Vec<String> = mark.map(crate::shade::number).into_iter().collect();
             // (a tile as large as its number of files says that number, not a size that does not fit what is seen)
             let many = pile.is_some() || self.tree.is_dir(t.node);
             let counted = s.by == crate::settings::By::Files && many;
@@ -427,6 +450,9 @@ impl Map {
                     crate::settings::By::OnDisk => text::size(total.alloc),
                     _ => text::size(total.size),
                 });
+            }
+            if let Some(w) = self.shade.as_ref().and_then(|x| x.words.get(&t.key())) {
+                parts.push(w.clone());
             }
             if s.shares {
                 parts.push(text::percent(s.by.metric().of(&total), s.by.metric().of(&of)));

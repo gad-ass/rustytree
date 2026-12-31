@@ -602,6 +602,11 @@ impl Copies {
         self.found().and_then(|f| f.groups.get(group)).map_or_else(Vec::new, |g| all_but_one(g, !self.oldest))
     }
 
+    /// What of a group could go.
+    pub fn spare_in(&self, group: usize) -> Vec<NodeId> {
+        self.all_in(group)
+    }
+
     /// The box of a group. `None` where it has none: nothing in it may go. (Whichever stays: with as many marked there is no more to mark.)
     pub fn ticked(&self, group: usize) -> Option<Ticked> {
         let all = self.all_in(group).len();

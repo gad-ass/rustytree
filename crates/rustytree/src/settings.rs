@@ -11,6 +11,8 @@ pub enum Paint {
     Kind,
     /// How large it is among those on the map, green to red.
     Size,
+    /// How long ago it was changed. (Prototype: `shade`.)
+    Age,
     /// How much of its own folder it takes.
     Share,
     /// How deep it lies.

@@ -93,3 +93,93 @@ pub fn extensions(tree: &Tree, totals: &Totals, folder: NodeId) -> Vec<(String, 
     all.sort_by(|a, b| b.2.size.cmp(&a.2.size).then_with(|| a.0.cmp(&b.0)));
     all
 }
+
+/// A time that a file can have: from 1990 on, and not still to come (but for a day, as clocks differ). Cards from cameras whose clock
+/// never ran say 1980, and damaged archives anything.
+pub fn is_likely(mtime: u32, now: u32) -> bool {
+    (631_152_000..=now.saturating_add(86_400)).contains(&mtime)
+}
+
+/// Up to so many days a file is of each age: a month, half a year, a year, two years. After them come the older ones, and last those
+/// whose time says nothing.
+pub const AGES: [u32; 4] = [30, 182, 365, 730];
+
+/// 0 to 4 by [`AGES`], and 5 for a time that says nothing.
+pub fn age(mtime: u32, now: u32) -> usize {
+    let days = now.saturating_sub(mtime) / 86_400;
+    if is_likely(mtime, now) { AGES.iter().position(|&a| days <= a).unwrap_or(AGES.len()) } else { AGES.len() + 1 }
+}
+
+/// How much of what is below `folder` is of each age.
+pub fn ages(tree: &Tree, totals: &Totals, folder: NodeId, metric: Metric, now: u32) -> [u64; 6] {
+    tree.below(folder)
+        .filter(|&id| !tree.is_dir(id) && !tree.is_link(id) && !tree.is_extra_name(id) && totals.shows(tree, id))
+        .fold(|| [0u64; 6], |mut a, id| {
+            let t = tree.total(id, totals);
+            a[age(t.mtime, now)] += metric.of(&t);
+            a
+        })
+        .reduce(|| [0; 6], |a, b| std::array::from_fn(|i| a[i] + b[i]))
+}
+
+/// The newest change of a file in each folder below `folder`, as far as it is a likely time. (The folders' own dates have no say: a copied
+/// project has new folders with old files in them. Nor has a file from the year 2098.)
+pub fn newest(tree: &Tree, totals: &Totals, folder: NodeId, now: u32) -> HashMap<NodeId, u32> {
+    let add = |m: &mut HashMap<NodeId, u32>, id: NodeId, t: u32| {
+        let at = m.entry(id).or_default();
+        let more = t > *at;
+        *at = t.max(*at);
+        more
+    };
+    let own = tree.below(folder)
+        .filter(|&id| !tree.is_dir(id) && !tree.is_link(id) && totals.shows(tree, id))
+        .fold(HashMap::new, |mut m, id| {
+            let t = tree.total(id, totals).mtime;
+            if is_likely(t, now) && let Some(p) = tree.parent(id) {
+                add(&mut m, p, t);
+            }
+            m
+        })
+        .reduce(HashMap::new, |a, b| {
+            let (mut a, b) = if a.len() < b.len() { (b, a) } else { (a, b) };
+            b.into_iter().for_each(|(id, t)| _ = add(&mut a, id, t));
+            a
+        });
+    let mut all = own.clone();
+    for (id, t) in own {
+        // (up to the first folder that has something newer)
+        let mut at = id;
+        while at != folder && let Some(p) = tree.parent(at) && add(&mut all, p, t) {
+            at = p;
+        }
+    }
+    all
+}
+
+/// The outermost folders below `folder` in which nothing changed for more than `days`, with their newest change.
+pub fn asleep(tree: &Tree, newest: &HashMap<NodeId, u32>, folder: NodeId, days: u32, now: u32) -> HashMap<NodeId, u32> {
+    let (mut out, mut open) = (HashMap::new(), vec![folder]);
+    while let Some(f) = open.pop() {
+        for id in tree.children(f).filter(|&id| tree.is_dir(id) && !tree.is_link(id) && !tree.is_gone(id)) {
+            match newest.get(&id) {
+                None => {}
+                Some(&t) if now.saturating_sub(t) / 86_400 > days => _ = out.insert(id, t),
+                _ => open.push(id),
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod age_tests {
+    use super::*;
+
+    #[test]
+    fn a_time_that_cannot_be_is_no_age() {
+        let (now, day) = (1_798_675_200, 86_400);
+        assert_eq!([0, 30, 31, 182, 183, 365, 366, 730, 731].map(|d| age(now - d * day, now)), [0, 0, 1, 1, 2, 2, 3, 3, 4]);
+        // none, 1980, and one still to come; an hour ahead is only another clock
+        assert_eq!([0, 315_532_800, now + 9 * 365 * day, now + 3600].map(|t| age(t, now)), [5, 5, 5, 0]);
+    }
+}

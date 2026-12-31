@@ -746,6 +746,11 @@ impl Older {
         })
     }
 
+    /// The groups listed, on both sides.
+    pub fn listed(&self) -> impl Iterator<Item = usize> + '_ {
+        self.listed.iter().copied()
+    }
+
     pub fn groups(&self) -> usize {
         self.listed.len()
     }
