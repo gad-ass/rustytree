@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Lemezhasználat megjelenítése RustyTree-lapon",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Csak olyan rustyfiles verzióban, amelynek lapjai bővítményeket is meg tudnak jeleníteni. A többi megtartja a saját nézetét.",
  "Framed: files that take {n}% of the whole or more": "Keretben: az egész legalább {n}%-át elfoglaló fájlok",
  "Free space": "Szabad terület",
  "Scan with RustyTree": "Vizsgálat a RustyTree programmal",

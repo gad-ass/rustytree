@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Prikaži upotrebu diska na kartici RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Samo u rustyfilesu čije kartice mogu prikazati dodatke. Ostali zadržavaju vlastiti prikaz.",
  "Framed: files that take {n}% of the whole or more": "U okviru: datoteke koje zauzimaju najmanje {n}% cjeline",
  "Free space": "Slobodan prostor",
  "Scan with RustyTree": "Skeniraj pomoću RustyTree",

@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Rodyti disko naudojimą „RustyTree“ kortelėje",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Tik „rustyfiles“ versijoje, kurios kortelės gali rodyti priedus. Kitos palieka savo rodinį.",
  "Framed: files that take {n}% of the whole or more": "Rėmelyje: failai, užimantys bent {n}% visumos",
  "Free space": "Laisva vieta",
  "Scan with RustyTree": "Nuskaityti su RustyTree",

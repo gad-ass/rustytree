@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Εμφάνιση χρήσης δίσκου σε καρτέλα RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Μόνο σε rustyfiles του οποίου οι καρτέλες μπορούν να εμφανίζουν πρόσθετα. Τα άλλα διατηρούν τη δική τους προβολή.",
  "Framed: files that take {n}% of the whole or more": "Με πλαίσιο: αρχεία που καταλαμβάνουν τουλάχιστον το {n}% του συνόλου",
  "Free space": "Ελεύθερος χώρος",
  "Scan with RustyTree": "Σάρωση με το RustyTree",

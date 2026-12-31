@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Zobrazit využití disku na kartě RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Jen v rustyfiles, jehož karty umějí zobrazit doplňky. Ostatní si ponechají vlastní zobrazení.",
  "Framed: files that take {n}% of the whole or more": "V rámečku: soubory, které zabírají alespoň {n} % celku",
  "Free space": "Volné místo",
  "Scan with RustyTree": "Prohledat v RustyTree",

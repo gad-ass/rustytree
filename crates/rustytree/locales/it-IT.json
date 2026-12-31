@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Mostra l’uso del disco in una scheda RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Solo in un rustyfiles le cui schede possono mostrare i componenti aggiuntivi. Gli altri mantengono la propria vista.",
  "Framed: files that take {n}% of the whole or more": "Con cornice: file che occupano almeno il {n}% del totale",
  "Free space": "Spazio libero",
  "Scan with RustyTree": "Analizza con RustyTree",

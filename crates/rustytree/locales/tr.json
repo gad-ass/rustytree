@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Disk kullanımını RustyTree sekmesinde göster",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Yalnızca sekmelerinde eklenti gösterebilen rustyfiles sürümünde çalışır. Diğerleri kendi görünümünü kullanır.",
  "Framed: files that take {n}% of the whole or more": "Çerçeveli: toplamın en az %{n} kadarını kaplayan dosyalar",
  "Free space": "Boş alan",
  "Scan with RustyTree": "RustyTree ile tara",

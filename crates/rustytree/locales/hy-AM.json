@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Ցույց տալ սկավառակի օգտագործումը RustyTree ներդիրում",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Միայն այն rustyfiles-ում, որի ներդիրները կարող են ցույց տալ հավելումներ։ Մյուսները պահպանում են իրենց տեսքը։",
  "Framed: files that take {n}% of the whole or more": "Շրջանակում՝ ամբողջի առնվազն {n}%-ը զբաղեցնող նիշքեր",
  "Free space": "Ազատ տարածք",
  "Scan with RustyTree": "Սկանավորել RustyTree-ով",

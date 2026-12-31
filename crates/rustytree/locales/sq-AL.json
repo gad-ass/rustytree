@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "Shfaq përdorimin e diskut në një skedë RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Vetëm në një rustyfiles, skedat e të cilit mund të shfaqin shtesa. Të tjerët ruajnë pamjen e tyre.",
  "Framed: files that take {n}% of the whole or more": "Me kornizë: skedarët që zënë të paktën {n}% të tërësisë",
  "Free space": "Hapësira e lirë",
  "Scan with RustyTree": "Skano me RustyTree",

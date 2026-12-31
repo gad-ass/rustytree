@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "வட்டு பயன்பாட்டை RustyTree தாவலில் காட்டு",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "தாவல்களில் துணைநிரல்களைக் காட்டக்கூடிய rustyfiles இல் மட்டும். மற்றவை தங்கள் சொந்தக் காட்சியை வைத்திருக்கும்.",
  "Framed: files that take {n}% of the whole or more": "சட்டத்தில்: மொத்தத்தில் {n}% அல்லது அதற்கு மேல் எடுக்கும் கோப்புகள்",
  "Free space": "காலி இடம்",
  "Scan with RustyTree": "RustyTree மூலம் ஆராய்க",

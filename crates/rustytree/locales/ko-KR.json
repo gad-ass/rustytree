@@ -1,5 +1,6 @@
 {
  "Show disk usage in a RustyTree tab": "RustyTree 탭에 디스크 사용량 표시",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "탭에 추가 기능을 표시할 수 있는 rustyfiles에서만 됩니다. 다른 버전은 자체 보기를 유지합니다.",
  "Framed: files that take {n}% of the whole or more": "테두리 표시: 전체의 {n}% 이상을 차지하는 파일",
  "Free space": "여유 공간",
  "Scan with RustyTree": "RustyTree로 검사",

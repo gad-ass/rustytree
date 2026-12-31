@@ -4766,7 +4766,9 @@ impl View {
                                 cx.notify();
                             });
                         }).detach();
-                    }))))
+                    })))
+                // (nothing tells an add-on whether the rustyfiles it belongs to can do this; the number of a version would be a guess)
+                .child(div().pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Only in a rustyfiles whose tabs can show add-ons. Others keep their own view."))))
             .child(title(say("Layout"))).child(side)
             .child(self.switch("s-numbered", say("Show numbered files as one"), s.numbered, cx, |s| s.numbered = !s.numbered))
             .child(title(say("Shown on the map")))
