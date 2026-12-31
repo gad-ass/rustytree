@@ -2,7 +2,7 @@
 //! marked to begin with, and one copy of every file stays: the last one cannot be marked, and before each move it is looked whether a
 //! copy that stays is still there as it was read.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -17,7 +17,7 @@ use crate::folders::{Sought, Things};
 use crate::lang::say;
 use crate::older::Ticked;
 use crate::queue::Lock;
-use crate::recycle::{self, Asked, Checked, No};
+use crate::recycle::{self, Answer, Asked, Checked, No, On};
 
 pub enum State {
     /// Not searched yet, or stopped before anything was found.
@@ -856,67 +856,270 @@ fn is_for_all(no: &No) -> bool {
     matches!(no, No::Off | No::Admin | No::NoPlaces | No::NoBin | No::BinOff | No::BinUnknown | No::BinFull { .. })
 }
 
-/// Moves the marked files, one after another. `same`: is it still the file that was read? `send` moves one. A sequence goes whole: it is
-/// looked at whole before its first frame goes, a stop waits for its last one, and one that fails ends it.
-#[cfg(test)]
-fn move_with(list: &[(Group, HashSet<NodeId>)], m: &Moving, same: impl Fn(u64, &Copy) -> bool, send: impl Fn(u64, &Copy) -> Result<(), No>) -> Moved {
-    move_by(list, m, |_| Ok(()), same, send)
+/// So many files go to Windows' engine at once. It takes much longer to get ready than to move one, but all of them are looked at right
+/// before, and meanwhile the bar stands still.
+const TOGETHER: usize = 50;
+/// The frames of a sequence, which goes whole: before each go the one that stays is looked at with all its frames.
+const FRAMES: usize = 200;
+
+/// How the files of a list go to the bin, by their places in it.
+trait Way {
+    /// One alone, looked at anew.
+    fn one(&self, i: usize) -> Result<(), No>;
+    /// Is what has to stay for this one there?
+    fn still(&self, _: usize) -> Result<(), No> {
+        Ok(())
+    }
+    /// The file, when it can go together with others. `first` of those.
+    fn look(&self, _: usize, _first: bool) -> Option<Checked> {
+        None
+    }
+    /// Asked before each go of several: the same for what [`Way::still`] does not look at for every one.
+    fn still_all(&self, _: usize) -> Result<(), No> {
+        Ok(())
+    }
+    /// See [`recycle::Run::recycle_many`].
+    fn many(&self, _: &[Checked], _: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+        Vec::new()
+    }
 }
 
-/// [`move_with`], and `fits`: can all frames of this sequence go?
-fn move_by(list: &[(Group, HashSet<NodeId>)], m: &Moving, fits: impl Fn(&Copy) -> Result<(), (NodeId, No)>, same: impl Fn(u64, &Copy) -> bool, send: impl Fn(u64, &Copy) -> Result<(), No>) -> Moved {
-    let mut out = Moved::default();
-    for (g, marked) in list {
-        let (going, stay): (Vec<&Copy>, Vec<&Copy>) = g.files.iter().partition(|c| !c.stays() && marked.contains(&c.node));
-        for c in going {
-            if m.stop.load(Relaxed) {
-                return out;
+/// Sends the files of a list, several at once where they can, and hands out what came of each when its turn comes.
+struct Sending<'a, W> {
+    way: &'a W,
+    m: &'a Moving,
+    /// What went before its turn.
+    ready: HashMap<usize, Result<(), No>>,
+    /// Those of them that are in [`Moving::done`] already.
+    counted: HashSet<usize>,
+    over: bool,
+}
+
+impl<'a, W: Way> Sending<'a, W> {
+    fn new(way: &'a W, m: &'a Moving) -> Self {
+        Sending { way, m, ready: HashMap::new(), counted: HashSet::new(), over: false }
+    }
+
+    /// No further one is begun. (What went already is still handed out.)
+    fn is_over(&self) -> bool {
+        self.over || self.m.is_stopped()
+    }
+
+    fn is_ready(&self, i: usize) -> bool {
+        self.ready.contains_key(&i)
+    }
+
+    fn count(&mut self, i: usize) {
+        if !self.counted.remove(&i) {
+            self.m.done.fetch_add(1, Relaxed);
+        }
+    }
+
+    /// What came of file `i`; it goes now, with those after it up to `end`, unless it went already. `None`: it stays, for it is over.
+    /// `whole`: a stop waits until `end`.
+    fn go(&mut self, i: usize, end: usize, most: usize, whole: bool) -> Option<Result<(), No>> {
+        if let Some(r) = self.ready.remove(&i) {
+            return Some(r);
+        }
+        let (way, m) = (self.way, self.m);
+        let over = self.over;
+        let is_over = || !whole && (over || m.is_stopped());
+        let mut list: Vec<Checked> = Vec::new();
+        while list.len() < most && i + list.len() < end && !is_over() {
+            let k = i + list.len();
+            if self.is_ready(k) || way.still(k).is_err() {
+                break;
             }
-            // (before every single one: what stays is looked at anew each time)
-            // (and it has to be another file: one file seen on two ways has one id, and would go as its own copy)
-            let may = if !stay.iter().any(|s| s.is_other_than(c) && same(g.size, s)) {
-                Err((c.node, No::Last))
-            } else if !same(g.size, c) {
-                Err((c.node, No::Changed))
-            } else if !c.frames.is_empty() {
-                fits(c)
-            } else {
-                Ok(())
-            };
-            if let Err((n, no)) = may {
-                m.done.fetch_add(c.count(), Relaxed);
-                let end = is_for_all(&no);
-                out.left.push((n, no));
-                if end {
-                    return out;
+            match way.look(k, list.is_empty()) {
+                Some(c) if list.first().is_none_or(|f| f.id.volume == c.id.volume) => list.push(c),
+                _ => break,
+            }
+        }
+        if list.len() > 1 && !is_over() {
+            if let Err(no) = way.still_all(i) {
+                return Some(Err(no));
+            }
+            let counted = &mut self.counted;
+            let came = way.many(&list, &mut |on| match on {
+                On::Before(_) if is_over() => Err(None),
+                // (what stays is looked at once more right before each)
+                On::Before(k) => way.still(i + k).map_err(Some),
+                On::Went(k) => {
+                    if counted.insert(i + k) {
+                        m.done.fetch_add(1, Relaxed);
+                    }
+                    Ok(())
                 }
+            });
+            self.ready.extend(came.into_iter().enumerate().filter_map(|(k, r)| Some((i + k, r?))));
+            if let Some(r) = self.ready.remove(&i) {
+                return Some(r);
+            }
+        }
+        // (those the engine did not get to come again, looked at anew; the first of them alone, so that it never stands still)
+        (!is_over()).then(|| way.one(i))
+    }
+}
+
+/// What the marked copies need, beside the list.
+trait Hand {
+    /// Can all frames of this sequence go?
+    fn fits(&self, _: &Copy) -> Result<(), (NodeId, No)> {
+        Ok(())
+    }
+    /// Is it still the file that was read?
+    fn same(&self, size: u64, c: &Copy) -> bool;
+    fn one(&self, size: u64, c: &Copy) -> Result<(), No>;
+    fn look(&self, _: u64, _: &Copy, _first: bool) -> Option<Checked> {
+        None
+    }
+    fn many(&self, _: &[Checked], _: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+        Vec::new()
+    }
+}
+
+/// A file on its way, or a frame of a sequence.
+struct Step<'a> {
+    of: &'a Copy,
+    /// Of the whole.
+    all: u64,
+    stay: Rc<Vec<&'a Copy>>,
+    file: Copy,
+    size: u64,
+    /// The first of its sequence, or a file.
+    first: bool,
+    /// Where the files end that may go with it: at the next sequence, or at the end of its own.
+    end: usize,
+}
+
+struct Steps<'a, H> {
+    list: Vec<Step<'a>>,
+    hand: &'a H,
+}
+
+impl<'a, H: Hand> Steps<'a, H> {
+    fn new(list: &'a [(Group, HashSet<NodeId>)], hand: &'a H) -> Self {
+        let goes = |c: &Copy, marked: &HashSet<NodeId>| !c.stays() && marked.contains(&c.node);
+        let key = |id: FileId| (id.volume, id.file);
+        let ids = |c: &'a Copy| std::iter::once(c.id).chain(c.frames.iter().map(|f| f.id)).map(key);
+        // (nothing that goes, for whatever group, is one that stays)
+        let going: HashSet<(u32, u64)> = list.iter().flat_map(|(g, marked)| g.files.iter().filter(|c| goes(c, marked))).flat_map(ids).collect();
+        let mut out: Vec<Step> = Vec::new();
+        for (g, marked) in list {
+            let stay = Rc::new(g.files.iter().filter(|c| !goes(c, marked) && ids(c).all(|id| !going.contains(&id))).collect::<Vec<_>>());
+            for c in g.files.iter().filter(|c| goes(c, marked)) {
+                let step = |file: Copy, size, first| Step { of: c, all: g.size, stay: stay.clone(), file, size, first, end: 0 };
+                if c.frames.is_empty() {
+                    out.push(step(c.clone(), g.size, true));
+                }
+                let frame = |f: &Frame| Copy { node: f.node, id: f.id, written: f.written, frames: Arc::default(), ..c.clone() };
+                out.extend(c.frames.iter().enumerate().map(|(i, f)| step(frame(f), f.size, i == 0)));
+            }
+        }
+        let mut end = out.len();
+        for i in (0..out.len()).rev() {
+            let run = !out[i].of.frames.is_empty();
+            if run && (i + 1 == out.len() || out[i + 1].first) {
+                end = i + 1;
+            }
+            out[i].end = end;
+            if run && out[i].first {
+                end = i;
+            }
+        }
+        Steps { list: out, hand }
+    }
+
+    /// Before every single one: what stays is looked at anew each time.
+    fn stays(&self, s: &Step) -> bool {
+        // (and it has to be another file: one file seen on two ways has one id, and would go as its own copy)
+        s.stay.iter().any(|o| o.is_other_than(s.of) && self.hand.same(s.all, o))
+    }
+
+    fn may(&self, s: &Step) -> Result<(), (NodeId, No)> {
+        if !self.stays(s) {
+            Err((s.of.node, No::Last))
+        } else if !self.hand.same(s.all, s.of) {
+            Err((s.of.node, No::Changed))
+        } else if !s.of.frames.is_empty() {
+            self.hand.fits(s.of)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl<H: Hand> Way for Steps<'_, H> {
+    fn one(&self, i: usize) -> Result<(), No> {
+        self.hand.one(self.list[i].size, &self.list[i].file)
+    }
+    fn still(&self, i: usize) -> Result<(), No> {
+        let s = &self.list[i];
+        // (a thousand frames beside a thousand would be looked at a million times: see [`Way::still_all`])
+        if !s.first || self.stays(s) { Ok(()) } else { Err(No::Last) }
+    }
+    fn still_all(&self, i: usize) -> Result<(), No> {
+        let s = &self.list[i];
+        if s.first || self.stays(s) { Ok(()) } else { Err(No::Last) }
+    }
+    fn look(&self, i: usize, first: bool) -> Option<Checked> {
+        let s = &self.list[i];
+        if s.of.frames.is_empty() && !self.hand.same(s.all, s.of) {
+            return None;
+        }
+        self.hand.look(s.size, &s.file, first)
+    }
+    fn many(&self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+        self.hand.many(list, on)
+    }
+}
+
+/// Moves the marked files, one group after another. A sequence goes whole: it is looked at whole before its first frame goes, a stop
+/// waits for its last one, and one that fails ends it.
+fn move_by(list: &[(Group, HashSet<NodeId>)], m: &Moving, hand: &impl Hand) -> Moved {
+    let steps = Steps::new(list, hand);
+    let mut sending = Sending::new(&steps, m);
+    let mut out = Moved::default();
+    let mut at = 0;
+    while let Some(s) = steps.list.get(at) {
+        let all = at..at + s.of.count() as usize;
+        at = all.end;
+        if !sending.is_ready(all.start) {
+            if sending.is_over() {
                 continue;
             }
-            let one = |f: &Frame| (f.size, Copy { node: f.node, id: f.id, written: f.written, frames: Arc::default(), ..c.clone() });
-            let files: Vec<(u64, Copy)> = if c.frames.is_empty() { vec![(g.size, c.clone())] } else { c.frames.iter().map(one).collect() };
-            for (i, (size, f)) in files.iter().enumerate() {
-                let r = send(*size, f);
-                m.done.fetch_add(1, Relaxed);
-                if matches!(r, Ok(()) | Err(No::Unsure)) {
-                    out.gone.push(f.node);
-                    // (a sequence leaves the window whole, after its last frame)
-                    m.sent.fetch_add(*size, Relaxed);
-                    if i + 1 == files.len() {
-                        files.iter().for_each(|(_, f)| m.went(f.node));
-                    }
+            if let Err((n, no)) = steps.may(s) {
+                m.done.fetch_add(s.of.count(), Relaxed);
+                sending.over |= is_for_all(&no);
+                out.left.push((n, no));
+                continue;
+            }
+        }
+        let run = !s.of.frames.is_empty();
+        let mut failed = false;
+        for i in all.clone() {
+            if failed && !sending.is_ready(i) {
+                // (the frames after it stay with it)
+                sending.count(i);
+                continue;
+            }
+            let Some(r) = sending.go(i, s.end, if run { FRAMES } else { TOGETHER }, run) else { continue };
+            sending.count(i);
+            let Step { file, size, .. } = &steps.list[i];
+            if matches!(r, Ok(()) | Err(No::Unsure)) {
+                out.gone.push(file.node);
+                m.sent.fetch_add(*size, Relaxed);
+                // (a sequence leaves the window whole, after its last frame)
+                if i + 1 == all.end && !failed {
+                    steps.list[all.clone()].iter().for_each(|s| m.went(s.file.node));
                 }
-                match r {
-                    Ok(()) => out.freed += if c.frees() { *size } else { 0 },
-                    Err(no) => {
-                        let end = is_for_all(&no);
-                        out.left.push((f.node, no));
-                        if end {
-                            return out;
-                        }
-                        // (the frames after it stay with it)
-                        m.done.fetch_add((files.len() - 1 - i) as u64, Relaxed);
-                        break;
-                    }
+            }
+            match r {
+                Ok(()) => out.freed += if s.of.frees() { *size } else { 0 },
+                Err(no) => {
+                    sending.over |= is_for_all(&no);
+                    out.left.push((file.node, no));
+                    failed = true;
                 }
             }
         }
@@ -924,30 +1127,46 @@ fn move_by(list: &[(Group, HashSet<NodeId>)], m: &Moving, fits: impl Fn(&Copy) -
     out
 }
 
-/// Moves the marked files to the Recycle Bin. Not on the interface thread.
-pub fn move_marked(tree: &Tree, list: &[(Group, HashSet<NodeId>)], m: &Moving) -> Moved {
-    // (a bin with room for a part of a sequence only would take that part: it is asked for all of them first)
-    let run = std::cell::RefCell::new(recycle::Run::default());
-    let fits = |c: &Copy| {
-        // (the search for copies read them later than the scan: `same` compares them with that)
-        let all: Vec<_> = c.frames.iter().map(|f| Asked::by_id(tree, f.node)).collect();
-        run.borrow_mut().check_all(&all).map(|_| ()).map_err(|(i, no)| (c.frames.get(i).map_or(c.node, |f| f.node), no))
-    };
-    move_by(list, m, fits, |size, c| dupes::is_unchanged(tree, size, c), |size, c| {
-        // (the scan's own id, as for a single file: where it has none nothing is deleted)
-        run.borrow_mut().recycle_file(&tree.path(c.node), tree.file_id(c.node), c.id, size)
-    })
+/// What the bin and the disk say of marked copies.
+struct OnDisk<'a> {
+    tree: &'a Tree,
+    run: RefCell<recycle::Run>,
 }
 
-/// Moves the files of a question one after another, each looked at again like a single one.
-fn each_with(list: &[(NodeId, Checked)], m: &Moving, send: impl Fn(usize, &Checked) -> Result<(), No>) -> Moved {
+impl Hand for OnDisk<'_> {
+    /// A bin with room for a part of a sequence only would take that part: it is asked for all of them first.
+    fn fits(&self, c: &Copy) -> Result<(), (NodeId, No)> {
+        // (the search for copies read them later than the scan: `same` compares them with that)
+        let all: Vec<_> = c.frames.iter().map(|f| Asked::by_id(self.tree, f.node)).collect();
+        self.run.borrow_mut().check_all(&all).map(|_| ()).map_err(|(i, no)| (c.frames.get(i).map_or(c.node, |f| f.node), no))
+    }
+    fn same(&self, size: u64, c: &Copy) -> bool {
+        dupes::is_unchanged(self.tree, size, c)
+    }
+    // (the scan's own id, as for a single file: where it has none nothing is deleted)
+    fn one(&self, size: u64, c: &Copy) -> Result<(), No> {
+        self.run.borrow_mut().recycle_file(&self.tree.path(c.node), self.tree.file_id(c.node), c.id, size)
+    }
+    fn look(&self, size: u64, c: &Copy, first: bool) -> Option<Checked> {
+        self.run.borrow_mut().look_at_file(&self.tree.path(c.node), self.tree.file_id(c.node), c.id, size, first)
+    }
+    fn many(&self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+        self.run.borrow_mut().recycle_many(list, on)
+    }
+}
+
+/// Moves the marked files to the Recycle Bin. Not on the interface thread.
+pub fn move_marked(tree: &Tree, list: &[(Group, HashSet<NodeId>)], m: &Moving) -> Moved {
+    move_by(list, m, &OnDisk { tree, run: RefCell::default() })
+}
+
+/// Moves the files of a question, each looked at again like a single one.
+fn each_by(list: &[(NodeId, Checked)], m: &Moving, way: &impl Way) -> Moved {
+    let mut sending = Sending::new(way, m);
     let mut out = Moved::default();
     for (i, (n, c)) in list.iter().enumerate() {
-        if m.stop.load(Relaxed) {
-            break;
-        }
-        let r = send(i, c);
-        m.done.fetch_add(1, Relaxed);
+        let Some(r) = sending.go(i, list.len(), TOGETHER, false) else { continue };
+        sending.count(i);
         if matches!(r, Ok(()) | Err(No::Unsure)) {
             out.gone.push(*n);
             m.sent.fetch_add(c.size, Relaxed);
@@ -956,21 +1175,58 @@ fn each_with(list: &[(NodeId, Checked)], m: &Moving, send: impl Fn(usize, &Check
         match r {
             Ok(()) => out.freed += c.size,
             Err(no) => {
-                let end = is_for_all(&no);
+                sending.over |= is_for_all(&no);
                 out.left.push((*n, no));
-                if end {
-                    break;
-                }
             }
         }
     }
     out
 }
 
+/// The files of a question on their way to the bin; `stay`: older versions, with those beside them that are not marked.
+struct Each<'a> {
+    list: &'a [(NodeId, Checked)],
+    stay: Option<&'a [Stays]>,
+    /// Versions of [`Stays`] with a file that goes too, by the list and the place in it: they do not stay.
+    leave: HashSet<(usize, usize)>,
+    seen: Seen,
+    run: RefCell<recycle::Run>,
+}
+
+impl<'a> Each<'a> {
+    fn new(list: &'a [(NodeId, Checked)], stay: Option<&'a [Stays]>) -> Self {
+        let key = |id: FileId| (id.volume, id.file);
+        let going: HashSet<(u32, u64)> = list.iter().map(|x| key(x.1.id)).collect();
+        let (mut known, mut leave) = (HashSet::new(), HashSet::new());
+        for s in stay.unwrap_or_default() {
+            let of = Arc::as_ptr(s) as usize;
+            if known.insert(of) {
+                leave.extend(s.iter().enumerate().filter(|(_, v)| v.iter().any(|a| a.id.is_none_or(|id| going.contains(&key(id))))).map(|(i, _)| (of, i)));
+            }
+        }
+        Each { list, stay, leave, seen: Seen::default(), run: RefCell::default() }
+    }
+}
+
+impl Way for Each<'_> {
+    fn one(&self, i: usize) -> Result<(), No> {
+        self.still(i)?;
+        self.run.borrow_mut().recycle(&self.list[i].1)
+    }
+    fn still(&self, i: usize) -> Result<(), No> {
+        self.stay.map_or(Ok(()), |s| older_goes(s.get(i), &self.list[i].1, &self.seen, &self.leave))
+    }
+    fn look(&self, i: usize, first: bool) -> Option<Checked> {
+        self.run.borrow_mut().look(&self.list[i].1, first)
+    }
+    fn many(&self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+        self.run.borrow_mut().recycle_many(list, on)
+    }
+}
+
 /// Moves these files to the Recycle Bin. Not on the interface thread.
 pub fn move_each(list: &[(NodeId, Checked)], m: &Moving) -> Moved {
-    let run = std::cell::RefCell::new(recycle::Run::default());
-    each_with(list, m, |_, c| run.borrow_mut().recycle(c))
+    each_by(list, m, &Each::new(list, None))
 }
 
 /// What of a group stays when one of its versions goes: of each version all its files, or its folder. Every version that goes has an
@@ -978,27 +1234,27 @@ pub fn move_each(list: &[(NodeId, Checked)], m: &Moving) -> Moved {
 pub type Stays = Arc<Vec<Arc<Vec<Asked>>>>;
 
 /// Which version was seen to be there, all of it, for the version that is going: its [`Stays`], and the place in that.
-type Seen = std::cell::Cell<Option<(usize, usize)>>;
+type Seen = Cell<Option<(usize, usize)>>;
 
 /// The same for older versions: `stay` has, for each entry, the versions beside it that are not marked. One of them has to be there, whole
 /// and as it was scanned, or the entry stays too.
 pub fn move_older(list: &[(NodeId, Checked)], stay: &[Stays], m: &Moving) -> Moved {
-    let (seen, run) = (Seen::default(), std::cell::RefCell::new(recycle::Run::default()));
-    each_with(list, m, |i, c| older_goes(stay.get(i), c, &seen, |c| run.borrow_mut().recycle(c)))
+    each_by(list, m, &Each::new(list, Some(stay)))
 }
 
-fn older_goes(stay: Option<&Stays>, c: &Checked, seen: &Seen, send: impl Fn(&Checked) -> Result<(), No>) -> Result<(), No> {
+/// Whether one of the versions that stay is there. `leave`: those that do not.
+fn older_goes(stay: Option<&Stays>, c: &Checked, seen: &Seen, leave: &HashSet<(usize, usize)>) -> Result<(), No> {
     let Some(stay) = stay else { return Err(No::Changed) };
-    let is_there = |v: &[Asked], files: usize| !v.is_empty() && v.iter().all(|a| a.id != Some(c.id)) && v.iter().take(files).all(recycle::is_there);
     let this = Arc::as_ptr(stay) as usize;
+    let is_there = |i: usize, v: &[Asked], files: usize| !v.is_empty() && !leave.contains(&(this, i)) && v.iter().all(|a| a.id != Some(c.id)) && v.iter().take(files).all(recycle::is_there);
     // (all of it before each version, and then one file of it before each further file: a thousand frames beside a thousand would be
     // looked at a million times)
-    let still = seen.get().is_some_and(|(of, v)| of == this && stay.get(v).is_some_and(|v| is_there(v, 1)));
+    let still = seen.get().is_some_and(|(of, v)| of == this && stay.get(v).is_some_and(|s| is_there(v, s, 1)));
     if !still {
-        let Some(v) = stay.iter().position(|v| is_there(v, usize::MAX)) else { return Err(No::Changed) };
+        let Some(v) = stay.iter().enumerate().position(|(i, v)| is_there(i, v, usize::MAX)) else { return Err(No::Changed) };
         seen.set(Some((this, v)));
     }
-    send(c)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1007,6 +1263,23 @@ mod tests {
     use rustytree_scan::{Options, Scan};
     use std::cell::RefCell;
     use std::fs;
+
+    /// Files that go one by one, by two closures.
+    struct Alone<S, F>(S, F);
+    impl<S: Fn(u64, &Copy) -> bool, F: Fn(u64, &Copy) -> Result<(), No>> Hand for Alone<S, F> {
+        fn same(&self, size: u64, c: &Copy) -> bool { self.0(size, c) }
+        fn one(&self, size: u64, c: &Copy) -> Result<(), No> { self.1(size, c) }
+    }
+    fn move_with(list: &[(Group, HashSet<NodeId>)], m: &Moving, same: impl Fn(u64, &Copy) -> bool, send: impl Fn(u64, &Copy) -> Result<(), No>) -> Moved {
+        move_by(list, m, &Alone(same, send))
+    }
+    struct Each1<F>(F);
+    impl<F: Fn(usize) -> Result<(), No>> Way for Each1<F> {
+        fn one(&self, i: usize) -> Result<(), No> { self.0(i) }
+    }
+    fn each_with(list: &[(NodeId, Checked)], m: &Moving, send: impl Fn(usize, &Checked) -> Result<(), No>) -> Moved {
+        each_by(list, m, &Each1(|i| send(i, &list[i].1)))
+    }
 
     fn copy(node: NodeId, written: u64) -> Copy {
         Copy { node, id: FileId { volume: 1, file: node as u64 }, written, names: 1, kept: false, part: false, in_run: false, frames: Arc::default() }
@@ -1108,11 +1381,11 @@ mod tests {
         assert_eq!(recycle::check_all(&asked, &[]), Err((3, No::Changed)));
         // an older version goes only while one that stays is there as it was scanned
         let stays = |v: &[&[usize]]| Stays::new(v.iter().map(|v| Arc::new(v.iter().map(|&i| whole[i].clone()).collect())).collect());
-        let goes = |stay: &[usize]| older_goes(Some(&stays(&stay.iter().map(std::slice::from_ref).collect::<Vec<_>>())), &list[0].1, &Seen::default(), |_| Ok(()));
+        let goes = |stay: &[usize]| older_goes(Some(&stays(&stay.iter().map(std::slice::from_ref).collect::<Vec<_>>())), &list[0].1, &Seen::default(), &HashSet::new());
         assert_eq!([goes(&[3]), goes(&[]), goes(&[0])], [Ok(()), Err(No::Changed), Err(No::Changed)]);
         // a version of several files has to be there with all of them, also when the next version goes; between its files one is looked at
         let (two, next, seen) = (stays(&[&[2, 3]]), stays(&[&[2, 3]]), Seen::default());
-        let with = |s: &Stays| older_goes(Some(s), &list[0].1, &seen, |_| Ok(()));
+        let with = |s: &Stays| older_goes(Some(s), &list[0].1, &seen, &HashSet::new());
         assert_eq!(with(&two), Ok(()));
         fs::write(d.join("a_4.jpg"), "changed").unwrap();
         assert_eq!([goes(&[3]), goes(&[3, 4])], [Err(No::Changed), Ok(())]);
@@ -1670,5 +1943,289 @@ mod tests {
         c.drop_gone(&tree);
         assert!(c.found().unwrap().groups.is_empty() && c.lines.is_empty() && c.marked() == (0, 0));
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    // Files that go together: Windows' own engine with a folder in the place of the bin.
+
+    /// Twelve small files, the folder they go to, and what a question knows of them. `None` where this drive has no bin to ask about.
+    #[cfg(not(feature = "trial_bin"))]
+    struct Lot {
+        dir: PathBuf,
+        to: PathBuf,
+        tree: Arc<Tree>,
+        list: Vec<(NodeId, Checked)>,
+    }
+    #[cfg(not(feature = "trial_bin"))]
+    impl Lot {
+        fn new(tag: &str, text: impl Fn(usize) -> String) -> Option<Lot> {
+            Lot::with(12, tag, text)
+        }
+        fn with(n: usize, tag: &str, text: impl Fn(usize) -> String) -> Option<Lot> {
+            let dir = std::env::temp_dir().join(format!("rustytree-lot-{tag}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            let (from, to) = (dir.join("from"), dir.join("to"));
+            fs::create_dir_all(&from).unwrap();
+            fs::create_dir_all(&to).unwrap();
+            (0..n).for_each(|i| fs::write(from.join(format!("f{i:02}.txt")), text(i)).unwrap());
+            let tree = Scan::start(&from, Options::default()).wait().unwrap().0;
+            let list: Vec<_> = (0..n).filter_map(|i| {
+                let n = tree.find(&from.join(format!("f{i:02}.txt")))?;
+                Some((n, recycle::check(&tree.path(n), tree.file_id(n), false).ok()?))
+            }).collect();
+            recycle::ASIDE.set(Some(to.canonicalize().unwrap().to_string_lossy().trim_start_matches(r"\\?\").into()));
+            let lot = Lot { dir: from, to, tree, list };
+            if lot.list.len() < n {
+                eprintln!("skipped: the bin of this drive takes nothing");
+                return None;
+            }
+            Some(lot)
+        }
+        fn path(&self, i: usize) -> PathBuf {
+            self.dir.join(format!("f{i:02}.txt"))
+        }
+        fn went(&self) -> Vec<usize> {
+            (0..12).filter(|i| self.to.join(format!("f{i:02}.txt")).exists()).collect()
+        }
+        fn all_but(i: usize) -> Vec<usize> {
+            (0..12).filter(|&k| k != i).collect()
+        }
+    }
+    #[cfg(not(feature = "trial_bin"))]
+    impl Drop for Lot {
+        fn drop(&mut self) {
+            recycle::ASIDE.set(None);
+            let _ = fs::remove_dir_all(self.dir.parent().unwrap());
+        }
+    }
+
+    /// The real way, with something happening after the files were looked at (`late`), or right before one of them goes (`turn`).
+    #[cfg(not(feature = "trial_bin"))]
+    struct Late<'a> {
+        way: Each<'a>,
+        late: RefCell<Box<dyn FnMut() + 'a>>,
+        turn: Box<dyn Fn(usize) -> Result<(), No> + 'a>,
+        under_way: Cell<bool>,
+        /// How many each go had.
+        goes: RefCell<Vec<usize>>,
+        alone: RefCell<Vec<usize>>,
+    }
+    #[cfg(not(feature = "trial_bin"))]
+    impl<'a> Late<'a> {
+        fn new(lot: &'a Lot, late: impl FnMut() + 'a, turn: impl Fn(usize) -> Result<(), No> + 'a) -> Self {
+            Late { way: Each::new(&lot.list, None), late: RefCell::new(Box::new(late)), turn: Box::new(turn), under_way: Cell::new(false), goes: RefCell::default(), alone: RefCell::default() }
+        }
+    }
+    #[cfg(not(feature = "trial_bin"))]
+    impl Way for Late<'_> {
+        fn one(&self, i: usize) -> Result<(), No> {
+            self.alone.borrow_mut().push(i);
+            self.way.one(i)
+        }
+        fn still(&self, i: usize) -> Result<(), No> {
+            if self.under_way.get() { (self.turn)(i)? }
+            self.way.still(i)
+        }
+        fn look(&self, i: usize, first: bool) -> Option<Checked> {
+            self.way.look(i, first)
+        }
+        fn many(&self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+            self.goes.borrow_mut().push(list.len());
+            if self.goes.borrow().len() == 1 { (self.late.borrow_mut())() }
+            self.under_way.set(true);
+            let r = self.way.many(list, on);
+            self.under_way.set(false);
+            r
+        }
+    }
+
+    #[cfg(not(feature = "trial_bin"))]
+    #[test]
+    fn many_files_go_together_and_a_bad_one_stays_alone() {
+        let text = |i: usize| format!("file {i}");
+        let hold = |p: PathBuf| {
+            use std::os::windows::fs::OpenOptionsExt;
+            fs::OpenOptions::new().read(true).share_mode(1).open(p).unwrap()
+        };
+        let ok = |_: usize| Ok(());
+        // nothing wrong: one go
+        let Some(lot) = Lot::new("all", text) else { return };
+        let (m, way) = (Moving::of(12), Late::new(&lot, || (), ok));
+        let r = each_by(&lot.list, &m, &way);
+        assert_eq!((r.gone.len(), r.left.len(), m.done(), lot.went().len(), way.goes.take()), (12, 0, 12, 12, vec![12]));
+        assert_eq!((m.sent(), r.freed, m.take_gone().len()), (r.freed, lot.list.iter().map(|x| x.1.size).sum(), 12));
+        assert!((0..12).all(|i| fs::read_to_string(lot.to.join(format!("f{i:02}.txt"))).unwrap() == text(i)));
+        drop(way);
+        drop(lot);
+
+        // open elsewhere before: it is tried alone, and those beside it do not wait with it
+        let lot = Lot::new("held", text).unwrap();
+        let (m, way, f) = (Moving::of(12), Late::new(&lot, || (), ok), hold(lot.path(5)));
+        let r = each_by(&lot.list, &m, &way);
+        assert_eq!((way.goes.take(), way.alone.take()), (vec![5, 6], vec![5]));
+        assert_eq!((r.gone.len(), m.done(), lot.went()), (11, 12, Lot::all_but(5)));
+        assert!(matches!(r.left[..], [(n, No::Failed(c))] if n == lot.list[5].0 && recycle::reason(c) == recycle::reason(0x8007_0020u32 as i32)), "{r:?}");
+        drop((f, way));
+        drop(lot);
+
+        // the same, but only after all were looked at
+        let lot = Lot::new("late", text).unwrap();
+        let held = RefCell::new(None);
+        let (m, way, at) = (Moving::of(12), Late::new(&lot, || _ = held.replace(Some(hold(lot.path(5)))), ok), Instant::now());
+        let r = each_by(&lot.list, &m, &way);
+        eprintln!("held late: {:?}", at.elapsed());
+        assert_eq!((way.goes.take(), r.gone.len(), m.done(), lot.went()), (vec![12, 6], 11, 12, Lot::all_but(5)));
+        assert!(matches!(r.left[..], [(n, No::Failed(c))] if n == lot.list[5].0 && recycle::reason(c) == recycle::reason(0x8007_0020u32 as i32)), "{r:?}");
+        drop(way);
+        drop((held, lot));
+
+        // gone, exchanged for another one, or written to since: only that one stays as it is
+        for what in ["gone", "exchanged", "written"] {
+            let lot = Lot::new(what, text).unwrap();
+            let p = lot.path(5);
+            let late = || match what {
+                "gone" => fs::rename(&p, lot.dir.join("aside")).unwrap(),
+                "exchanged" => {
+                    fs::rename(&p, lot.dir.join("aside")).unwrap();
+                    fs::write(&p, "file 5").unwrap();
+                }
+                _ => fs::write(&p, "longer than before").unwrap(),
+            };
+            let (m, way) = (Moving::of(12), Late::new(&lot, late, ok));
+            let r = each_by(&lot.list, &m, &way);
+            assert_eq!((r.gone.len(), m.done(), lot.went()), (11, 12, Lot::all_but(5)), "{what}");
+            assert_eq!(r.left, [(lot.list[5].0, No::Changed)], "{what}");
+            assert_eq!(p.exists(), what != "gone");
+        }
+
+        // a no when its turn comes: the reason is that one's alone
+        let lot = Lot::new("refused", text).unwrap();
+        let (m, way) = (Moving::of(12), Late::new(&lot, || (), |i| if i == 5 { Err(No::Last) } else { Ok(()) }));
+        let r = each_by(&lot.list, &m, &way);
+        assert_eq!((way.goes.take(), r.left, m.done(), lot.went()), (vec![12, 6], vec![(lot.list[5].0, No::Last)], 12, Lot::all_but(5)));
+        drop(way);
+        drop(lot);
+
+        // a stop while the fifth is on its way: that one still goes, no other, and nothing is said of the rest
+        let lot = Lot::new("stop", text).unwrap();
+        let m = Moving::of(12);
+        let way = Late::new(&lot, || (), |i| {
+            if i == 4 { m.stop() }
+            Ok(())
+        });
+        let r = each_by(&lot.list, &m, &way);
+        assert_eq!((way.goes.take(), way.alone.take(), r.gone.len(), r.left.len(), m.done(), lot.went()), (vec![12], vec![], 5, 0, 5, vec![0, 1, 2, 3, 4]));
+        drop(way);
+        drop(lot);
+    }
+
+    /// How fast they go, how long the bar stands still, and how long a stop takes, with a folder in the place of the bin.
+    #[cfg(not(feature = "trial_bin"))]
+    #[test]
+    #[ignore = "measures, for a person to read"]
+    fn how_fast_many_files_go() {
+        for stop in [None, Some(0), Some(60), Some(400)] {
+            let lot = Lot::with(400, "pace", |i| format!("file {i}")).unwrap();
+            let (m, over) = (Moving::of(400), AtomicBool::new(false));
+            std::thread::scope(|s| {
+                let watch = s.spawn(|| {
+                    let (from, mut last, mut done, mut still, mut stopped) = (Instant::now(), Instant::now(), 0, Duration::ZERO, None);
+                    while !over.load(Relaxed) {
+                        if m.done() != done {
+                            (done, still, last) = (m.done(), still.max(last.elapsed()), Instant::now());
+                        }
+                        if stopped.is_none() && stop.is_some_and(|ms| from.elapsed().as_millis() >= ms) {
+                            m.stop();
+                            stopped = Some((Instant::now(), m.done()));
+                        }
+                        std::thread::sleep(Duration::from_millis(1));
+                    }
+                    (still, stopped.map(|(at, n)| (at.elapsed(), n)))
+                });
+                let at = Instant::now();
+                let r = move_each(&lot.list, &m);
+                let took = at.elapsed();
+                over.store(true, Relaxed);
+                let (still, stopped) = watch.join().unwrap();
+                println!("{} of 400 in {took:?} ({:.1} ms each), the bar stood still for {still:?} at most; stopped: {stopped:?}", r.gone.len(), took.as_secs_f64() * 1000. / r.gone.len().max(1) as f64);
+            });
+        }
+    }
+
+    /// The copy that stays is deleted by somebody after everything was looked at: the copies of the other files go, those of this one stay.
+    #[cfg(not(feature = "trial_bin"))]
+    #[test]
+    fn a_copy_that_stays_is_looked_at_right_before_each_of_many() {
+        // (three files, four copies of each: 0 to 3, 4 to 7, 8 to 11)
+        let Some(lot) = Lot::new("copies", |i| format!("content {}", i / 4)) else { return };
+        let node = |i: usize| lot.list[i].0;
+        let copy = |i: usize| Copy { node: node(i), id: lot.list[i].1.id, ..copy(0, 0) };
+        let list: Vec<_> = (0..3).map(|g| (Group { size: 9, files: (4 * g..4 * g + 4).map(copy).collect() }, HashSet::from([1, 2, 3].map(|i| node(4 * g + i))))).collect();
+        struct Hands<'a>(OnDisk<'a>, &'a Lot, Cell<usize>);
+        impl Hand for Hands<'_> {
+            fn same(&self, size: u64, c: &Copy) -> bool {
+                fs::metadata(self.0.tree.path(c.node)).is_ok_and(|m| m.len() == size)
+            }
+            fn one(&self, size: u64, c: &Copy) -> Result<(), No> {
+                self.0.one(size, c)
+            }
+            fn look(&self, size: u64, c: &Copy, first: bool) -> Option<Checked> {
+                self.0.look(size, c, first)
+            }
+            fn many(&self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+                self.2.set(self.2.get() + 1);
+                if self.2.get() == 1 { fs::rename(self.1.path(4), self.1.dir.join("aside")).unwrap() }
+                self.0.many(list, on)
+            }
+        }
+        let m = Moving::of(9);
+        let hand = Hands(OnDisk { tree: &lot.tree, run: RefCell::default() }, &lot, Cell::new(0));
+        let r = move_by(&list, &m, &hand);
+        assert_eq!((lot.went(), m.done()), (vec![1, 2, 3, 9, 10, 11], 9));
+        assert_eq!(r.left, [5, 6, 7].map(|i| (node(i), No::Last)));
+        assert!(hand.2.get() >= 2 && [0, 5, 6, 7, 8].iter().all(|&i| lot.path(i).exists()));
+    }
+
+    #[cfg(not(feature = "trial_bin"))]
+    #[test]
+    fn a_sequence_goes_together_and_whole() {
+        let run = |lot: &Lot, from: usize| {
+            let frames: Arc<[Frame]> = (from..from + 5).map(|i| Frame { node: lot.list[i].0, id: lot.list[i].1.id, written: 0, size: lot.list[i].1.size }).collect();
+            Copy { node: frames[0].node, id: frames[0].id, frames, ..copy(0, 0) }
+        };
+        struct Hands<'a>(OnDisk<'a>, &'a Moving, Cell<usize>, Option<PathBuf>, RefCell<Option<fs::File>>);
+        impl Hand for Hands<'_> {
+            fn same(&self, _: u64, _: &Copy) -> bool { true }
+            fn one(&self, size: u64, c: &Copy) -> Result<(), No> { self.0.one(size, c) }
+            fn look(&self, size: u64, c: &Copy, first: bool) -> Option<Checked> { self.0.look(size, c, first) }
+            fn many(&self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+                use std::os::windows::fs::OpenOptionsExt;
+                self.2.set(self.2.get() + 1);
+                self.1.stop();
+                if let Some(p) = &self.3 { self.4.replace(Some(fs::OpenOptions::new().read(true).share_mode(1).open(p).unwrap())); }
+                self.0.many(list, on)
+            }
+        }
+        for held in [false, true] {
+            let Some(lot) = Lot::new(if held { "frames-held" } else { "frames" }, |i| format!("frame {}", i % 5)) else { return };
+            // (another sequence stays; and a file of its own stands behind, which the stop keeps)
+            let list = [(Group { size: 35, files: vec![run(&lot, 0), run(&lot, 5)] }, HashSet::from([lot.list[0].0])), (Group { size: 7, files: [10, 11].map(|i| Copy { node: lot.list[i].0, id: lot.list[i].1.id, ..copy(0, 0) }).into() }, HashSet::from([lot.list[10].0]))];
+            let m = Moving::of(6);
+            let hand = Hands(OnDisk { tree: &lot.tree, run: RefCell::default() }, &m, Cell::new(0), held.then(|| lot.path(2)), RefCell::default());
+            let r = move_by(&list, &m, &hand);
+            // a stop in the middle waits for the last frame, and after one that fails no other goes
+            assert_eq!((lot.went(), hand.2.get(), m.done()), (if held { vec![0, 1] } else { vec![0, 1, 2, 3, 4] }, 1, 5));
+            assert_eq!((r.left.len(), m.take_gone().len()), if held { (1, 0) } else { (0, 5) });
+        }
+    }
+
+    #[test]
+    fn what_goes_too_is_no_version_that_stays() {
+        let c = |n: u64| Checked::for_tests(PathBuf::from(format!(r"C:\no such folder\{n}")), FileId { volume: 1, file: n }, 1);
+        let asked = |n: u64| Asked { path: c(n).path, id: Some(c(n).id), dir: false, was: None };
+        let list = [(1, c(1)), (2, c(2))];
+        let stay: Stays = Arc::new(vec![Arc::new(vec![asked(2)]), Arc::new(vec![asked(3)]), Arc::new(vec![asked(4), asked(1)])]);
+        let e = Each::new(&list, Some(std::slice::from_ref(&stay)));
+        let this = Arc::as_ptr(&stay) as usize;
+        assert_eq!(e.leave, HashSet::from([(this, 0), (this, 2)]));
     }
 }

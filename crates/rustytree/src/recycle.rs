@@ -11,7 +11,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Component, Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use rustytree_scan::{FileId, NodeId, Totals, Tree};
@@ -23,7 +23,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows_core::{HRESULT, PCWSTR, Ref, implement};
 use windows_sys::core::GUID;
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SHARING_VIOLATION, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_DWORD, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW};
 use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_SkyDrive, FOLDERID_Videos, FOLDERID_LocalAppData, FOLDERID_LocalAppDataLow, FOLDERID_Profile, FOLDERID_ProgramData, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86, FOLDERID_Public, FOLDERID_RoamingAppData, FOLDERID_UserProfiles, FOLDERID_Windows, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND, SHEmptyRecycleBinW, SHGetKnownFolderPath, SHQUERYRBINFO, SHQueryRecycleBinW};
@@ -182,6 +182,11 @@ pub struct Checked {
 }
 
 impl Checked {
+    /// To be looked at once more.
+    fn again(&self) -> Asked {
+        Asked { path: self.path.clone(), id: Some(self.id), dir: self.dir, was: None }
+    }
+
     /// What it takes in the bin.
     pub fn room(&self) -> u64 {
         self.room
@@ -705,6 +710,8 @@ impl Fill {
 #[derive(Default)]
 pub struct Run {
     fills: Vec<(String, Fill)>,
+    /// The bin's settings for the files that are looked at for one go of the engine.
+    bins: Bins,
 }
 
 impl Run {
@@ -738,7 +745,7 @@ impl Run {
 
     fn recycle_if(&mut self, on: bool, admin: bool, asked: &Checked) -> Result<(), No> {
         may(on, admin)?;
-        let now = check_by(&Asked { path: asked.path.clone(), id: Some(asked.id), dir: asked.dir, was: None }, &mut None, Some(self))?;
+        let now = check_by(&asked.again(), &mut None, Some(self))?;
         if now != *asked {
             return Err(No::Grown(Box::new(now)));
         }
@@ -755,6 +762,51 @@ impl Run {
         }
         self.sent(&now.path, now.room);
         send(&now)
+    }
+
+    /// Whether this file can go together with others: looked at as before a move of its own. `None` says only that it has to go alone,
+    /// where the reason is found. `first`: the bin's settings are read anew.
+    pub fn look(&mut self, asked: &Checked, first: bool) -> Option<Checked> {
+        self.look_by(&asked.again(), first).filter(|now| now == asked)
+    }
+
+    /// The same for one that [`Run::recycle_file`] would move.
+    pub fn look_at_file(&mut self, p: &Path, known: Option<FileId>, id: FileId, size: u64, first: bool) -> Option<Checked> {
+        self.look_by(&Asked { path: p.into(), id: known, dir: false, was: None }, first).filter(|now| (now.id, now.size) == (id, size))
+    }
+
+    fn look_by(&mut self, asked: &Asked, first: bool) -> Option<Checked> {
+        // (a folder is counted and looked at with all that is in it: it goes alone)
+        if asked.dir || may(DELETING, crate::win::is_admin()).is_err() {
+            return None;
+        }
+        let mut bins = if first { None } else { self.bins.take() };
+        let now = check_by(asked, &mut bins, Some(self)).ok();
+        self.bins = bins;
+        // (Windows tries a file that is open elsewhere for a second: the others do not wait for that)
+        now.filter(|c| !is_held(&c.path))
+    }
+
+    /// Moves files that were looked at just now in one go of Windows' engine, which takes most of its time to get ready. `on` is asked
+    /// right before each of them, and told when one is in the bin. For each what came of it: `None` where the engine did not get to it,
+    /// for the first one that fails ends it. Empty: they cannot go together, and none was touched.
+    pub fn recycle_many(&mut self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+        if self.fit(list).is_err() {
+            return Vec::new();
+        }
+        list.iter().for_each(|c| self.sent(&c.path, c.room));
+        send_many(list, on)
+    }
+
+    /// Whether the bin has room for all of these together. They lie on one drive.
+    fn fit(&mut self, list: &[Checked]) -> Result<(), No> {
+        let Some((root, bin, own)) = self.bins.take() else { return Err(No::BinUnknown) };
+        if !list.iter().all(|c| is_on(&c.path, &root)) {
+            return Err(No::BinUnknown);
+        }
+        let all = list.iter().fold(0u64, |a, c| a.saturating_add(c.room));
+        let used = self.used(&root, bin.max, all)?;
+        all_take(&Bin { used, ..bin }, &own, &list.iter().map(|c| (c.path.as_path(), c.room)).collect::<Vec<_>>())
     }
 
     /// [`check_all`], a moment before they are moved.
@@ -1050,6 +1102,18 @@ const WILL_BE_RECYCLED: u32 = 0x80;
 /// `page_files` for a part of `page.htm`, and moves it without a word to the sink: only the flag keeps it out, seen in the tests), and an end at the first failure instead of going on without that item.
 const HOW: u32 = FOF_ALLOWUNDO.0 | FOF_NOCONFIRMATION.0 | FOF_NOERRORUI.0 | FOF_SILENT.0 | FOF_NO_CONNECTED_ELEMENTS.0 | FOFX_RECYCLEONDELETE.0 | FOFX_ADDUNDORECORD.0 | FOFX_EARLYFAILURE.0;
 
+/// What is said of the files of one go, by their places in the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum On {
+    /// It is about to go: may it?
+    Before(usize),
+    /// It was seen in the bin.
+    Went(usize),
+}
+
+/// `Err(None)`: not now, and nothing is wrong with it.
+pub type Answer = Result<(), Option<No>>;
+
 #[derive(Debug, Default)]
 struct Heard {
     for_good: bool,
@@ -1063,6 +1127,8 @@ struct Heard {
     codes: Vec<i32>,
     /// The very item that was asked for was seen in the bin.
     kept: bool,
+    /// It was not to go, or not now ([`Answer`]).
+    refused: Option<Option<No>>,
 }
 
 /// How the place looks afterwards.
@@ -1090,12 +1156,32 @@ impl Heard {
         match after {
             After::Gone if self.kept => Ok(()),
             After::Gone => Err(if self.changed && !self.moved { No::Changed } else { No::Unsure }),
+            // (it was looked at right before, and stopped)
+            After::Touched | After::Whole if self.changed && !self.moved && !self.other && !self.for_good => Err(No::Changed),
             After::Touched => Err(No::Partly),
             After::Whole if self.moved => Err(No::Partly),
             After::Whole if self.other => Err(No::Other),
             After::Whole if self.for_good => Err(No::ForGood),
             After::Whole => Err(No::Failed(self.failed.unwrap_or(if code < 0 { code } else { 0x8000_4005u32 as i32 }))),
         }
+    }
+
+    /// Nothing was said of it but, at most, that it has to wait.
+    fn is_untouched(&self) -> bool {
+        self.codes.is_empty() && !(self.for_good || self.other || self.changed || self.moved) || matches!(self.refused, Some(None))
+    }
+
+    /// The same for one of several: `None` when the engine did not get to it.
+    fn outcome(&self, asked: &Checked, code: i32) -> Option<Result<(), No>> {
+        let after = look_after(asked);
+        // (something lies there: what it is by now is found when it is looked at again)
+        if self.is_untouched() && (after != After::Gone || std::fs::symlink_metadata(literal(&asked.path)).is_ok()) {
+            return None;
+        }
+        Some(match &self.refused {
+            Some(Some(no)) if after != After::Gone => Err(no.clone()),
+            _ => self.verdict(after, code),
+        })
     }
 }
 
@@ -1114,6 +1200,22 @@ fn is_same(p: &Path, asked: &Checked) -> bool {
     see(p).is_ok_and(|s| (s.id, s.dir, s.link) == (asked.id, asked.dir, false))
 }
 
+/// The same item, and for a file also as it was looked at: the last of many waits a little for its turn.
+fn is_as_it_was(p: &Path, asked: &Checked) -> bool {
+    is_same(p, asked) && (asked.dir || look_after(asked) == After::Whole)
+}
+
+/// Whether another program has it open and does not let it be deleted.
+fn is_held(p: &Path) -> bool {
+    let w = wide(literal(p));
+    let h = unsafe { CreateFileW(w.as_ptr(), DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, null(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, null_mut()) };
+    if h != INVALID_HANDLE_VALUE {
+        unsafe { CloseHandle(h) };
+        return false;
+    }
+    std::io::Error::last_os_error().raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)
+}
+
 /// Is it in the Recycle Bin of its drive, and the same item? (On one NTFS drive a move keeps the id.)
 fn is_in_the_bin(p: &Path, asked: &Checked) -> bool {
     low(p).get(3..).is_some_and(|r| r.starts_with(r"$recycle.bin\")) && is_same(p, asked)
@@ -1127,11 +1229,93 @@ fn path_of(i: &Ref<IShellItem>) -> Option<PathBuf> {
 }
 
 #[implement(IFileOperationProgressSink)]
-struct Sink(Arc<Mutex<Heard>>, Checked);
+struct Sink {
+    heard: Arc<Mutex<Vec<Heard>>>,
+    asked: Vec<Checked>,
+    /// Their paths, as they are compared.
+    paths: Vec<String>,
+    ask: mpsc::Sender<Word>,
+    #[cfg(test)]
+    aside: Option<PathBuf>,
+}
+
+/// From the engine's thread to the one that waits for it.
+enum Word {
+    Ask(On, mpsc::Sender<Answer>),
+    End,
+}
 
 impl Sink_Impl {
-    fn heard(&self) -> std::sync::MutexGuard<'_, Heard> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn heard(&self) -> std::sync::MutexGuard<'_, Vec<Heard>> {
+        self.heard.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Which of them this is, or lies in.
+    fn which(&self, p: Option<&PathBuf>) -> Option<usize> {
+        let p = low(p?);
+        self.paths.iter().position(|a| within(&p, a))
+    }
+
+    fn ask(&self, on: On) -> Answer {
+        let (to, answer) = mpsc::channel();
+        // (nobody there to answer: no)
+        self.ask.send(Word::Ask(on, to)).map_err(|_| None)?;
+        answer.recv().unwrap_or(Err(None))
+    }
+
+    fn before(&self, flags: u32, item: Ref<IShellItem>) -> windows_core::Result<()> {
+        // CANCELLED, not a plain failure: after one the engine tries the same item again, announced as recycled, and deletes it for
+        // good (measured in rustyfiles, issue 3806)
+        let no = || Err(ERROR_CANCELLED.to_hresult().into());
+        let at = path_of(&item);
+        let which = self.which(at.as_ref());
+        // (what belongs to none of several is no fault of one of them: all of them are looked at again, alone)
+        let Some(i) = which.or((self.asked.len() == 1).then_some(0)) else { return no() };
+        let asked = &self.asked[i];
+        // (looked at here, a moment before the move: counting a large folder takes long, and it could have been exchanged)
+        let same = at.as_ref().is_none_or(|p| low(p) != self.paths[i] || is_as_it_was(p, asked));
+        if !self.heard()[i].allows(flags, which.is_some(), same) {
+            return no();
+        }
+        // (a test that goes wrong ends here, and not in the user's bin: only those that are asked for by name and with this get there)
+        #[cfg(test)]
+        if self.aside.is_none() && std::env::var_os("RUSTYTREE_REAL_BIN").is_none() {
+            return no();
+        }
+        match self.ask(On::Before(i)) {
+            Ok(()) => Ok(()),
+            Err(why) => {
+                self.heard()[i].refused = Some(why);
+                no()
+            }
+        }
+    }
+
+    fn after(&self, item: Ref<IShellItem>, hr: HRESULT, kept: Ref<IShellItem>) {
+        let Some(i) = self.which(path_of(&item).as_ref()).or((self.asked.len() == 1).then_some(0)) else { return };
+        let at = path_of(&kept);
+        let kept = hr.is_ok() && at.as_ref().is_some_and(|p| self.is_kept(p, &self.asked[i]));
+        {
+            let h = &mut self.heard()[i];
+            if hr.is_err() {
+                h.failed.get_or_insert(hr.0);
+            }
+            // (done, or a place in the bin named; what is missing without either is found by counting anew)
+            h.moved |= hr.0 == 0 || hr.is_ok() && at.is_some();
+            h.codes.push(hr.0);
+            h.kept |= kept;
+        }
+        if kept {
+            _ = self.ask(On::Went(i));
+        }
+    }
+
+    fn is_kept(&self, p: &Path, asked: &Checked) -> bool {
+        #[cfg(test)]
+        if let Some(a) = &self.aside {
+            return within(&low(p), &low(a)) && is_same(p, asked);
+        }
+        is_in_the_bin(p, asked)
     }
 }
 
@@ -1141,30 +1325,23 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
     fn FinishOperations(&self, _: HRESULT) -> windows_core::Result<()> { Ok(()) }
     fn PreRenameItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR) -> windows_core::Result<()> { Ok(()) }
     fn PostRenameItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR, _: HRESULT, _: Ref<IShellItem>) -> windows_core::Result<()> { Ok(()) }
+    #[cfg(not(test))]
     fn PreMoveItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> windows_core::Result<()> { Ok(()) }
+    #[cfg(not(test))]
     fn PostMoveItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR, _: HRESULT, _: Ref<IShellItem>) -> windows_core::Result<()> { Ok(()) }
+    // (in the tests a folder stands for the bin, and Windows says the same words of a move)
+    #[cfg(test)]
+    fn PreMoveItem(&self, _: u32, item: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> windows_core::Result<()> { self.before(WILL_BE_RECYCLED, item) }
+    #[cfg(test)]
+    fn PostMoveItem(&self, _: u32, item: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR, hr: HRESULT, kept: Ref<IShellItem>) -> windows_core::Result<()> {
+        self.after(item, hr, kept);
+        Ok(())
+    }
     fn PreCopyItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR) -> windows_core::Result<()> { Ok(()) }
     fn PostCopyItem(&self, _: u32, _: Ref<IShellItem>, _: Ref<IShellItem>, _: &PCWSTR, _: HRESULT, _: Ref<IShellItem>) -> windows_core::Result<()> { Ok(()) }
-    fn PreDeleteItem(&self, flags: u32, item: Ref<IShellItem>) -> windows_core::Result<()> {
-        let (at, asked) = (path_of(&item), low(&self.1.path));
-        let asked_for = at.as_ref().is_some_and(|p| within(&low(p), &asked));
-        // (looked at here, a moment before the move: counting a large folder takes long, and it could have been exchanged)
-        let same = at.as_ref().is_none_or(|p| low(p) != asked || is_same(p, &self.1));
-        // CANCELLED, not a plain failure: after one the engine tries the same item again, announced as recycled, and deletes it for
-        // good (measured in rustyfiles, issue 3806)
-        if self.heard().allows(flags, asked_for, same) { Ok(()) } else { Err(ERROR_CANCELLED.to_hresult().into()) }
-    }
-    fn PostDeleteItem(&self, _: u32, _: Ref<IShellItem>, hr: HRESULT, kept: Ref<IShellItem>) -> windows_core::Result<()> {
-        let at = path_of(&kept);
-        let kept = hr.is_ok() && at.as_ref().is_some_and(|p| is_in_the_bin(p, &self.1));
-        let mut h = self.heard();
-        if hr.is_err() {
-            h.failed.get_or_insert(hr.0);
-        }
-        // (done, or a place in the bin named; what is missing without either is found by counting anew)
-        h.moved |= hr.0 == 0 || hr.is_ok() && at.is_some();
-        h.codes.push(hr.0);
-        h.kept |= kept;
+    fn PreDeleteItem(&self, flags: u32, item: Ref<IShellItem>) -> windows_core::Result<()> { self.before(flags, item) }
+    fn PostDeleteItem(&self, _: u32, item: Ref<IShellItem>, hr: HRESULT, kept: Ref<IShellItem>) -> windows_core::Result<()> {
+        self.after(item, hr, kept);
         Ok(())
     }
     fn PreNewItem(&self, _: u32, _: Ref<IShellItem>, _: &PCWSTR) -> windows_core::Result<()> { Ok(()) }
@@ -1180,43 +1357,99 @@ fn send(asked: &Checked) -> Result<(), No> {
     if !is_same(&asked.path, asked) {
         return Err(No::Changed);
     }
-    let (heard, code) = engine(asked, HOW);
-    heard.verdict(look_after(asked), code)
+    let (heard, code) = engine(std::slice::from_ref(asked), HOW, &mut |_| Ok(()));
+    heard[0].verdict(look_after(asked), code)
 }
 
-/// The engine, on a thread of its own (the shell wants one it can set up its way): what it said, and its error or 0.
-fn engine(asked: &Checked, how: u32) -> (Heard, i32) {
+/// The same for several files at once. Each is looked at by itself afterwards: the engine's one number says nothing of a single one.
+fn send_many(list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+    let (heard, code) = engine(list, HOW, on);
+    list.iter().zip(&heard).map(|(c, h)| h.outcome(c, code)).collect()
+}
+
+/// The engine, on a thread of its own (the shell wants one it can set up its way): what it said of each, and its error or 0.
+fn engine(asked: &[Checked], how: u32, on: &mut dyn FnMut(On) -> Answer) -> (Vec<Heard>, i32) {
     #[cfg(feature = "trial_bin")]
     return {
         let _ = how;
-        (trial::engine(asked), 0)
+        (trial::engine(asked, on), 0)
     };
     #[cfg(not(feature = "trial_bin"))]
-    windows_engine(asked, how)
+    windows_engine(asked, how, on)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The folder that stands for the bin in what this thread sends: Windows' own engine moves things there.
+    pub static ASIDE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
 #[cfg_attr(feature = "trial_bin", allow(dead_code))]
-fn windows_engine(asked: &Checked, how: u32) -> (Heard, i32) {
-    let heard = Arc::new(Mutex::new(Heard::default()));
-    let (h, asked) = (heard.clone(), asked.clone());
+fn windows_engine(asked: &[Checked], how: u32, on: &mut dyn FnMut(On) -> Answer) -> (Vec<Heard>, i32) {
+    /// Said also when the engine's thread breaks.
+    struct End(mpsc::Sender<Word>);
+    impl Drop for End {
+        fn drop(&mut self) {
+            _ = self.0.send(Word::End);
+        }
+    }
+    #[cfg(test)]
+    let aside = ASIDE.with_borrow(|a| a.clone());
+    #[cfg(test)]
+    assert!(aside.is_some() || asked.len() < 2, "no test puts a list into the real bin");
+    let heard = Arc::new(Mutex::new(asked.iter().map(|_| Heard::default()).collect::<Vec<_>>()));
+    let (h, asked, (ask, words)) = (heard.clone(), asked.to_vec(), mpsc::channel());
     let ran = std::thread::spawn(move || {
+        let _end = End(ask.clone());
         let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
         let r = (|| -> windows_core::Result<()> {
             unsafe {
                 let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
+                let item = |p: &Path| -> windows_core::Result<IShellItem> { SHCreateItemFromParsingName(PCWSTR(wide(p).as_ptr()), None) };
+                #[cfg(test)]
+                let how = if aside.is_some() { how & !(FOFX_ADDUNDORECORD.0 | FOFX_RECYCLEONDELETE.0 | FOF_ALLOWUNDO.0) } else { how };
                 op.SetOperationFlags(FILEOPERATION_FLAGS(how))?;
-                let w = wide(&asked.path);
-                let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None)?;
-                let sink: IFileOperationProgressSink = Sink(h, asked).into();
-                op.DeleteItem(&item, &sink)?;
-                op.PerformOperations()
+                let paths: Vec<PathBuf> = asked.iter().map(|a| a.path.clone()).collect();
+                #[cfg(test)]
+                let to = aside.as_ref().map(|a| item(a)).transpose()?;
+                let sink: IFileOperationProgressSink = Sink {
+                    heard: h.clone(),
+                    paths: paths.iter().map(|p| low(p)).collect(),
+                    asked,
+                    ask,
+                    #[cfg(test)]
+                    aside,
+                }.into();
+                let (mut any, mut failed) = (false, Ok(()));
+                for (i, p) in paths.iter().enumerate() {
+                    // (one that is gone by now does not keep the others)
+                    match item(p) {
+                        #[cfg(test)]
+                        Ok(it) if to.is_some() => op.MoveItem(&it, to.as_ref(), None, &sink)?,
+                        Ok(it) => op.DeleteItem(&it, &sink)?,
+                        Err(e) => {
+                            let h = &mut h.lock().unwrap_or_else(|e| e.into_inner())[i];
+                            h.changed = std::fs::symlink_metadata(literal(p)).is_err();
+                            h.failed = Some(e.code().0);
+                            h.codes.push(e.code().0);
+                            failed = Err(e);
+                            continue;
+                        }
+                    }
+                    any = true;
+                }
+                if any { op.PerformOperations() } else { failed }
             }
         })();
         if com.is_ok() {
             unsafe { CoUninitialize() };
         }
         r.err().map_or(0, |e| e.code().0)
-    }).join();
+    });
+    while let Ok(Word::Ask(what, answer)) = words.recv() {
+        _ = answer.send(on(what));
+    }
+    let ran = ran.join();
     let h = std::mem::take(&mut *heard.lock().unwrap_or_else(|e| e.into_inner()));
     (h, ran.unwrap_or(0x8000_4005u32 as i32))
 }
@@ -1252,11 +1485,31 @@ mod trial {
         Held { items: ITEMS.load(SeqCst) + number("RUSTYTREE_TRIAL_ITEMS").unwrap_or(0), size: BYTES.load(SeqCst) }
     }
 
-    pub fn engine(asked: &Checked) -> Heard {
-        let failed = |code: u32| Heard { failed: Some(code as i32), ..Default::default() };
-        std::thread::sleep(Duration::from_millis(number("RUSTYTREE_TRIAL_DELAY").unwrap_or(80)));
+    /// Like Windows' engine it takes its time to get ready, then little for each, and the first no ends it.
+    pub fn engine(list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Heard> {
+        let delay = Duration::from_millis(number("RUSTYTREE_TRIAL_DELAY").unwrap_or(80));
+        std::thread::sleep(delay);
+        let mut all: Vec<Heard> = list.iter().map(|_| Heard::default()).collect();
+        for (i, asked) in list.iter().enumerate() {
+            if i > 0 {
+                std::thread::sleep(delay / 40);
+            }
+            all[i] = match on(On::Before(i)) {
+                Ok(()) => one(asked),
+                Err(why) => Heard { refused: Some(why), codes: vec![ERROR_CANCELLED.to_hresult().0], ..Default::default() },
+            };
+            if !all[i].kept {
+                break;
+            }
+            _ = on(On::Went(i));
+        }
+        all
+    }
+
+    fn one(asked: &Checked) -> Heard {
+        let failed = |code: u32| Heard { failed: Some(code as i32), codes: vec![code as i32], ..Default::default() };
         let Some(bin) = std::env::var_os("RUSTYTREE_TRIAL_BIN").map(PathBuf::from).filter(|b| b.is_dir()) else { return failed(0x8007_0005) };
-        if !is_same(&asked.path, asked) {
+        if !is_as_it_was(&asked.path, asked) {
             return Heard { changed: true, ..Default::default() };
         }
         let n = ITEMS.fetch_add(1, SeqCst);
@@ -1301,6 +1554,12 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(literal(&self.0));
         }
+    }
+
+    /// Windows' engine with a single item.
+    fn engine_of_one(c: &Checked, how: u32) -> (Heard, i32) {
+        let (mut h, code) = engine(std::slice::from_ref(c), how, &mut |_| Ok(()));
+        (h.remove(0), code)
     }
 
     /// Whether this computer has a bin to try (a build server may have none).
@@ -1714,6 +1973,35 @@ mod tests {
     }
 
     /// The case of the report: a file larger than the bin. It is sparse, takes no room, and never reaches Windows' engine.
+    /// Each of them has room, all of them together have not: not one goes with the others.
+    #[test]
+    fn files_that_are_too_much_together_do_not_go_together() {
+        let t = Temp::new("too-much");
+        let files: Vec<PathBuf> = (0..3).map(|i| t.file(&format!("{i}.txt"), "some text")).collect();
+        let mut run = Run::default();
+        let mut list = Vec::new();
+        for (i, f) in files.iter().enumerate() {
+            match run.look_at_file(f, t.scanned(f).0, see(f).unwrap().id, 9, i == 0) {
+                Some(c) => list.push(c),
+                None => return eprintln!("no bin to try here"),
+            }
+        }
+        let (root, _, own) = run.bins.take().unwrap();
+        let mut try_with = |max: u64| {
+            run.fills = vec![(root.clone(), Fill { used: 0, at: Instant::now(), took: Duration::ZERO, ours: 0 })];
+            run.bins = Some((root.clone(), Bin { off: false, max, used: 0 }, own.clone()));
+            run.fit(&list)
+        };
+        let room = list[0].room;
+        assert_eq!(try_with(room * 10), Ok(()));
+        assert_eq!((list.iter().try_for_each(|c| Bin { off: false, max: room * 2, used: 0 }.takes(c.room))), Ok(()));
+        // (the bin is asked afresh near its limit, and holds something or nothing)
+        assert!(matches!(try_with(room * 2), Err(No::Together { .. })));
+        // without the settings read for them nothing is sent
+        run.bins = None;
+        assert!(run.recycle_many(&list, &mut |_| panic!("nothing goes")).is_empty() && files.iter().all(|f| f.exists()));
+    }
+
     #[test]
     fn a_file_larger_than_the_bin_stays() {
         let t = Temp::new("large");
@@ -1831,7 +2119,7 @@ mod tests {
         t.file("a.txt", "two");
         assert_eq!(send(&c), Err(No::Changed));
         // and when that happens after the last look here: Windows' engine is ended by the sink
-        let (h, code) = engine(&c, HOW);
+        let (h, code) = engine_of_one(&c, HOW);
         eprintln!("exchanged: {h:?} {code:#x}");
         assert!(h.changed && !h.moved && !h.kept);
         assert_eq!(fs::read_to_string(&f).unwrap(), "two");
@@ -1857,7 +2145,7 @@ mod tests {
         assert_eq!((check(&d, did, true), check(&d.join("in.txt"), fid, false)), (Err(No::Changed), Err(No::Changed)));
         // exchanged after the question, and after the last look before the engine
         assert_eq!((Run::default().recycle_if(true, false, &before), send(&before)), (Err(No::Changed), Err(No::Changed)));
-        let (h, _) = engine(&before, HOW);
+        let (h, _) = engine_of_one(&before, HOW);
         assert!(h.changed && !h.moved && !h.kept, "{h:?}");
         // scanned as the link it is by now, it is called one
         let (lid, dir) = t.scanned(&d);
@@ -1905,7 +2193,7 @@ mod tests {
         fs::create_dir(&own).unwrap();
         fs::write(own.join("x.css"), "made by RustyTree's tests").unwrap();
         let Some(c) = checked(&t, &page, false) else { return };
-        let (h, code) = engine(&c, HOW & !FOF_NO_CONNECTED_ELEMENTS.0);
+        let (h, code) = engine_of_one(&c, HOW & !FOF_NO_CONNECTED_ELEMENTS.0);
         eprintln!("page without the flag: {h:?} {code:#x}, page there {}, folder there {}", page.exists(), own.exists());
     }
 
@@ -1972,7 +2260,7 @@ mod tests {
         fs::write(&f, "made by RustyTree's tests").unwrap();
         let s = see(&d).unwrap();
         let c = Checked { path: s.path, id: s.id, dir: true, size: 25, files: 1, room: 4096, newest: 0, main: Vec::new() };
-        let (h, code) = engine(&c, HOW);
+        let (h, code) = engine_of_one(&c, HOW);
         eprintln!("too long inside: {h:?} {code:#x}, folder there {}, file there {}", d.exists(), f.exists());
         // (never gone without being in the bin)
         assert!(h.kept || f.exists());
