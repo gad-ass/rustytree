@@ -26,6 +26,7 @@ use rustytree_scan::{Filter, Kind, Method, NodeId, Options, Outcome, Scan, State
 use crate::age::Age;
 use crate::ask::{self, Card, List, Said, Tone};
 use crate::basket::{self, Basket};
+use crate::beside::{self, Spot};
 use crate::copies::{self, Copies, Line, Moving};
 use crate::fetch::{self, Bad, Fetch};
 use crate::kept::{self, Compare, Kept};
@@ -1900,9 +1901,15 @@ impl View {
         let n = self.shown_for(n);
         match self.why_no_look(&t, n) {
             Some(why) => self.over = Some(Over::Problem(Said::new(Tone::Info, say("Preview (Space)"), why))),
-            None => self.preview.space(t.path(n)),
+            None => self.preview.space(t.path(n), self.preview_spot()),
         }
         cx.notify();
+    }
+
+    /// What the place of the preview depends on.
+    fn preview_spot(&self) -> Option<Spot> {
+        let map = [self.area.origin.x, self.area.origin.y, self.area.size.width, self.area.size.height].map(f32::from);
+        beside::spot(self.preview.over(), self.scale, map, matches!(self.tab, Tab::Largest | Tab::Types))
     }
 
     fn why_no_look(&self, t: &Tree, n: NodeId) -> Option<String> {
@@ -1941,7 +1948,7 @@ impl View {
             Some(why) => (self.peek, self.ask_note) = (false, Some(why)),
             None => {
                 self.looked_at = Some(x);
-                self.preview.space(t.path(n));
+                self.preview.space(t.path(n), self.preview_spot());
             }
         }
     }
