@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Bu listede uyan bir şey yok.",
  "Never mark in {folder}": "Asla işaretleme: {folder}",
  "In a folder where nothing is marked by a button": "Hiçbir düğmenin bir şey işaretlemediği bir klasörde",
- "Folders where no button marks anything": "Hiçbir düğmenin bir şey işaretlemediği klasörler"
+ "Folders where no button marks anything": "Hiçbir düğmenin bir şey işaretlemediği klasörler",
+ "Synced with the cloud": "Bulutla eşitleniyor",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Bulutta da var ({service}). Burada silinen orada da silinir, paylaşıldığı kişiler için de.",
+ "Leave those out": "Bunları dışarıda bırak",
+ "Folders synced with the cloud": "Bulutla eşitlenen klasörler"
 }

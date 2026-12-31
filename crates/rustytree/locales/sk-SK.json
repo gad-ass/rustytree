@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "V tomto zozname nič nevyhovuje.",
  "Never mark in {folder}": "Nikdy neoznačovať v {folder}",
  "In a folder where nothing is marked by a button": "V priečinku, kde tlačidlá nič neoznačujú",
- "Folders where no button marks anything": "Priečinky, kde tlačidlá nič neoznačujú"
+ "Folders where no button marks anything": "Priečinky, kde tlačidlá nič neoznačujú",
+ "Synced with the cloud": "Synchronizované s cloudom",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Je aj v cloude ({service}). Čo sa odstráni tu, odstráni sa aj tam, aj ľuďom, s ktorými je to zdieľané.",
+ "Leave those out": "Tieto vynechať",
+ "Folders synced with the cloud": "Priečinky synchronizované s cloudom"
 }

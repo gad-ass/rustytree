@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Asgjë në këtë listë nuk përputhet.",
  "Never mark in {folder}": "Mos shëno kurrë në {folder}",
  "In a folder where nothing is marked by a button": "Në një dosje ku asnjë buton nuk shënon gjë",
- "Folders where no button marks anything": "Dosje ku asnjë buton nuk shënon gjë"
+ "Folders where no button marks anything": "Dosje ku asnjë buton nuk shënon gjë",
+ "Synced with the cloud": "I sinkronizuar me renë",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Edhe në re ({service}). Ajo që fshihet këtu fshihet edhe atje, edhe për njerëzit me të cilët ndahet.",
+ "Leave those out": "Lëri jashtë ato",
+ "Folders synced with the cloud": "Dosje të sinkronizuara me renë"
 }

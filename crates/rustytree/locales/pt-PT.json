@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Nada nesta lista corresponde.",
  "Never mark in {folder}": "Nunca marcar em {folder}",
  "In a folder where nothing is marked by a button": "Numa pasta onde nenhum botão marca nada",
- "Folders where no button marks anything": "Pastas onde nenhum botão marca nada"
+ "Folders where no button marks anything": "Pastas onde nenhum botão marca nada",
+ "Synced with the cloud": "Sincronizado com a nuvem",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Também na nuvem ({service}). O que é eliminado aqui também é eliminado lá, também para as pessoas com quem é partilhado.",
+ "Leave those out": "Deixar esses de fora",
+ "Folders synced with the cloud": "Pastas sincronizadas com a nuvem"
 }

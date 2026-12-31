@@ -118,7 +118,7 @@ mod tests {
     /// Every text the program says, read from its sources.
     fn said() -> BTreeSet<String> {
         let mut out = BTreeSet::new();
-        for source in [include_str!("view.rs"), include_str!("start.rs"), include_str!("recycle.rs"), include_str!("text.rs"), include_str!("copies.rs"), include_str!("win.rs"), include_str!("main.rs"), include_str!("ready.rs"), include_str!("older.rs"), include_str!("fetch.rs"), include_str!("ask.rs"), include_str!("moving.rs"), include_str!("tidy.rs")] {
+        for source in [include_str!("view.rs"), include_str!("start.rs"), include_str!("recycle.rs"), include_str!("text.rs"), include_str!("copies.rs"), include_str!("win.rs"), include_str!("main.rs"), include_str!("ready.rs"), include_str!("older.rs"), include_str!("fetch.rs"), include_str!("ask.rs"), include_str!("moving.rs"), include_str!("tidy.rs"), include_str!("clouded.rs")] {
             for part in source.split("say(\"").skip(1) {
                 let (mut text, mut chars) = (String::new(), part.chars());
                 while let Some(c) = chars.next() {

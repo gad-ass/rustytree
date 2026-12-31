@@ -16,6 +16,14 @@ pub type Things = Vec<(NodeId, Vec<NodeId>)>;
 pub struct Folders {
     /// Nothing below these is marked but by hand, file by file.
     pub never: Vec<PathBuf>,
+    /// Those the user named as synced with a cloud, beside the ones that are known ([`crate::cloud`]).
+    pub synced: Vec<PathBuf>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Which {
+    Never,
+    Synced,
 }
 
 /// As Windows compares them.
@@ -24,6 +32,10 @@ pub fn is_same(a: &Path, b: &Path) -> bool {
 }
 
 impl Folders {
+    fn of(&mut self, which: Which) -> &mut Vec<PathBuf> {
+        if which == Which::Never { &mut self.never } else { &mut self.synced }
+    }
+
     fn file() -> Option<PathBuf> {
         Some(crate::settings::file()?.with_file_name("folders.json"))
     }
@@ -38,18 +50,19 @@ impl Folders {
     }
 
     /// Puts a folder on the list or takes it off, whatever another window did to the list meanwhile, and says what is on it now.
-    pub fn change(folder: &Path, on: bool) -> std::io::Result<Folders> {
+    pub fn change(which: Which, folder: &Path, on: bool) -> std::io::Result<Folders> {
         let f = Folders::file().ok_or(std::io::ErrorKind::NotFound)?;
         let Some(_turn) = crate::win::Turn::take(30_000) else { return Err(std::io::ErrorKind::TimedOut.into()) };
-        Folders::change_in(&f, folder, on)
+        Folders::change_in(&f, which, folder, on)
     }
 
-    fn change_in(f: &Path, folder: &Path, on: bool) -> std::io::Result<Folders> {
+    fn change_in(f: &Path, which: Which, folder: &Path, on: bool) -> std::io::Result<Folders> {
         // (a list that cannot be read is not written over: it says where nothing is to be marked)
         let mut all = if f.exists() { Folders::read(f).ok_or(std::io::ErrorKind::InvalidData)? } else { Folders::default() };
-        all.never.retain(|n| !is_same(n, folder));
+        let list = all.of(which);
+        list.retain(|n| !is_same(n, folder));
         if on {
-            all.never.push(folder.to_path_buf());
+            list.push(folder.to_path_buf());
         }
         crate::settings::write_whole(f, &serde_json::to_string_pretty(&all)?)?;
         Ok(all)
@@ -143,21 +156,24 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("folders.json");
         let paths = |v: &Folders| v.never.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>();
-        Folders::change_in(&f, Path::new(r"D:\Work"), true).unwrap();
+        Folders::change_in(&f, Which::Never, Path::new(r"D:\Work"), true).unwrap();
         // (another window knows nothing of the first one, and must not lose it)
-        Folders::change_in(&f, Path::new(r"D:\Zdjęcia"), true).unwrap();
-        assert_eq!(paths(&Folders::change_in(&f, Path::new(r"d:\WORK"), true).unwrap()), [r"D:\Zdjęcia", r"d:\WORK"]);
-        assert_eq!(paths(&Folders::change_in(&f, Path::new(r"D:\ZDJĘCIA"), false).unwrap()), [r"d:\WORK"]);
+        Folders::change_in(&f, Which::Never, Path::new(r"D:\Zdjęcia"), true).unwrap();
+        assert_eq!(paths(&Folders::change_in(&f, Which::Never, Path::new(r"d:\WORK"), true).unwrap()), [r"D:\Zdjęcia", r"d:\WORK"]);
+        assert_eq!(paths(&Folders::change_in(&f, Which::Never, Path::new(r"D:\ZDJĘCIA"), false).unwrap()), [r"d:\WORK"]);
         assert_eq!(paths(&Folders::read(&f).unwrap()), [r"d:\WORK"]);
+        // (the other list has nothing to do with it)
+        let both = Folders::change_in(&f, Which::Synced, Path::new(r"D:\Mirror"), true).unwrap();
+        assert_eq!((both.never.len(), both.synced.len()), (1, 1));
         std::fs::write(&f, "not a list").unwrap();
-        assert!(Folders::change_in(&f, Path::new(r"D:\Other"), true).is_err());
+        assert!(Folders::change_in(&f, Which::Never, Path::new(r"D:\Other"), true).is_err());
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "not a list");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn a_folder_covers_what_lies_in_it_and_not_its_neighbour() {
-        let f = Folders { never: vec![PathBuf::from(r"D:\Work")] };
+        let f = Folders { never: vec![PathBuf::from(r"D:\Work")], ..Default::default() };
         assert!(f.over(Path::new(r"d:\work")).is_some() && f.over(Path::new(r"D:\Work\2026\a")).is_some());
         assert!(f.over(Path::new(r"D:\Workshop")).is_none() && f.over(Path::new(r"D:\")).is_none());
     }

@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Τίποτα σε αυτήν τη λίστα δεν ταιριάζει.",
  "Never mark in {folder}": "Ποτέ σήμανση στον φάκελο {folder}",
  "In a folder where nothing is marked by a button": "Σε φάκελο όπου κανένα κουμπί δεν σημειώνει τίποτα",
- "Folders where no button marks anything": "Φάκελοι όπου κανένα κουμπί δεν σημειώνει τίποτα"
+ "Folders where no button marks anything": "Φάκελοι όπου κανένα κουμπί δεν σημειώνει τίποτα",
+ "Synced with the cloud": "Συγχρονισμένα με το cloud",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Και στο cloud ({service}). Ό,τι διαγράφεται εδώ διαγράφεται και εκεί, και για τα άτομα με τα οποία είναι κοινόχρηστο.",
+ "Leave those out": "Εξαίρεση αυτών",
+ "Folders synced with the cloud": "Φάκελοι συγχρονισμένοι με το cloud"
 }

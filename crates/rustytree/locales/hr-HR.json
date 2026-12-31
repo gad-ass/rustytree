@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Ništa na ovom popisu ne odgovara.",
  "Never mark in {folder}": "Nikad ne označavaj u {folder}",
  "In a folder where nothing is marked by a button": "U mapi u kojoj nijedan gumb ništa ne označava",
- "Folders where no button marks anything": "Mape u kojima nijedan gumb ništa ne označava"
+ "Folders where no button marks anything": "Mape u kojima nijedan gumb ništa ne označava",
+ "Synced with the cloud": "Sinkronizirano s oblakom",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Također u oblaku ({service}). Što se izbriše ovdje, briše se i ondje, i za osobe s kojima je dijeljeno.",
+ "Leave those out": "Izostavi ih",
+ "Folders synced with the cloud": "Mape sinkronizirane s oblakom"
 }

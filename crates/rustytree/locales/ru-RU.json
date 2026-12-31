@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "В этом списке ничего не подходит.",
  "Never mark in {folder}": "Никогда не отмечать в {folder}",
  "In a folder where nothing is marked by a button": "В папке, где кнопки ничего не отмечают",
- "Folders where no button marks anything": "Папки, где кнопки ничего не отмечают"
+ "Folders where no button marks anything": "Папки, где кнопки ничего не отмечают",
+ "Synced with the cloud": "Синхронизируется с облаком",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Также в облаке ({service}). Удалённое здесь удаляется и там, в том числе у людей, с которыми этим поделились.",
+ "Leave those out": "Пропустить их",
+ "Folders synced with the cloud": "Папки, синхронизируемые с облаком"
 }

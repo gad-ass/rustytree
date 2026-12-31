@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "لا شيء في هذه القائمة يطابق.",
  "Never mark in {folder}": "عدم التحديد أبدًا في {folder}",
  "In a folder where nothing is marked by a button": "في مجلد لا يحدد فيه أي زر شيئًا",
- "Folders where no button marks anything": "مجلدات لا يحدد فيها أي زر شيئًا"
+ "Folders where no button marks anything": "مجلدات لا يحدد فيها أي زر شيئًا",
+ "Synced with the cloud": "متزامن مع السحابة",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "موجود أيضًا في السحابة ({service}). ما يُحذف هنا يُحذف هناك أيضًا، وكذلك لدى الأشخاص الذين تمت مشاركته معهم.",
+ "Leave those out": "استبعاد هذه",
+ "Folders synced with the cloud": "المجلدات المتزامنة مع السحابة"
 }

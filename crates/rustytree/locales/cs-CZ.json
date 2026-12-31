@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "V tomto seznamu nic neodpovídá.",
  "Never mark in {folder}": "Nikdy neoznačovat v {folder}",
  "In a folder where nothing is marked by a button": "Ve složce, kde tlačítka nic neoznačují",
- "Folders where no button marks anything": "Složky, kde tlačítka nic neoznačují"
+ "Folders where no button marks anything": "Složky, kde tlačítka nic neoznačují",
+ "Synced with the cloud": "Synchronizováno s cloudem",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Je také v cloudu ({service}). Co se smaže zde, smaže se i tam, i lidem, se kterými je to sdíleno.",
+ "Leave those out": "Tyto vynechat",
+ "Folders synced with the cloud": "Složky synchronizované s cloudem"
 }

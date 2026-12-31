@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "此清單中沒有符合的項目。",
  "Never mark in {folder}": "永不標記 {folder} 中的內容",
  "In a folder where nothing is marked by a button": "位於任何按鈕都不會標記內容的資料夾中",
- "Folders where no button marks anything": "任何按鈕都不會標記內容的資料夾"
+ "Folders where no button marks anything": "任何按鈕都不會標記內容的資料夾",
+ "Synced with the cloud": "與雲端同步",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "也在雲端（{service}）。在此刪除的內容在雲端也會被刪除，共用的對象也會失去它。",
+ "Leave those out": "排除這些",
+ "Folders synced with the cloud": "與雲端同步的資料夾"
 }

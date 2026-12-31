@@ -12,6 +12,7 @@ use std::sync::Arc;
 use rustytree_scan::versions::{self, Contents, Group, Warning};
 use rustytree_scan::{NodeId, State, Totals, Tree};
 
+use crate::cloud::Here;
 use crate::folders::{Sought, Things};
 use crate::lang::say;
 use crate::queue::Lock;
@@ -46,6 +47,7 @@ pub enum Reason {
     SameTime,
     Twice,
     Unread,
+    Synced,
 }
 
 impl Reason {
@@ -60,6 +62,7 @@ impl Reason {
             Warning::SameTime => Reason::SameTime,
             Warning::Twice { .. } => Reason::Twice,
             Warning::Unread { .. } => Reason::Unread,
+            Warning::Synced { .. } => Reason::Synced,
             // (they say nothing against a group: `Warning::blocks`)
             Warning::Missing { .. } | Warning::OwnNumbers { .. } => return None,
         }))
@@ -75,6 +78,7 @@ impl Reason {
             Reason::SameTime => say("All were saved at the same time"),
             Reason::Twice => say("Two have the same number"),
             Reason::Unread => say("Not everything could be read"),
+            Reason::Synced => say("Synced with the cloud"),
         }
     }
 }
@@ -104,10 +108,16 @@ pub struct Found {
 /// So many of the largest files of a folder are listed.
 const INSIDE: usize = 5;
 
-/// Searches the whole tree. Not on the interface thread.
-pub fn search(tree: &Tree) -> Vec<Found> {
+/// Searches the whole tree. What is in a cloud too (`here`) is for somebody to look at: gone here it is gone there, and for whoever it is
+/// shared with. Not on the interface thread.
+pub fn search(tree: &Tree, here: &Here) -> Vec<Found> {
     let needed = |ids: &[NodeId]| ids.iter().any(|&n| recycle::kept(&tree.path(n)).is_some());
-    versions::in_tree(tree).into_iter().map(|g| Found {
+    let synced = |mut g: Group<NodeId>| {
+        let with = g.versions.iter().flat_map(|v| &v.ids).find_map(|&n| here.of_entry(tree, n));
+        g.warnings.extend(with.map(|s| Warning::Synced { with: s.to_string() }));
+        g
+    };
+    versions::in_tree(tree).into_iter().map(synced).map(|g| Found {
         kept: g.versions.iter().map(|v| needed(&v.ids)).collect(),
         contents: g.versions.iter().map(|v| v.is_dir.then(|| v.ids.first().map(|&n| versions::contents(tree, n, INSIDE))).flatten()).collect(),
         group: g,
@@ -960,6 +970,11 @@ fn freed(g: &Group<NodeId>, keep: usize) -> u64 {
     g.older(keep).iter().fold(0, |a, v| v.size.saturating_add(a))
 }
 
+/// What it means that something is in a cloud too.
+pub fn synced_words(service: &str) -> String {
+    say("Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.").replace("{service}", service)
+}
+
 /// What does not fit, for the user.
 pub fn words(w: &Warning) -> String {
     match w {
@@ -969,6 +984,7 @@ pub fn words(w: &Warning) -> String {
         Warning::OtherNames { of } => say("The names in {version} are not those of the other versions").replace("{version}", of),
         Warning::Holds { of, others } => say("{version} also holds {items}").replace("{version}", of).replace("{items}", &others.join(", ")),
         Warning::OwnNumbers { of, others } => say("{version} has files with numbers of their own: {items}").replace("{version}", of).replace("{items}", &others.join(", ")),
+        Warning::Synced { with } => synced_words(with),
         Warning::Twice { a, b } => say("{version} and {other} are the same number").replace("{version}", a).replace("{other}", b),
         Warning::Unfinished { newest, of, files, size, missing, before, before_files, before_size } => {
             // (by what gives it away)
@@ -1134,7 +1150,7 @@ mod tests {
         let read = || {
             let tree = rustytree_scan::Scan::start(&d, Default::default()).wait().unwrap().0;
             let mut o = Older::default();
-            o.take(search(&tree));
+            o.take(search(&tree, &Here::default()));
             o.lay(2, |_| true);
             (tree, o)
         };
@@ -1188,6 +1204,34 @@ mod tests {
         o.lay(1, |_| true);
         o.mark_again(1);
         assert!(!marked(&o).contains(&"clip_v01.mp4".to_string()) && !marked(&o).contains(&"film_v04.mp4".to_string()));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn versions_in_a_cloud_are_for_somebody_to_look_at() {
+        use std::time::{Duration, SystemTime};
+        let d = std::env::temp_dir().join(format!("rustytree-app-cloud-{}", std::process::id()));
+        for f in ["mirror", "beside"] {
+            std::fs::create_dir_all(d.join(f)).unwrap();
+            for v in 1..=3u64 {
+                let p = d.join(f).join(format!("film_v0{v}.mp4"));
+                std::fs::write(&p, vec![b'x'; 5000 + v as usize]).unwrap();
+                std::fs::File::options().write(true).open(&p).unwrap().set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + v * 86_400)).unwrap();
+            }
+        }
+        let tree = rustytree_scan::Scan::start(&d, Default::default()).wait().unwrap().0;
+        let here = Here::of(&tree, vec![crate::cloud::Synced { folder: d.join("mirror"), service: "Mine".into() }]);
+        let mut o = Older::default();
+        o.take(search(&tree, &here));
+        o.lay(1, |_| true);
+        assert_eq!((o.sure(), o.doubtful()), (1, 1));
+        o.mark_all(1);
+        let of = |n: NodeId| tree.path(n).strip_prefix(&d).unwrap().to_string_lossy().into_owned();
+        let mut marked: Vec<_> = marks(&o).into_iter().map(of).collect();
+        marked.sort();
+        assert_eq!(marked, [r"beside\film_v01.mp4", r"beside\film_v02.mp4"]);
+        o.check(true);
+        assert_eq!(o.lines[0], Line::Reason(Reason::Synced, 1));
         std::fs::remove_dir_all(&d).unwrap();
     }
 

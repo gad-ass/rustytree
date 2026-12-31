@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Res d'aquesta llista no hi coincideix.",
  "Never mark in {folder}": "No marquis mai a {folder}",
  "In a folder where nothing is marked by a button": "En una carpeta on cap botó no marca res",
- "Folders where no button marks anything": "Carpetes on cap botó no marca res"
+ "Folders where no button marks anything": "Carpetes on cap botó no marca res",
+ "Synced with the cloud": "Sincronitzat amb el núvol",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "També és al núvol ({service}). El que se suprimeix aquí també se suprimeix allà, també per a les persones amb qui es comparteix.",
+ "Leave those out": "Deixa fora aquests",
+ "Folders synced with the cloud": "Carpetes sincronitzades amb el núvol"
 }

@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Šiame sąraše niekas neatitinka.",
  "Never mark in {folder}": "Niekada nežymėti aplanke {folder}",
  "In a folder where nothing is marked by a button": "Aplanke, kuriame joks mygtukas nieko nežymi",
- "Folders where no button marks anything": "Aplankai, kuriuose joks mygtukas nieko nežymi"
+ "Folders where no button marks anything": "Aplankai, kuriuose joks mygtukas nieko nežymi",
+ "Synced with the cloud": "Sinchronizuojama su debesimi",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Taip pat debesyje ({service}). Kas ištrinama čia, ištrinama ir ten, taip pat žmonėms, su kuriais bendrinama.",
+ "Leave those out": "Praleisti šiuos",
+ "Folders synced with the cloud": "Su debesimi sinchronizuojami aplankai"
 }

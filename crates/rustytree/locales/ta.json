@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "இந்தப் பட்டியலில் எதுவும் பொருந்தவில்லை.",
  "Never mark in {folder}": "{folder}-இல் ஒருபோதும் குறிக்காதே",
  "In a folder where nothing is marked by a button": "எந்தப் பொத்தானும் எதையும் குறிக்காத கோப்புறையில் உள்ளது",
- "Folders where no button marks anything": "எந்தப் பொத்தானும் எதையும் குறிக்காத கோப்புறைகள்"
+ "Folders where no button marks anything": "எந்தப் பொத்தானும் எதையும் குறிக்காத கோப்புறைகள்",
+ "Synced with the cloud": "மேகத்துடன் ஒத்திசைக்கப்பட்டது",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "மேகத்திலும் உள்ளது ({service}). இங்கே நீக்குவது அங்கேயும் நீக்கப்படும், பகிரப்பட்டவர்களுக்கும் கூட.",
+ "Leave those out": "அவற்றை விட்டுவிடு",
+ "Folders synced with the cloud": "மேகத்துடன் ஒத்திசைக்கப்பட்ட கோப்புறைகள்"
 }

@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "У цьому списку нічого не підходить.",
  "Never mark in {folder}": "Ніколи не позначати в {folder}",
  "In a folder where nothing is marked by a button": "У папці, де кнопки нічого не позначають",
- "Folders where no button marks anything": "Папки, де кнопки нічого не позначають"
+ "Folders where no button marks anything": "Папки, де кнопки нічого не позначають",
+ "Synced with the cloud": "Синхронізується з хмарою",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Також у хмарі ({service}). Видалене тут видаляється і там, також у людей, з якими цим поділилися.",
+ "Leave those out": "Пропустити їх",
+ "Folders synced with the cloud": "Папки, синхронізовані з хмарою"
 }

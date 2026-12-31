@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Nothing in this list fits.",
  "Never mark in {folder}": "Never mark in {folder}",
  "In a folder where nothing is marked by a button": "In a folder where nothing is marked by a button",
- "Folders where no button marks anything": "Folders where no button marks anything"
+ "Folders where no button marks anything": "Folders where no button marks anything",
+ "Synced with the cloud": "Synced with the cloud",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.",
+ "Leave those out": "Leave those out",
+ "Folders synced with the cloud": "Folders synced with the cloud"
 }

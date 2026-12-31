@@ -1,7 +1,7 @@
 //! Over the lists of "Clean up": the field that narrows them to what somebody looks for, and the folders in which no button marks anything.
 
 use super::*;
-use crate::folders::{self, Folders, Sought, Words};
+use crate::folders::{self, Folders, Sought, Which, Words};
 
 impl View {
     // ---- the field over the list
@@ -146,7 +146,13 @@ impl View {
     pub(super) fn spare_again(&mut self) {
         let Some(t) = self.tree.clone() else { return };
         self.older.spare(folders::within(&t, &self.older.things(), &self.folders.never));
-        self.copies.spare(folders::within(&t, &self.copies.things(), &self.folders.never));
+        // (of older versions those in a cloud are for somebody to look at anyway)
+        let copies = self.copies.things();
+        let mut spared = folders::within(&t, &copies, &self.folders.never);
+        if !self.synced.is_empty() {
+            spared.extend(copies.iter().map(|c| c.0).filter(|&n| self.synced.of_entry(&t, n).is_some()));
+        }
+        self.copies.spare(spared);
     }
 
     /// Reads which folders those are: another window may have changed it.
@@ -161,8 +167,13 @@ impl View {
         if self.folders == now {
             return;
         }
+        let clouds = self.folders.synced != now.synced;
         self.folders = now;
         self.spare_again();
+        if clouds {
+            // (what is in them comes to the other side of the list, or back)
+            self.find_older(cx);
+        }
         if unmark {
             self.older.unmark_spared();
             self.copies.unmark_spared();
@@ -170,9 +181,9 @@ impl View {
         cx.notify();
     }
 
-    pub(super) fn never_mark(&mut self, folder: PathBuf, on: bool, cx: &mut Context<Self>) {
+    pub(super) fn list_folder(&mut self, which: Which, folder: PathBuf, on: bool, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let r = cx.background_spawn(async move { Folders::change(&folder, on) }).await;
+            let r = cx.background_spawn(async move { Folders::change(which, &folder, on) }).await;
             let _ = this.update(cx, |v, cx| match r {
                 Ok(now) => v.take_folders(now, on, cx),
                 Err(e) => {
@@ -199,7 +210,7 @@ impl View {
                 .tooltip(Self::tip(folder.to_string_lossy().replace(char::is_control, " ")))
                 .on_click(cx.listener(move |v, _, _, cx| {
                     v.over = None;
-                    v.never_mark(folder.clone(), !on, cx);
+                    v.list_folder(Which::Never, folder.clone(), !on, cx);
                     cx.notify();
                 }))
         }).collect()
@@ -231,22 +242,34 @@ impl View {
         div().id((id, at)).flex_shrink_0().child(Icon::new(I::ShieldCheck).size(self.px(14.)).text_color(self.look.ink3)).tooltip(Self::tip(say("In a folder where nothing is marked by a button")))
     }
 
-    /// In the settings: those folders, each with a way off the list.
-    pub(super) fn never_part(&self, cx: &Context<Self>) -> Div {
+    /// In the settings: those folders, each with a way off the list, and the same for those in a cloud.
+    pub(super) fn folder_lists(&self, cx: &Context<Self>) -> Div {
+        // (what is known without the user cannot be taken off)
+        let known: Vec<_> = self.synced.folders.iter().filter(|s| !self.folders.synced.iter().any(|f| folders::is_same(f, &s.folder))).map(|s| (s.folder.clone(), Some(s.service.to_string()))).collect();
+        let own = |f: &[PathBuf]| f.iter().map(|f| (f.clone(), None)).collect::<Vec<_>>();
+        v_flex().gap(px(12.)).child(self.folder_list(Which::Never, I::ShieldCheck, say("Folders where no button marks anything"), own(&self.folders.never), cx))
+            .child(self.folder_list(Which::Synced, I::Cloud, say("Folders synced with the cloud"), [known, own(&self.folders.synced)].concat(), cx))
+    }
+
+    fn folder_list(&self, which: Which, icon: I, title: &'static str, all: Vec<(PathBuf, Option<String>)>, cx: &Context<Self>) -> Div {
         let l = &self.look;
-        v_flex().gap(px(2.)).child(div().pb(px(4.)).child(say("Folders where no button marks anything")))
-            .children(self.folders.never.iter().enumerate().map(|(i, f)| {
-                let (shown, f) = (f.to_string_lossy().replace(char::is_control, " "), f.clone());
-                h_flex().min_h(self.px(28.)).gap(px(8.)).child(Icon::new(I::ShieldCheck).size(self.px(15.)).text_color(l.ink3))
-                    .child(div().id(("never-at", i)).flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(l.ink2).child(shown.clone()).tooltip(Self::tip(shown)))
-                    .child(div().id(("never-off", i)).flex_shrink_0().p(px(4.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).child(Icon::new(I::X).size(self.px(14.)).text_color(l.ink2)).tooltip(Self::tip(say("Remove from the list")))
-                        .on_click(cx.listener(move |v, _, _, cx| v.never_mark(f.clone(), false, cx))))
+        let (at, off, add) = if which == Which::Never { ("never-at", "never-off", "never-add") } else { ("synced-at", "synced-off", "synced-add") };
+        v_flex().gap(px(2.)).child(div().pb(px(4.)).child(title))
+            .children(all.into_iter().enumerate().map(|(i, (f, service))| {
+                let shown = f.to_string_lossy().replace(char::is_control, " ");
+                h_flex().min_h(self.px(28.)).gap(px(8.)).child(Icon::new(icon).size(self.px(15.)).text_color(l.ink3))
+                    .child(div().id((at, i)).flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(l.ink2).child(shown.clone()).tooltip(Self::tip(shown)))
+                    .map(|d| match service {
+                        Some(s) => d.child(div().flex_shrink_0().text_color(l.ink3).child(s)),
+                        None => d.child(div().id((off, i)).flex_shrink_0().p(px(4.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).child(Icon::new(I::X).size(self.px(14.)).text_color(l.ink2)).tooltip(Self::tip(say("Remove from the list")))
+                            .on_click(cx.listener(move |v, _, _, cx| v.list_folder(which, f.clone(), false, cx)))),
+                    })
             }))
-            .child(h_flex().child(self.button("never-add", Some(I::Plus), say("Choose a folder…"), true).border_1().border_color(l.border).on_click(cx.listener(|_, _, _, cx| {
+            .child(h_flex().child(self.button(add, Some(I::Plus), say("Choose a folder…"), true).border_1().border_color(l.border).on_click(cx.listener(move |_, _, _, cx| {
                 let picked = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: None });
                 cx.spawn(async move |this, cx| {
                     if let Ok(Ok(Some(p))) = picked.await && let Some(p) = p.into_iter().next() {
-                        let _ = this.update(cx, |v, cx| v.never_mark(p, true, cx));
+                        let _ = this.update(cx, |v, cx| v.list_folder(which, p, true, cx));
                     }
                 }).detach();
             }))))

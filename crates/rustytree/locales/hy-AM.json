@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Այս ցանկում ոչինչ չի համապատասխանում։",
  "Never mark in {folder}": "Երբեք չնշել այստեղ՝ {folder}",
  "In a folder where nothing is marked by a button": "Պանակում, որտեղ ոչ մի կոճակ ոչինչ չի նշում",
- "Folders where no button marks anything": "Պանակներ, որտեղ ոչ մի կոճակ ոչինչ չի նշում"
+ "Folders where no button marks anything": "Պանակներ, որտեղ ոչ մի կոճակ ոչինչ չի նշում",
+ "Synced with the cloud": "Համաժամեցվում է ամպի հետ",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Նաև ամպում է ({service})։ Այստեղ ջնջվածը ջնջվում է նաև այնտեղ, նաև այն մարդկանց մոտ, ում հետ կիսվել են։",
+ "Leave those out": "Բաց թողնել դրանք",
+ "Folders synced with the cloud": "Ամպի հետ համաժամեցվող պանակներ"
 }

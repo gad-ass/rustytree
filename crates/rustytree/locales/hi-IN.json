@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "इस सूची में कुछ भी मेल नहीं खाता।",
  "Never mark in {folder}": "{folder} में कभी चिह्नित न करें",
  "In a folder where nothing is marked by a button": "ऐसे फ़ोल्डर में जहाँ कोई बटन कुछ चिह्नित नहीं करता",
- "Folders where no button marks anything": "फ़ोल्डर जहाँ कोई बटन कुछ चिह्नित नहीं करता"
+ "Folders where no button marks anything": "फ़ोल्डर जहाँ कोई बटन कुछ चिह्नित नहीं करता",
+ "Synced with the cloud": "क्लाउड से सिंक",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "क्लाउड में भी ({service})। यहाँ हटाया गया वहाँ भी हट जाता है, उन लोगों के लिए भी जिनके साथ यह साझा है।",
+ "Leave those out": "इन्हें छोड़ दें",
+ "Folders synced with the cloud": "क्लाउड से सिंक किए गए फ़ोल्डर"
 }

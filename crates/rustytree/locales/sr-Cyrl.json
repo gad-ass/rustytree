@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Ништа на овој листи не одговара.",
  "Never mark in {folder}": "Никад не означавај у {folder}",
  "In a folder where nothing is marked by a button": "У фасцикли у којој ниједно дугме ништа не означава",
- "Folders where no button marks anything": "Фасцикле у којима ниједно дугме ништа не означава"
+ "Folders where no button marks anything": "Фасцикле у којима ниједно дугме ништа не означава",
+ "Synced with the cloud": "Синхронизовано са облаком",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Такође у облаку ({service}). Што се избрише овде, брише се и тамо, и за особе са којима је дељено.",
+ "Leave those out": "Изостави их",
+ "Folders synced with the cloud": "Фасцикле синхронизоване са облаком"
 }

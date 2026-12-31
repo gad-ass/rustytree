@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "ამ სიაში არაფერი ემთხვევა.",
  "Never mark in {folder}": "არასოდეს მოინიშნოს აქ: {folder}",
  "In a folder where nothing is marked by a button": "საქაღალდეში, სადაც ღილაკები არაფერს ნიშნავს",
- "Folders where no button marks anything": "საქაღალდეები, სადაც ღილაკები არაფერს ნიშნავს"
+ "Folders where no button marks anything": "საქაღალდეები, სადაც ღილაკები არაფერს ნიშნავს",
+ "Synced with the cloud": "სინქრონიზებულია ღრუბელთან",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "ღრუბელშიც არის ({service}). აქ წაშლილი იქაც წაიშლება, მათთვისაც, ვისთანაც გაზიარებულია.",
+ "Leave those out": "მათი გამოტოვება",
+ "Folders synced with the cloud": "ღრუბელთან სინქრონიზებული საქაღალდეები"
 }

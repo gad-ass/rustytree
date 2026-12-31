@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Šajā sarakstā nekas neatbilst.",
  "Never mark in {folder}": "Nekad neatzīmēt mapē {folder}",
  "In a folder where nothing is marked by a button": "Mapē, kurā neviena poga neko neatzīmē",
- "Folders where no button marks anything": "Mapes, kurās neviena poga neko neatzīmē"
+ "Folders where no button marks anything": "Mapes, kurās neviena poga neko neatzīmē",
+ "Synced with the cloud": "Sinhronizēts ar mākoni",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Ir arī mākonī ({service}). Kas tiek dzēsts šeit, tiek dzēsts arī tur, arī cilvēkiem, ar kuriem tas ir kopīgots.",
+ "Leave those out": "Izlaist tos",
+ "Folders synced with the cloud": "Ar mākoni sinhronizētas mapes"
 }

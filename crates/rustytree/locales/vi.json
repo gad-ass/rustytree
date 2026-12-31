@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Không có gì trong danh sách này khớp.",
  "Never mark in {folder}": "Không bao giờ đánh dấu trong {folder}",
  "In a folder where nothing is marked by a button": "Trong thư mục mà không nút nào đánh dấu gì",
- "Folders where no button marks anything": "Thư mục mà không nút nào đánh dấu gì"
+ "Folders where no button marks anything": "Thư mục mà không nút nào đánh dấu gì",
+ "Synced with the cloud": "Đồng bộ với đám mây",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Cũng có trên đám mây ({service}). Những gì xóa ở đây cũng bị xóa ở đó, kể cả với những người được chia sẻ.",
+ "Leave those out": "Bỏ qua các mục đó",
+ "Folders synced with the cloud": "Thư mục đồng bộ với đám mây"
 }

@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Nimic din această listă nu se potrivește.",
  "Never mark in {folder}": "Nu marca niciodată în {folder}",
  "In a folder where nothing is marked by a button": "Într-un folder în care niciun buton nu marchează nimic",
- "Folders where no button marks anything": "Foldere în care niciun buton nu marchează nimic"
+ "Folders where no button marks anything": "Foldere în care niciun buton nu marchează nimic",
+ "Synced with the cloud": "Sincronizat cu cloudul",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Și în cloud ({service}). Ce se șterge aici se șterge și acolo, și pentru persoanele cu care este partajat.",
+ "Leave those out": "Omite-le pe acestea",
+ "Folders synced with the cloud": "Foldere sincronizate cu cloudul"
 }

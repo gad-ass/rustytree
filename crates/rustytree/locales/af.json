@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Niks in hierdie lys pas nie.",
  "Never mark in {folder}": "Moet nooit in {folder} merk nie",
  "In a folder where nothing is marked by a button": "In 'n vouer waar geen knoppie iets merk nie",
- "Folders where no button marks anything": "Vouers waar geen knoppie iets merk nie"
+ "Folders where no button marks anything": "Vouers waar geen knoppie iets merk nie",
+ "Synced with the cloud": "Gesinkroniseer met die wolk",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Ook in die wolk ({service}). Wat hier geskrap word, word ook daar geskrap, ook vir die mense met wie dit gedeel word.",
+ "Leave those out": "Laat dié uit",
+ "Folders synced with the cloud": "Vouers wat met die wolk gesinkroniseer word"
 }

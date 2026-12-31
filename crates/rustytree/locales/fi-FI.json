@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Mikään tässä luettelossa ei täsmää.",
  "Never mark in {folder}": "Älä koskaan merkitse kansiossa {folder}",
  "In a folder where nothing is marked by a button": "Kansiossa, jossa mikään painike ei merkitse mitään",
- "Folders where no button marks anything": "Kansiot, joissa mikään painike ei merkitse mitään"
+ "Folders where no button marks anything": "Kansiot, joissa mikään painike ei merkitse mitään",
+ "Synced with the cloud": "Synkronoitu pilveen",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Myös pilvessä ({service}). Mikä poistetaan täältä, poistetaan myös sieltä, myös niiltä, joille se on jaettu.",
+ "Leave those out": "Jätä ne pois",
+ "Folders synced with the cloud": "Pilveen synkronoidut kansiot"
 }

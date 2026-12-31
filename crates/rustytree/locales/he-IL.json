@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "שום דבר ברשימה זו אינו מתאים.",
  "Never mark in {folder}": "לעולם אל תסמן ב-{folder}",
  "In a folder where nothing is marked by a button": "בתיקייה שבה שום לחצן אינו מסמן דבר",
- "Folders where no button marks anything": "תיקיות שבהן שום לחצן אינו מסמן דבר"
+ "Folders where no button marks anything": "תיקיות שבהן שום לחצן אינו מסמן דבר",
+ "Synced with the cloud": "מסונכרן עם הענן",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "נמצא גם בענן ({service}). מה שנמחק כאן נמחק גם שם, גם אצל האנשים שאיתם זה משותף.",
+ "Leave those out": "השאר אותם בחוץ",
+ "Folders synced with the cloud": "תיקיות המסונכרנות עם הענן"
 }

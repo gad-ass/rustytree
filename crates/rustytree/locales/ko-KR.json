@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "이 목록에 일치하는 항목이 없습니다.",
  "Never mark in {folder}": "{folder}에서는 표시하지 않음",
  "In a folder where nothing is marked by a button": "어떤 버튼도 표시하지 않는 폴더에 있음",
- "Folders where no button marks anything": "어떤 버튼도 표시하지 않는 폴더"
+ "Folders where no button marks anything": "어떤 버튼도 표시하지 않는 폴더",
+ "Synced with the cloud": "클라우드와 동기화됨",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "클라우드에도 있음({service}). 여기서 삭제하면 클라우드에서도, 공유받은 사람에게서도 삭제됩니다.",
+ "Leave those out": "해당 항목 제외",
+ "Folders synced with the cloud": "클라우드와 동기화되는 폴더"
 }

@@ -167,6 +167,9 @@ pub enum Warning {
     SameTime,
     /// A folder in this version could not be read.
     Unread { of: String },
+    /// It lies in a folder that this service keeps the same as its cloud: what goes here goes there too. (Whoever knows such folders says it,
+    /// nothing here finds it.)
+    Synced { with: String },
     /// Numbers that are not there.
     Missing { numbers: Vec<u32> },
 }

@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Ebben a listában semmi sem felel meg.",
  "Never mark in {folder}": "Soha ne jelöljön itt: {folder}",
  "In a folder where nothing is marked by a button": "Olyan mappában, ahol egyik gomb sem jelöl meg semmit",
- "Folders where no button marks anything": "Mappák, ahol egyik gomb sem jelöl meg semmit"
+ "Folders where no button marks anything": "Mappák, ahol egyik gomb sem jelöl meg semmit",
+ "Synced with the cloud": "Szinkronizálva a felhővel",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "A felhőben is megvan ({service}). Amit itt törölnek, az ott is törlődik, azoknál is, akikkel meg van osztva.",
+ "Leave those out": "Ezek kihagyása",
+ "Folders synced with the cloud": "A felhővel szinkronizált mappák"
 }

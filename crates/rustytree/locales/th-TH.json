@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "ไม่มีสิ่งใดในรายการนี้ตรงกัน",
  "Never mark in {folder}": "ไม่ทำเครื่องหมายใน {folder} เลย",
  "In a folder where nothing is marked by a button": "อยู่ในโฟลเดอร์ที่ไม่มีปุ่มใดทำเครื่องหมาย",
- "Folders where no button marks anything": "โฟลเดอร์ที่ไม่มีปุ่มใดทำเครื่องหมาย"
+ "Folders where no button marks anything": "โฟลเดอร์ที่ไม่มีปุ่มใดทำเครื่องหมาย",
+ "Synced with the cloud": "ซิงค์กับคลาวด์",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "อยู่ในคลาวด์ด้วย ({service}) สิ่งที่ลบที่นี่จะถูกลบที่นั่นด้วย รวมถึงสำหรับผู้ที่แชร์ด้วย",
+ "Leave those out": "เว้นรายการเหล่านั้น",
+ "Folders synced with the cloud": "โฟลเดอร์ที่ซิงค์กับคลาวด์"
 }

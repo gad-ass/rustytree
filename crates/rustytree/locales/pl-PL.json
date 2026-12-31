@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Nic na tej liście nie pasuje.",
  "Never mark in {folder}": "Nigdy nie zaznaczaj w {folder}",
  "In a folder where nothing is marked by a button": "W folderze, w którym żaden przycisk nic nie zaznacza",
- "Folders where no button marks anything": "Foldery, w których żaden przycisk nic nie zaznacza"
+ "Folders where no button marks anything": "Foldery, w których żaden przycisk nic nie zaznacza",
+ "Synced with the cloud": "Synchronizowane z chmurą",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Jest też w chmurze ({service}). Co skasujesz tutaj, zniknie i tam, także u osób, którym to udostępniono.",
+ "Leave those out": "Pomiń je",
+ "Folders synced with the cloud": "Foldery synchronizowane z chmurą"
 }

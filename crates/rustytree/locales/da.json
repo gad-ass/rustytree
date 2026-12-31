@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Intet på denne liste passer.",
  "Never mark in {folder}": "Markér aldrig i {folder}",
  "In a folder where nothing is marked by a button": "I en mappe, hvor ingen knap markerer noget",
- "Folders where no button marks anything": "Mapper, hvor ingen knap markerer noget"
+ "Folders where no button marks anything": "Mapper, hvor ingen knap markerer noget",
+ "Synced with the cloud": "Synkroniseret med skyen",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Også i skyen ({service}). Det, der slettes her, slettes også dér, også for de personer, det er delt med.",
+ "Leave those out": "Udelad dem",
+ "Folders synced with the cloud": "Mapper synkroniseret med skyen"
 }

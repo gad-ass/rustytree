@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "چیزی در این فهرست مطابقت ندارد.",
  "Never mark in {folder}": "هرگز در {folder} علامت نزن",
  "In a folder where nothing is marked by a button": "در پوشه‌ای که هیچ دکمه‌ای در آن چیزی را علامت نمی‌زند",
- "Folders where no button marks anything": "پوشه‌هایی که هیچ دکمه‌ای در آن‌ها چیزی را علامت نمی‌زند"
+ "Folders where no button marks anything": "پوشه‌هایی که هیچ دکمه‌ای در آن‌ها چیزی را علامت نمی‌زند",
+ "Synced with the cloud": "همگام با ابر",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "در ابر هم هست ({service}). آنچه اینجا حذف شود آنجا هم حذف می‌شود، برای کسانی که با آن‌ها هم‌رسانی شده نیز.",
+ "Leave those out": "کنار گذاشتن این‌ها",
+ "Folders synced with the cloud": "پوشه‌های همگام با ابر"
 }

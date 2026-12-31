@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "គ្មានអ្វីក្នុងបញ្ជីនេះត្រូវគ្នាទេ។",
  "Never mark in {folder}": "កុំសម្គាល់ក្នុង {folder} ជាដាច់ខាត",
  "In a folder where nothing is marked by a button": "ក្នុងថតដែលគ្មានប៊ូតុងណាសម្គាល់អ្វីទេ",
- "Folders where no button marks anything": "ថតដែលគ្មានប៊ូតុងណាសម្គាល់អ្វី"
+ "Folders where no button marks anything": "ថតដែលគ្មានប៊ូតុងណាសម្គាល់អ្វី",
+ "Synced with the cloud": "បានធ្វើសមកាលកម្មជាមួយពពក",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "មាននៅក្នុងពពកផងដែរ ({service})។ អ្វីដែលលុបនៅទីនេះ ក៏ត្រូវលុបនៅទីនោះដែរ សូម្បីសម្រាប់អ្នកដែលបានចែករំលែកជាមួយ។",
+ "Leave those out": "ទុករបស់ទាំងនោះចោល",
+ "Folders synced with the cloud": "ថតដែលធ្វើសមកាលកម្មជាមួយពពក"
 }

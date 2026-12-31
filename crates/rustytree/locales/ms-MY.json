@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Tiada yang sepadan dalam senarai ini.",
  "Never mark in {folder}": "Jangan sekali-kali tandakan dalam {folder}",
  "In a folder where nothing is marked by a button": "Dalam folder yang tiada butang menandakan apa-apa",
- "Folders where no button marks anything": "Folder yang tiada butang menandakan apa-apa"
+ "Folders where no button marks anything": "Folder yang tiada butang menandakan apa-apa",
+ "Synced with the cloud": "Disegerakkan dengan awan",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Juga dalam awan ({service}). Apa yang dipadamkan di sini turut dipadamkan di sana, juga bagi orang yang dikongsi.",
+ "Leave those out": "Tinggalkan yang itu",
+ "Folders synced with the cloud": "Folder yang disegerakkan dengan awan"
 }

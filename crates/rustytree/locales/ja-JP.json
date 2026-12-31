@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "このリストに一致するものはありません。",
  "Never mark in {folder}": "{folder} では決してマークしない",
  "In a folder where nothing is marked by a button": "どのボタンでもマークされないフォルダー内です",
- "Folders where no button marks anything": "どのボタンでもマークされないフォルダー"
+ "Folders where no button marks anything": "どのボタンでもマークされないフォルダー",
+ "Synced with the cloud": "クラウドと同期",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "クラウドにもあります ({service})。ここで削除するとクラウドからも、共有相手からも削除されます。",
+ "Leave those out": "それらを除外",
+ "Folders synced with the cloud": "クラウドと同期しているフォルダー"
 }

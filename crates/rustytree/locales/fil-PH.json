@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "Walang tumutugma sa listahang ito.",
  "Never mark in {folder}": "Huwag kailanman magmarka sa {folder}",
  "In a folder where nothing is marked by a button": "Sa folder kung saan walang button na nagmamarka",
- "Folders where no button marks anything": "Mga folder kung saan walang button na nagmamarka"
+ "Folders where no button marks anything": "Mga folder kung saan walang button na nagmamarka",
+ "Synced with the cloud": "Naka-sync sa cloud",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "Nasa cloud din ({service}). Ang binura dito ay mabubura rin doon, pati para sa mga taong binahagian nito.",
+ "Leave those out": "Huwag isama ang mga iyon",
+ "Folders synced with the cloud": "Mga folder na naka-sync sa cloud"
 }

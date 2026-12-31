@@ -209,7 +209,7 @@ pub struct Card {
     pub after: Vec<String>,
     /// The button that does it, and whether it is red: it cannot be taken back, or it takes a main folder.
     pub main: Option<(&'static str, bool)>,
-    /// Another way to do it, between that and the one that closes.
+    /// Another way to do it, between that and the one that closes; under what has to be seen first when there is some, as it answers that.
     pub other: Option<&'static str>,
     pub close: &'static str,
     /// Enter presses the one that closes.
@@ -254,6 +254,7 @@ pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pix
         button("ask-yes", name, Some(fill), false).when_some(main, |d, f| d.on_click(f))
     });
     let otherwise = c.other.map(|name| button("ask-other", name, None, false).when_some(other, |d, f| d.on_click(f)));
+    let (aside, otherwise) = if c.caution.is_empty() { (None, otherwise) } else { (otherwise, None) };
     // (alone it is the main one)
     let closes = button("ask-no", c.close, c.main.is_none().then_some((l.accent, l.on_accent)), c.enter_closes).when_some(close, |d, f| d.on_click(f));
     let part = |s: &String| div().child(s.clone());
@@ -265,7 +266,8 @@ pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pix
             .child(Icon::new(c.tone.symbol()).size(size(20.)).text_color(c.tone.color(l)))
             .child(div().flex_1().min_w_0().text_size(size(18.)).font_weight(FontWeight::SEMIBOLD).text_color(l.ink).child(c.title.clone())))
         .when(!title_only, |d| d.child(v_flex().id("ask-content").min_h_0().overflow_y_scroll().px(px(24.)).pb(px(24.)).gap(px(12.))
-            .when(!c.caution.is_empty(), |d| d.child(v_flex().flex_shrink_0().gap(px(4.)).text_color(if c.tone == Tone::Alarm { l.danger } else { l.caution() }).children(c.caution.iter().map(part))))
+            .when(!c.caution.is_empty(), |d| d.child(v_flex().flex_shrink_0().gap(px(4.)).text_color(if c.tone == Tone::Alarm { l.danger } else { l.caution() }).children(c.caution.iter().map(part))
+                .children(aside.map(|b| h_flex().pt(px(4.)).child(b)))))
             .children(texts(&c.text))
             .when(!c.sum.is_empty(), |d| d.child(div().flex_shrink_0().child(c.sum.clone())))
             .children(c.list.as_ref().map(|r| r.draw(l, scroll, hands)))

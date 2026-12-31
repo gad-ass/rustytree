@@ -44,6 +44,7 @@ pub(super) struct Away {
     basket: Basket,
     copies: Copies,
     older: Older,
+    synced: Rc<Here>,
     lists: [UniformListScrollHandle; 5],
     /// Lists that ended meanwhile, chosen in it or with things of it in them: what went leaves it, and what did not is marked again.
     ended: Vec<Arc<Job>>,
@@ -350,7 +351,7 @@ impl View {
             view: self.view, history: std::mem::take(&mut self.history), loose: self.loose, open: std::mem::take(&mut self.open), open_files: std::mem::take(&mut self.open_files),
             earlier: std::mem::take(&mut self.earlier), compare: self.compare.take(), chosen_earlier: self.chosen_earlier, by_change: self.by_change, numbered: self.numbered.clone(),
             selected: self.selected, in_list: self.in_list, on_head: self.on_head, alone: self.alone, tab: self.tab, wanted: self.wanted.clone(),
-            basket: std::mem::take(&mut self.basket), copies: std::mem::take(&mut self.copies), older: std::mem::take(&mut self.older),
+            basket: std::mem::take(&mut self.basket), copies: std::mem::take(&mut self.copies), older: std::mem::take(&mut self.older), synced: std::mem::take(&mut self.synced),
             lists: [std::mem::replace(&mut self.rows, new()), std::mem::replace(&mut self.list, new()), std::mem::replace(&mut self.copies_list, new()), std::mem::replace(&mut self.older_list, new()), std::mem::replace(&mut self.changes_list, new())],
             ended: Vec::new(),
         });
@@ -384,7 +385,7 @@ impl View {
         (self.view, self.history, self.loose, self.open, self.open_files) = (a.view, a.history, a.loose, a.open, a.open_files);
         (self.earlier, self.compare, self.chosen_earlier, self.by_change, self.numbered) = (a.earlier, a.compare, a.chosen_earlier, a.by_change, a.numbered);
         (self.selected, self.in_list, self.on_head, self.alone, self.tab) = (a.selected, a.in_list, a.on_head, a.alone, a.tab);
-        (self.basket, self.copies, self.older) = (a.basket, a.copies, a.older);
+        (self.basket, self.copies, self.older, self.synced) = (a.basket, a.copies, a.older, a.synced);
         [self.rows, self.list, self.copies_list, self.older_list, self.changes_list] = a.lists;
         (self.hover, self.over, self.seek, self.looked_at, self.over_files, self.chosen_files) = (None, None, None, None, None, None);
         (self.over_group, self.anchor, self.sweep) = (None, None, None);

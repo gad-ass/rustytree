@@ -26,6 +26,7 @@ use rustytree_scan::{Filter, Kind, Method, NodeId, Options, Outcome, Scan, State
 use crate::age::Age;
 use crate::ask::{self, Card, List, Said, Tone};
 use crate::basket::{self, Basket};
+use crate::cloud::{self, Here};
 use crate::copies::{self, Copies, Line};
 use crate::fetch::{self, Bad, Fetch};
 use crate::folders::Folders;
@@ -48,6 +49,8 @@ use crate::Args;
 
 #[path = "moving.rs"]
 mod moving;
+#[path = "clouded.rs"]
+mod clouded;
 #[path = "start.rs"]
 mod start;
 #[path = "tidy.rs"]
@@ -56,6 +59,7 @@ mod tidy;
 /// So long the map keeps its places while files go to the bin.
 const MAP_RESTS: Duration = Duration::from_secs(2);
 const ROW: f32 = 30.;
+use clouded::Clouded;
 /// Where newer versions are. Only a click goes there: this program never looks for them by itself.
 const RELEASES: &str = "https://github.com/gad-ass/rustytree/releases";
 
@@ -237,34 +241,38 @@ struct GoingOlder {
     each: Vec<usize>,
 }
 
-/// `all` without what row `i` stands for, where each row stands for so many of them.
-fn without<T: Clone>(all: &[T], each: &[usize], i: usize) -> Vec<T> {
-    let from: usize = each[..i].iter().sum();
-    all[..from].iter().chain(&all[from + each[i]..]).cloned().collect()
+/// `all` without what the rows that `goes` names stand for, where each row stands for so many of them.
+fn without<T: Clone>(all: &[T], each: &[usize], goes: impl Fn(usize) -> bool) -> Vec<T> {
+    let mut from = 0;
+    each.iter().enumerate().flat_map(|(i, n)| {
+        let of = &all[from..from + n];
+        from += n;
+        if goes(i) { &[] } else { of }
+    }).cloned().collect()
 }
 
 /// The same with a row for each.
-fn without_one<T: Clone>(all: &[T], i: usize) -> Vec<T> {
-    all.iter().enumerate().filter(|x| x.0 != i).map(|x| x.1.clone()).collect()
+fn without_one<T: Clone>(all: &[T], goes: impl Fn(usize) -> bool) -> Vec<T> {
+    all.iter().enumerate().filter(|x| !goes(x.0)).map(|x| x.1.clone()).collect()
 }
 
-/// A question with one of its rows left out: that one stays where it is.
+/// A question with some of its rows left out: those stay where they are.
 impl Going {
-    fn without(&self, i: usize) -> Going {
-        let files = without_one(&self.files, i);
-        Going { name: self.name.clone(), folder: self.folder.clone(), rows: Arc::new(without_one(&self.rows, i)), size: files.iter().map(|f| f.1.size).sum(), files, hidden: self.hidden }
+    fn without(&self, goes: impl Fn(usize) -> bool) -> Going {
+        let files = without_one(&self.files, &goes);
+        Going { name: self.name.clone(), folder: self.folder.clone(), rows: Arc::new(without_one(&self.rows, &goes)), size: files.iter().map(|f| f.1.size).sum(), files, hidden: self.hidden }
     }
 }
 
 impl GoingBasket {
-    fn without(&self, i: usize) -> GoingBasket {
-        GoingBasket { rows: Arc::new(without_one(&self.rows, i)), files: without(&self.files, &self.each, i), each: without_one(&self.each, i) }
+    fn without(&self, goes: impl Fn(usize) -> bool) -> GoingBasket {
+        GoingBasket { rows: Arc::new(without_one(&self.rows, &goes)), files: without(&self.files, &self.each, &goes), each: without_one(&self.each, &goes) }
     }
 }
 
 impl GoingOlder {
-    fn without(&self, i: usize) -> GoingOlder {
-        GoingOlder { files: without(&self.files, &self.each, i), stay: without(&self.stay, &self.each, i), rows: Arc::new(without_one(&self.rows, i)), each: without_one(&self.each, i) }
+    fn without(&self, goes: impl Fn(usize) -> bool) -> GoingOlder {
+        GoingOlder { files: without(&self.files, &self.each, &goes), stay: without(&self.stay, &self.each, &goes), rows: Arc::new(without_one(&self.rows, &goes)), each: without_one(&self.each, &goes) }
     }
 }
 
@@ -578,8 +586,11 @@ pub struct View {
     sought: String,
     seeking: bool,
     seek_asked: u64,
-    /// Where no button marks anything.
+    /// Where no button marks anything, and what the user named as synced with a cloud.
     folders: Folders,
+    /// What of the scan is in a cloud too, and of the question that is open which rows are ([`View::cloud_rows`]).
+    synced: Rc<Here>,
+    cloud_asked: RefCell<Option<(Over, Rc<Clouded>)>>,
     /// The word in the empty field.
     named: &'static str,
     /// What it asks for; `None` when that is nothing.
@@ -793,6 +804,8 @@ impl View {
             seeking: false,
             seek_asked: 0,
             folders: Folders::default(),
+            synced: Rc::default(),
+            cloud_asked: RefCell::default(),
             typing: false,
             named: "",
             filter: None,
@@ -1142,6 +1155,7 @@ impl View {
         // (a search in the old scan stops; copies on their way to the bin go on, as their question said)
         self.copies.reset();
         (self.older, self.anchor) = (Older::default(), None);
+        self.synced = Rc::default();
         self.found_here.clear();
         self.late.clear();
         self.relock();
@@ -2030,15 +2044,15 @@ impl View {
                     self.over = None;
                 }
             },
-            Over::DeleteNumbered(g) => self.over = Some(Over::DeleteNumbered(Rc::new(g.without(i)))),
+            Over::DeleteNumbered(g) => self.over = Some(Over::DeleteNumbered(Rc::new(g.without(|x| x == i)))),
             Over::DeleteBasket(g) => {
                 let n = g.files[g.each[..i].iter().sum::<usize>()].0;
                 self.basket.items.retain(|x| x.files.iter().all(|f| f.0 != n));
-                self.over = Some(Over::DeleteBasket(Rc::new(g.without(i))));
+                self.over = Some(Over::DeleteBasket(Rc::new(g.without(|x| x == i))));
             }
             Over::DeleteOlder(g) => {
                 self.older.unmark(g.files[g.each[..i].iter().sum::<usize>()].0);
-                self.over = Some(Over::DeleteOlder(Rc::new(g.without(i))));
+                self.over = Some(Over::DeleteOlder(Rc::new(g.without(|x| x == i))));
             }
             // (asked anew from the marks, which is also what moves: of a sequence all its files stay)
             Over::DeleteCopies(_, _, only, nodes) => {
@@ -3204,17 +3218,19 @@ impl View {
         let Some(tree) = self.tree.clone().filter(|_| self.scan.is_none()) else { return };
         self.older_asked += 1;
         let before = self.older_before.as_ref().map(|b| b.0.clone());
-        let (number, asked, sought) = (self.older_asked, self.age.now(), self.sought.clone());
+        let (number, asked, sought, named) = (self.older_asked, self.age.now(), self.sought.clone(), self.folders.synced.clone());
         let words = crate::folders::Words::of(&sought);
         cx.spawn(async move |this, cx| {
-            let (found, hits, back) = cx.background_spawn(async move {
-                let found = older::search(&tree);
+            let (here, found, hits, back) = cx.background_spawn(async move {
+                let here = Here::of(&tree, cloud::folders(&named));
+                let found = older::search(&tree, &here);
                 let hits = words.map(|w| w.find(&tree, &older::things(&found)));
                 let back = before.map(|b| b.wait().find(&tree, &found));
-                (found, hits, back)
+                (here, found, hits, back)
             }).await;
             let _ = this.update(cx, |v, cx| {
                 if v.older_asked == number && v.age.takes_answer(asked) {
+                    (v.synced, v.cloud_asked) = (Rc::new(here), RefCell::default());
                     v.older.take(found);
                     v.spare_again();
                     // (it was looked through at once: the list does not show all of it for a moment. With other words in the field meanwhile, anew)
@@ -4595,7 +4611,7 @@ impl View {
             .child(cut(div()).child(clean(name)))
             .child(cut(div()).flex_1().text_color(l.ink3).child(clean(place)))
             .tooltip(Self::tip(clean(whole)))
-            .when(self.copies.is_spared(c), |d| d.child(self.spared_sign("spared", at)))
+            .children(self.cloud_sign("cloud", at, n).or_else(|| self.copies.is_spared(c).then(|| self.spared_sign("spared", at))))
             .children(links.map(|s| div().flex_shrink_0().text_color(l.ink3).child(s)))
             .when(!on && self.copies.marked_in(group) > 0, |d| d.child(div().flex_shrink_0().text_color(l.ink2).child(say("stays"))))
             .child(div().w(self.px(76.)).flex_shrink_0().text_right().text_color(l.ink3).child(text::date(tree.total(n, &self.model.totals).mtime)))
@@ -4764,7 +4780,7 @@ impl View {
             })))
             .when(!self.admin, |d| d.child(if self.older.is_going(g, i) { self.going_sign("old", at) } else { self.tick("old", at, self.older.is_kept(g, i).then_some(needed), on.into(), cx) }))
             .child(cut(div()).flex_1().when(on, |d| d.text_color(l.ink2)).child(clean(&v.name)))
-            .when(self.older.is_spared(g, i), |d| d.child(self.spared_sign("old-spared", at)))
+            .children(self.cloud_sign("old-cloud", at, n).or_else(|| self.older.is_spared(g, i).then(|| self.spared_sign("old-spared", at))))
             .children(beside.map(|s| div().flex_shrink_0().text_color(l.ink2).child(s)))
             .child(div().w(self.px(76.)).flex_shrink_0().text_right().text_color(l.ink3).child(text::date(v.mtime)))
             .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().child(text::size(v.size)))
@@ -4797,7 +4813,7 @@ impl View {
             .when(!self.admin, |d| d.child(self.group_tick("old-all", at, open || !group.is_doubtful(), cx)))
             .child(Icon::new(icon).size(self.px(15.)).text_color(if newest.is_dir { folder_ink(l) } else { l.ink2 }))
             .child(div().min_w_0().overflow_hidden().text_ellipsis().font_weight(FontWeight::SEMIBOLD).child(name.replace(char::is_control, " ")))
-            .child(div().flex_shrink_0().text_color(l.ink3).child(format!("× {}", text::count(group.versions.len() as u64)))).child(div().flex_1())
+            .child(div().flex_shrink_0().text_color(l.ink3).child(format!("× {}", text::count(group.versions.len() as u64)))).children(self.cloud_sign("head-cloud", at, n)).child(div().flex_1())
             .when(marked > 0, |d| d.child(div().flex_shrink_0().text_color(l.accent).child(text::part_of(&text::count(marked as u64), &text::count(group.versions.len() as u64)))))
             .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().child(frees))
             .tooltip(Self::tip(hint))
@@ -5212,7 +5228,7 @@ impl View {
                         v.over = Some(Over::Forget(v.kept.0, v.kept.1));
                         cx.notify();
                     })))))
-            .when(!self.admin && recycle::DELETING, |d| d.child(title(say("Clean up"))).child(self.never_part(cx)))
+            .when(!self.admin && recycle::DELETING, |d| d.child(title(say("Clean up"))).child(self.folder_lists(cx)))
             .child(title(say("Language"))).child(languages)
             .when(!self.admin, |d| d.child(title(say("Context menu")))
                 .child(self.switch_row("menu", say("Scan with RustyTree"), self.menu).on_click(cx.listener(|v, _, _, cx| v.change_menu(cx)))))
@@ -5424,7 +5440,7 @@ impl View {
             Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Basket | Over::Bin | Over::Earlier(_) | Over::News | Over::Queue => return None,
         };
         let after = card.after.iter().cloned().chain(self.ask_note.clone()).collect();
-        Some(Card { enter_closes: over.enter_closes(), after, ..card })
+        Some(self.clouded_card(over, Card { enter_closes: over.enter_closes(), after, ..card }))
     }
 
     /// The button that does what the question is about was pressed.
@@ -5488,8 +5504,9 @@ impl View {
                 v.answer(window, cx);
             }
         });
-        // (the only question with another way so far)
-        let other = cx.listener(|v, e: &ClickEvent, window, _| if e.click_count() == 1 && matches!(v.over, Some(Over::Closing)) { v.close_window(false, window) });
+        let other = cx.listener(|v, e: &ClickEvent, window, cx| if e.click_count() == 1 {
+            if matches!(v.over, Some(Over::Closing)) { v.close_window(false, window) } else { v.leave_clouded_out(cx) }
+        });
         let no = cx.listener(|v, _: &ClickEvent, _, cx| v.close_over(cx));
         let hands = ask::Hands {
             hover: Rc::new(cx.listener(|v, &(i, on): &(usize, bool), _, cx| v.point_at_row(i, on, cx))),
@@ -5923,13 +5940,13 @@ mod tests {
     fn a_row_left_out_takes_only_its_own_files_with_it() {
         // (three rows: one file, a sequence of three, one file)
         let (files, each) = (["a", "s1", "s2", "s3", "b"], [1, 3, 1]);
-        assert_eq!([0, 1, 2].map(|i| without(&files, &each, i)), [vec!["s1", "s2", "s3", "b"], vec!["a", "b"], vec!["a", "s1", "s2", "s3"]]);
-        assert_eq!([0, 1, 2].map(|i| without_one(&each, i)), [vec![3, 1], vec![1, 1], vec![1, 3]]);
+        assert_eq!([0, 1, 2].map(|i| without(&files, &each, |x| x == i)), [vec!["s1", "s2", "s3", "b"], vec!["a", "b"], vec!["a", "s1", "s2", "s3"]]);
+        assert_eq!([0, 1, 2].map(|i| without_one(&each, |x| x == i)), [vec![3, 1], vec![1, 1], vec![1, 3]]);
         // the versions that stay for each file go along with it, and so does the row
         let row = |name: &'static str| ask::Row { icon: I::File, name: name.into(), note: "".into(), under: "".into(), node: None };
         let stays = |n: usize| -> copies::Stays { Arc::new(vec![Arc::default(); n]) };
         let g = GoingOlder { files: Vec::new(), stay: vec![stays(1), stays(2), stays(2), stays(2), stays(3)], rows: Arc::new(vec![row("a"), row("s"), row("b")]), each: each.to_vec() };
-        let left = without(&g.stay, &g.each, 1);
+        let left = without(&g.stay, &g.each, |x| x == 1);
         assert_eq!(left.iter().map(|s| s.len()).collect::<Vec<_>>(), [1, 3]);
         // the last one cannot be left out: that is what Cancel is for
         let of = |n: u32| Over::DeleteCopies(n as u64, 0, None, Rc::new((0..n).collect()));

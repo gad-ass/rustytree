@@ -294,5 +294,9 @@
  "Nothing in this list fits.": "此列表中没有匹配的项目。",
  "Never mark in {folder}": "从不标记 {folder} 中的内容",
  "In a folder where nothing is marked by a button": "位于任何按钮都不会标记内容的文件夹中",
- "Folders where no button marks anything": "任何按钮都不会标记内容的文件夹"
+ "Folders where no button marks anything": "任何按钮都不会标记内容的文件夹",
+ "Synced with the cloud": "与云同步",
+ "Also in the cloud ({service}). What is deleted here is deleted there too, also for the people it is shared with.": "也在云端（{service}）。在此删除的内容在云端也会被删除，共享给的人也会失去它。",
+ "Leave those out": "排除这些",
+ "Folders synced with the cloud": "与云同步的文件夹"
 }
