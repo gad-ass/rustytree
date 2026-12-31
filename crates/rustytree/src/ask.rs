@@ -7,11 +7,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{Animation, AnyElement, App, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, FontWeight, GlobalElementId, Hsla, InspectorElementId, LayoutId, Pixels, SharedString, Size,
+use gpui::{Animation, AnyElement, App, MouseButton, Point, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, FontWeight, GlobalElementId, Hsla, InspectorElementId, LayoutId, Pixels, SharedString, Size,
     UniformListScrollHandle, Window, div, px, uniform_list};
 use rf_ui::scrollbar::{Scrollbar, ScrollbarMode};
 use rf_ui::tokens::{motion, radius};
 use rf_ui::{Icon, IconName as I, h_flex, v_flex};
+use rustytree_scan::NodeId;
 
 use crate::flow::slow;
 use crate::look::{Look, opaque};
@@ -57,7 +58,21 @@ pub struct Row {
     pub name: SharedString,
     pub note: SharedString,
     pub under: SharedString,
+    /// The entry it is, to be looked at or shown elsewhere; `true`: that one alone, also where it stands for numbered ones too.
+    pub node: Option<(NodeId, bool)>,
 }
+
+/// What the rows tell the window: the pointer comes to one or leaves it, and a right click on one.
+#[derive(Clone)]
+pub struct Hands {
+    pub hover: Rc<dyn Fn(&(usize, bool), &mut Window, &mut App)>,
+    pub menu: Rc<dyn Fn(&(usize, Point<Pixels>), &mut Window, &mut App)>,
+    /// The one under the pointer, or whose menu is open.
+    pub lit: Option<usize>,
+}
+
+/// Left and right of the text of a row.
+const ROW_PAD: f32 = 8.;
 
 /// Those rows. There can be thousands: only the ones in sight are made.
 #[derive(Clone)]
@@ -78,6 +93,11 @@ impl List {
 
     pub fn of(rows: Arc<Vec<Row>>) -> List {
         List::new(rows.len(), rows.iter().any(|r| !r.under.is_empty()), move |i| rows[i].clone())
+    }
+
+    /// The entry a row is.
+    pub fn node(&self, i: usize) -> Option<(NodeId, bool)> {
+        (i < self.len).then(|| (self.row)(i).node).flatten()
     }
 
     fn row_h(&self) -> f32 {
@@ -107,21 +127,27 @@ impl List {
         })
     }
 
-    fn draw(&self, l: &Look, scroll: &UniformListScrollHandle) -> Div {
+    fn draw(&self, l: &Look, scroll: &UniformListScrollHandle, hands: Option<Hands>) -> Div {
         let (list, look, scrolls) = (self.clone(), l.clone(), self.scrolls());
-        let rows = uniform_list("ask-list", self.len, move |range: Range<usize>, _, _| range.map(|i| list.draw_row(i, &look, scrolls)).collect::<Vec<_>>());
-        div().relative().flex_shrink_0().h(px(self.high() * l.text)).child(rows.size_full().track_scroll(scroll))
+        let rows = uniform_list("ask-list", self.len, move |range: Range<usize>, _, _| range.map(|i| list.draw_row(i, &look, scrolls, hands.as_ref())).collect::<Vec<_>>());
+        // (the ground of the row under the pointer reaches a little beyond the text on both sides)
+        div().relative().flex_shrink_0().mx(px(-ROW_PAD)).h(px(self.high() * l.text)).child(rows.size_full().track_scroll(scroll))
             .when(scrolls, |d| d.child(Scrollbar::list("ask-list-bar", scroll, ScrollbarMode::Always)))
     }
 
-    fn draw_row(&self, i: usize, l: &Look, scrolls: bool) -> AnyElement {
+    fn draw_row(&self, i: usize, l: &Look, scrolls: bool, hands: Option<&Hands>) -> AnyElement {
         let r = (self.row)(i);
         let size = |v: f32| px(v * l.text);
         let cut = |d: Div| d.min_w_0().truncate();
         let tip = SharedString::from(if r.under.is_empty() { r.name.to_string() } else { format!("{}\n{}", r.name, r.under) });
-        h_flex().id(("ask-row", i)).w_full().h(size(self.row_h())).gap(px(8.)).items_center()
+        h_flex().id(("ask-row", i)).w_full().h(size(self.row_h())).gap(px(8.)).items_center().px(px(ROW_PAD)).rounded(radius::SMALL)
             // (the scroll bar's place)
-            .when(scrolls, |d| d.pr(px(16.)))
+            .when(scrolls, |d| d.pr(px(16. + ROW_PAD)))
+            .when_some(hands.filter(|_| r.node.is_some()).cloned(), |d, h| {
+                let (ground, menu) = (l.hover, h.menu);
+                d.when(h.lit == Some(i), |d| d.bg(ground)).on_hover(move |on, window, cx| (h.hover)(&(i, *on), window, cx))
+                    .on_mouse_down(MouseButton::Right, move |e, window, cx| menu(&(i, e.position), window, cx))
+            })
             .child(Icon::new(r.icon).size(size(16.)).text_color(l.ink2))
             .child(v_flex().flex_1().min_w_0().child(cut(div()).font_weight(FontWeight::SEMIBOLD).text_color(l.ink).child(r.name))
                 .when(!r.under.is_empty(), |d| d.child(cut(div()).text_size(size(12.)).child(r.under))))
@@ -209,8 +235,8 @@ impl Card {
 
 pub type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// `press`: what the button that does it does, and the one that closes; none for a picture.
-pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pixels>, press: Option<(Press, Press)>) -> Div {
+/// `press`: what the button that does it does, and the one that closes; none for a picture, and no `hands` either.
+pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pixels>, press: Option<(Press, Press)>, hands: Option<Hands>) -> Div {
     let size = |v: f32| px(v * l.text);
     let (main, close) = press.unzip();
     let button = |id: &'static str, name: &'static str, fill: Option<(Hsla, Hsla)>, ring: bool| {
@@ -239,7 +265,7 @@ pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pix
             .when(!c.caution.is_empty(), |d| d.child(v_flex().flex_shrink_0().gap(px(4.)).text_color(if c.tone == Tone::Alarm { l.danger } else { l.caution() }).children(c.caution.iter().map(part))))
             .children(texts(&c.text))
             .when(!c.sum.is_empty(), |d| d.child(div().flex_shrink_0().child(c.sum.clone())))
-            .children(c.list.as_ref().map(|r| r.draw(l, scroll)))
+            .children(c.list.as_ref().map(|r| r.draw(l, scroll, hands)))
             .children(texts(&c.after))))
         .child(h_flex().flex_shrink_0().px(px(24.)).py(px(16.)).gap(px(8.)).flex_wrap().justify_end().bg(l.hover).border_t_1().border_color(l.divider).children(does).child(closes))
 }
@@ -294,7 +320,7 @@ mod tests {
     use super::*;
 
     fn row(name: &str, under: &str) -> Row {
-        Row { icon: I::File, name: name.to_string().into(), note: "1 MB".into(), under: under.to_string().into() }
+        Row { icon: I::File, name: name.to_string().into(), note: "1 MB".into(), under: under.to_string().into(), node: None }
     }
 
     #[test]

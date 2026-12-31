@@ -61,6 +61,10 @@ RustyTree is a window of its own, with the whole folder tree, a map deeper than 
   In the window with administrator rights there is no preview. The preview lies over the window of RustyTree, also after a click in that.
   Space or Esc in either of the two closes it, and so does letting go of a Space that was held for 0.4 seconds, unless that is switched off in
   the DirectLook settings of that rustyfiles.
+- The list in a question, in a message and in what was collected can be looked at too: Space shows the row under the pointer, and a right click
+  offers the preview, the folder, the path, the place in the tree (which closes the question; nothing moves) and "Remove from the list". That
+  one stays where it is and loses its mark, and the question counts anew; what is checked before the others move does not change. Space over a
+  question never presses a button. Esc closes the menu first, then the preview, then the question.
 - Pointing at a row of the tree, a tile or a line of a list lights the same thing in the other two. What is not to be seen there is shown by the
   nearest folder around it; nothing is opened or scrolled for it.
 - With the wheel held, moving the mouse scrolls the tree and the lists, as rustyfiles can do it too.

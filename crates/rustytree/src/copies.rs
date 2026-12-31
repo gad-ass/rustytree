@@ -557,6 +557,14 @@ impl Copies {
         c.stays() || self.is_marked(c) == on || self.toggle(group, file)
     }
 
+    /// Takes the mark off the copy this file is, or is a part of.
+    pub fn unmark(&mut self, n: NodeId) {
+        let at = self.group_of(n).and_then(|g| Some((g, self.found()?.groups.get(g)?.files.iter().position(|c| c.nodes().any(|x| x == n))?)));
+        if let Some((g, i)) = at {
+            self.set(g, i, false);
+        }
+    }
+
     /// Marks a file or takes its mark off. False when it is the last copy, which stays.
     pub fn toggle(&mut self, group: usize, file: usize) -> bool {
         let Some(g) = self.found().and_then(|f| f.groups.get(group)) else { return true };
@@ -1122,6 +1130,12 @@ mod tests {
         }
         assert!(!c.toggle(1, 0) && c.set(1, 0, true) && !c.is_marked(&frame(1)));
         assert_eq!((c.group_of(1), c.group_of(7)), (Some(0), Some(1)));
+        // left out of the question by one of its files, a sequence stays whole; what has no copies has no mark to lose
+        c.unmark(5);
+        c.unmark(99);
+        assert_eq!((sorted(&c), c.marked_for(None).0), (vec![7, 8], 2));
+        c.unmark(7);
+        assert_eq!(sorted(&c), [8]);
     }
 
     #[test]

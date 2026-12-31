@@ -1437,7 +1437,7 @@ mod tests {
         assert_eq!(all_take(&bin, &own, &[(b, 61 * GB), (a, GB), (b, 61 * GB)]), Err(No::Together { size: 122 * GB, room: 95 * GB }));
         // no name, how much too much, and no mark goes
         let no = No::Together { size: 196 * GB, room: 190 * GB };
-        let row = || Some(Row { icon: rf_ui::IconName::File, name: "a.txt".into(), note: "".into(), under: "".into() });
+        let row = || Some(Row { icon: rf_ui::IconName::File, name: "a.txt".into(), note: "".into(), under: "".into(), node: None });
         let said = no.said(row(), "Unmark at least {more}.");
         assert_eq!((said.title.as_str(), said.text.as_str(), said.rows.len()), ("Nothing was deleted", "Together 196 GB, the Recycle Bin takes 190 GB. Unmark at least 6.0 GB.", 0));
         assert!(!no.is_its_own() && !No::BinFull { size: 2, room: 1 }.is_its_own() && No::Changed.is_its_own());

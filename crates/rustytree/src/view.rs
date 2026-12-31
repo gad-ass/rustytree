@@ -154,6 +154,23 @@ impl Over {
         matches!(self, Over::Problem(_) | Over::Check(..) | Over::Delete(..) | Over::DeleteNumbered(_) | Over::Hidden(..) | Over::DeleteCopies(..) | Over::CheckOlder | Over::DeleteOlder(_)
             | Over::CheckBasket | Over::DeleteBasket(_) | Over::EmptyBin(..))
     }
+
+    /// It has a list of its own, whose rows can be looked at and have a menu: the questions, the messages and what was collected.
+    fn has_rows(&self) -> bool {
+        !matches!(self, Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Bin | Over::News)
+    }
+
+    /// How many rows there are of which one can be left out.
+    fn can_leave_out(&self) -> bool {
+        match self {
+            Over::Basket => true,
+            Over::DeleteNumbered(g) => g.rows.len() > 1,
+            Over::DeleteOlder(g) => g.rows.len() > 1,
+            Over::DeleteBasket(g) => g.rows.len() > 1,
+            Over::DeleteCopies(_, _, _, nodes) => nodes.len() > 1,
+            _ => false,
+        }
+    }
 }
 
 /// What the Delete key and the button below are about. The line of a group stands for all its versions, not for the newest one, which is
@@ -177,6 +194,8 @@ struct Going {
 struct GoingBasket {
     rows: Arc<Vec<ask::Row>>,
     files: Vec<(NodeId, Checked)>,
+    /// How many of the files each row stands for.
+    each: Vec<usize>,
 }
 
 /// Older versions a question is about: exactly these go.
@@ -186,6 +205,43 @@ struct GoingOlder {
     stay: Vec<copies::Stays>,
     /// The versions, each once: those of groups where something does not fit first.
     rows: Arc<Vec<ask::Row>>,
+    /// How many of the files each row stands for.
+    each: Vec<usize>,
+}
+
+/// `all` without what row `i` stands for, where each row stands for so many of them.
+fn without<T: Clone>(all: &[T], each: &[usize], i: usize) -> Vec<T> {
+    let from: usize = each[..i].iter().sum();
+    all[..from].iter().chain(&all[from + each[i]..]).cloned().collect()
+}
+
+/// The same with a row for each.
+fn without_one<T: Clone>(all: &[T], i: usize) -> Vec<T> {
+    all.iter().enumerate().filter(|x| x.0 != i).map(|x| x.1.clone()).collect()
+}
+
+/// A question with one of its rows left out: that one stays where it is.
+impl Going {
+    fn without(&self, i: usize) -> Going {
+        let files = without_one(&self.files, i);
+        Going { name: self.name.clone(), folder: self.folder.clone(), rows: Arc::new(without_one(&self.rows, i)), size: files.iter().map(|f| f.1.size).sum(), files, hidden: self.hidden }
+    }
+}
+
+impl GoingBasket {
+    fn without(&self, i: usize) -> GoingBasket {
+        GoingBasket { rows: Arc::new(without_one(&self.rows, i)), files: without(&self.files, &self.each, i), each: without_one(&self.each, i) }
+    }
+}
+
+impl GoingOlder {
+    fn without(&self, i: usize) -> GoingOlder {
+        GoingOlder { files: without(&self.files, &self.each, i), stay: without(&self.stay, &self.each, i), rows: Arc::new(without_one(&self.rows, i)), each: without_one(&self.each, i) }
+    }
+}
+
+fn no_program_words() -> &'static str {
+    say("The preview needs rustyfiles 1.3.3 or later, and it was not found. Install or update rustyfiles, or start RustyTree from it.")
 }
 
 fn away_words() -> &'static str {
@@ -490,6 +546,16 @@ pub struct View {
     /// The question in it as it was last drawn, and one that was answered and still fades.
     shown: Option<Shown>,
     leaving: Option<(Shown, std::time::Instant)>,
+    /// Which question, message or list lay over the window at the last frame. What follows is about its rows, and goes with it.
+    asked: Option<std::mem::Discriminant<Over>>,
+    /// The row under the pointer.
+    ask_row: Option<usize>,
+    /// The menu of a row, and where.
+    ask_menu: Option<(usize, Point<Pixels>)>,
+    /// Why a row could not be looked at. (A message of its own would take the question's place.)
+    ask_note: Option<String>,
+    /// The open preview shows one of its rows.
+    peek: bool,
     picking: Option<Kind>,
     /// The settings as they were when the slider was taken that is held now: written, and one step to take back, when it is let go.
     sliding: Option<Settings>,
@@ -657,6 +723,11 @@ impl View {
             over: None,
             shown: None,
             leaving: None,
+            asked: None,
+            ask_row: None,
+            ask_menu: None,
+            ask_note: None,
+            peek: false,
             picking: None,
             sliding: None,
             put_back: false,
@@ -1494,6 +1565,9 @@ impl View {
     /// the newest and any other the largest.
     fn pointed(&self) -> Option<(NodeId, bool)> {
         let t = self.tree.as_ref()?;
+        if self.over.as_ref().is_some_and(Over::has_rows) {
+            return self.asked_entry(self.ask_row?);
+        }
         if let Some(n) = self.hover {
             if self.hover_map && self.hover_rest {
                 return self.model.tiles.iter().find_map(|x| match x.what { What::Rest { largest, .. } if x.node == n => Some((largest, true)), _ => None });
@@ -1508,7 +1582,7 @@ impl View {
     /// with its size.
     fn shown_for(&self, n: NodeId) -> NodeId {
         let there = |p: &NodeId| self.tree.as_ref().is_some_and(|t| !t.is_gone(*p));
-        self.older.picture(n).filter(|_| self.tab == Tab::Older).filter(there).unwrap_or(n)
+        self.older.picture(n).filter(|_| self.tab == Tab::Older || self.peek).filter(there).unwrap_or(n)
     }
 
     /// Chooses what was only looked at: for a key that goes on from there, or does something with it.
@@ -1537,22 +1611,101 @@ impl View {
             }
         };
         let n = self.shown_for(n);
-        let path = t.path(n);
-        // (a program started from here would have this one's rights)
-        let no = if self.admin {
-            Some(say("There is no preview in a window with administrator rights.").to_string())
-        } else if recycle::odd_name(&path) {
-            Some(No::Name.why())
-        } else if t.is_cloud(n) {
-            Some(away_words().to_string())
-        } else {
-            None
-        };
-        match no {
+        match self.why_no_look(&t, n) {
             Some(why) => self.over = Some(Over::Problem(Said::new(Tone::Info, say("Preview (Space)"), why))),
-            None => self.preview.space(path),
+            None => self.preview.space(t.path(n)),
         }
         cx.notify();
+    }
+
+    fn why_no_look(&self, t: &Tree, n: NodeId) -> Option<String> {
+        // (a program started from here would have this one's rights)
+        if self.admin {
+            Some(say("There is no preview in a window with administrator rights.").to_string())
+        } else if recycle::odd_name(&t.path(n)) {
+            Some(No::Name.why())
+        } else {
+            t.is_cloud(n).then(|| away_words().to_string())
+        }
+    }
+
+    /// The entry that a row of the open question or list is, if it is still there.
+    fn asked_entry(&self, i: usize) -> Option<(NodeId, bool)> {
+        let entry = match self.over.as_ref()? {
+            Over::Basket => self.basket.items.get(i).and_then(|x| Some((x.files.first()?.0, x.files.len() == 1))),
+            _ => self.shown.as_ref()?.card.list.as_ref()?.node(i),
+        };
+        entry.filter(|x| self.tree.as_ref().is_some_and(|t| !t.is_gone(x.0)))
+    }
+
+    /// Space over a question: a look at the row whose menu is open, else at the one under the pointer. Without either it does nothing, and it
+    /// is never a press on a button. With a preview open it is closed.
+    fn look_at_row(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        let row = self.ask_menu.take().map(|m| m.0).or(self.ask_row);
+        self.ask_note = None;
+        if self.peek && self.preview.shown().is_some() {
+            return self.preview.close();
+        }
+        let (Some(x), Some(t)) = (row.and_then(|i| self.asked_entry(i)), self.tree.clone()) else { return };
+        self.peek = true;
+        let n = self.shown_for(x.0);
+        match self.why_no_look(&t, n) {
+            Some(why) => (self.peek, self.ask_note) = (false, Some(why)),
+            None => {
+                self.looked_at = Some(x);
+                self.preview.space(t.path(n));
+            }
+        }
+    }
+
+    /// One of the rows does not go: it leaves the question, or what was collected, and loses its mark. What is checked before the others
+    /// move stays as it is.
+    fn leave_out(&mut self, i: usize, cx: &mut Context<Self>) {
+        cx.notify();
+        self.ask_menu = None;
+        let entry = self.asked_entry(i);
+        let Some(over) = self.over.clone().filter(Over::can_leave_out) else { return };
+        match over {
+            Over::Basket => if i < self.basket.items.len() {
+                self.basket.items.remove(i);
+                if self.basket.is_empty() {
+                    self.over = None;
+                }
+            },
+            Over::DeleteNumbered(g) => self.over = Some(Over::DeleteNumbered(Rc::new(g.without(i)))),
+            Over::DeleteBasket(g) => {
+                let n = g.files[g.each[..i].iter().sum::<usize>()].0;
+                self.basket.items.retain(|x| x.files.iter().all(|f| f.0 != n));
+                self.over = Some(Over::DeleteBasket(Rc::new(g.without(i))));
+            }
+            Over::DeleteOlder(g) => {
+                self.older.unmark(g.files[g.each[..i].iter().sum::<usize>()].0);
+                self.over = Some(Over::DeleteOlder(Rc::new(g.without(i))));
+            }
+            // (asked anew from the marks, which is also what moves: of a sequence all its files stay)
+            Over::DeleteCopies(_, _, only, nodes) => {
+                self.copies.unmark(nodes[i]);
+                self.over = None;
+                self.ask_delete_copies(only, cx);
+            }
+            _ => {}
+        }
+        if self.peek && self.looked_at == entry {
+            self.preview.close();
+        }
+    }
+
+    /// Before each frame: with another question, or none, what was about the rows of the last one is over.
+    fn follow_rows(&mut self) {
+        let now = self.over.as_ref().filter(|o| o.has_rows()).map(std::mem::discriminant);
+        if self.asked != now {
+            (self.asked, self.ask_row, self.ask_menu, self.ask_note) = (now, None, None, None);
+            if std::mem::take(&mut self.peek) {
+                self.looked_at = None;
+                self.preview.end();
+            }
+        }
     }
 
     /// Whether the copy fetched for the preview is there, for the settings.
@@ -1637,7 +1790,7 @@ impl View {
                         on = (now, std::time::Instant::now());
                     }
                     let rests = on.1 > since && on.1.elapsed() >= Duration::from_millis(150);
-                    if v.space_hold == Some(since) && rests && !v.by_keys && now.is_some() && v.looked_at != now {
+                    if v.space_hold == Some(since) && rests && (v.peek || !v.by_keys) && now.is_some() && v.looked_at != now {
                         v.looked_at = now;
                         cx.notify();
                     }
@@ -1653,7 +1806,7 @@ impl View {
     /// The open preview goes on to what is chosen now, and closes when that has none. It closes for a question too: it would lie over it,
     /// also when it opens a moment later (Space and then Delete at once).
     fn preview_follows(&mut self) {
-        if !matches!(self.over, None | Some(Over::Menu { .. } | Over::Group { .. } | Over::Filters | Over::Drives | Over::Settings)) {
+        if !self.peek && !matches!(self.over, None | Some(Over::Menu { .. } | Over::Group { .. } | Over::Filters | Over::Drives | Over::Settings)) {
             return self.preview.end();
         }
         let Some(shown) = self.preview.shown() else { return self.looked_at = None };
@@ -1697,12 +1850,19 @@ impl View {
                     self.over = Some(Over::GetPreview);
                 }
             }
-            Told::NoProgram => self.preview.end(),
+            Told::NoProgram => {
+                self.preview.end();
+                if std::mem::take(&mut self.peek) {
+                    self.ask_note = Some(no_program_words().into());
+                }
+            }
             Told::Away => {
                 // (the arrows pass over such a file without a word)
                 let asked = self.preview.just_opened();
                 self.preview.end();
-                if self.over.is_none() && asked {
+                if self.peek && asked {
+                    self.ask_note = Some(away_words().into());
+                } else if self.over.is_none() && asked {
                     self.over = Some(Over::Problem(Said::new(Tone::Info, say("Preview (Space)"), away_words())));
                 }
             }
@@ -2022,6 +2182,7 @@ impl View {
         }
         self.over = Some(Over::CheckBasket);
         let (nodes, asked) = (self.basket.entries().collect::<Vec<_>>(), self.age.now());
+        let items_each: Vec<usize> = self.basket.items.iter().map(|i| i.files.len()).collect();
         let items: Vec<(String, usize)> = self.basket.items.iter().map(|i| (i.name.clone(), i.files.len())).collect();
         cx.spawn(async move |this, cx| {
             let r = cx.background_spawn(async move {
@@ -2034,9 +2195,9 @@ impl View {
                             let of = &files[from..from + n];
                             from += n;
                             let first = plain_row(&t, of[0].0);
-                            ask::Row { icon: if n > 1 { I::Files } else { first.icon }, name: name.into(), note: text::size(of.iter().map(|f| f.1.size).sum()).into(), under: first.under }
+                            ask::Row { icon: if n > 1 { I::Files } else { first.icon }, name: name.into(), note: text::size(of.iter().map(|f| f.1.size).sum()).into(), under: first.under, node: Some((of[0].0, n == 1)) }
                         }).collect();
-                        Ok(GoingBasket { rows: Arc::new(rows), files })
+                        Ok(GoingBasket { rows: Arc::new(rows), files, each: items_each })
                     }
                     Err((i, no)) => Err((nodes[i], no)),
                 }
@@ -2875,7 +3036,9 @@ impl View {
 
     fn ask_delete_older(&mut self, only: Option<usize>, cx: &mut Context<Self>) {
         let Some(t) = self.tree.clone().filter(|_| self.may_delete() && self.older.has_marks()) else { return };
-        let going = self.older.to_move(&t, only);
+        let mut going = self.older.to_move(&t, only);
+        // (what is to be checked first; the versions of one group stay together)
+        going.sort_by_key(|g| g.doubt.is_empty());
         if going.is_empty() {
             return;
         }
@@ -2910,14 +3073,13 @@ impl View {
                 match recycle::check_all(&files) {
                     Ok(c) => {
                         let mut from = 0;
-                        let mut rows: Vec<_> = going.iter().map(|g| {
+                        let rows: Vec<_> = going.iter().map(|g| {
                             let size = c[from..from + g.ids.len()].iter().map(|c| c.size).sum();
                             from += g.ids.len();
                             let icon = if g.ids.len() > 1 { I::Files } else { plain_row(&t, g.ids[0]).icon };
-                            ask::Row { icon, name: g.name.replace(char::is_control, " ").into(), note: text::size(size).into(), under: g.doubt.replace(char::is_control, " ").into() }
+                            ask::Row { icon, name: g.name.replace(char::is_control, " ").into(), note: text::size(size).into(), under: g.doubt.replace(char::is_control, " ").into(), node: Some((g.ids[0], true)) }
                         }).collect();
-                        rows.sort_by_key(|r| r.under.is_empty());
-                        Ok(GoingOlder { files: ids.into_iter().zip(c).collect(), stay, rows: Arc::new(rows) })
+                        Ok(GoingOlder { files: ids.into_iter().zip(c).collect(), stay, rows: Arc::new(rows), each: going.iter().map(|g| g.ids.len()).collect() })
                     }
                     Err((i, no)) => Err((ids[i], no)),
                 }
@@ -3018,8 +3180,11 @@ impl View {
             cx.stop_active_drag(window);
             return cx.notify();
         }
+        if k.key == "escape" && self.ask_menu.take().is_some() {
+            return cx.notify();
+        }
         // (Esc closes the preview first, also when this window has the keyboard)
-        if k.key == "escape" && self.over.is_none() && self.preview.shown().is_some() {
+        if k.key == "escape" && (self.over.is_none() || self.peek) && self.preview.shown().is_some() {
             self.preview.close();
             return cx.notify();
         }
@@ -3052,7 +3217,18 @@ impl View {
         if self.over.is_some() {
             match (k.key.as_str(), self.over.clone()) {
                 ("escape", _) => return self.close_over(cx),
-                (key, _) if !k.modifiers.modified() && self.scroll_question(key) => return cx.notify(),
+                (key, _) if !k.modifiers.modified() && self.scroll_question(key) => {
+                    self.ask_menu = None;
+                    return cx.notify();
+                }
+                ("space", Some(over)) if over.has_rows() && !e.is_held && !k.modifiers.alt && !k.modifiers.shift && !k.modifiers.platform => {
+                    let was_closed = self.preview.shown().is_none();
+                    self.look_at_row(cx);
+                    if was_closed && self.preview.shown().is_some() {
+                        self.wait_for_space(window, cx);
+                    }
+                    return;
+                }
                 // (not the Enter still held down from before it was asked)
                 ("enter", Some(over)) if over.enter_closes() && !e.is_held => return self.close_over(cx),
                 _ => return,
@@ -4511,25 +4687,24 @@ impl View {
         // (as many as anybody reads; the sum is that of all)
         let rows = self.basket.items.iter().enumerate().take(300).map(|(i, item)| {
             let path = self.tree.as_ref().map(|t| t.path(item.files[0].0)).map(|p| if item.files.len() > 1 { p.with_file_name(&item.name) } else { p }).unwrap_or_default();
-            h_flex().id(("kept", i)).w_full().flex_shrink_0().h(self.px(30.)).pl(px(10.)).pr(px(4.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+            h_flex().id(("kept", i)).w_full().flex_shrink_0().h(self.px(30.)).pl(px(10.)).pr(px(4.)).gap(px(10.)).rounded(px(5.)).when(self.lit_row() == Some(i), |d| d.bg(l.hover))
+                .on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at_row(i, *on, cx)))
+                .on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| v.open_row_menu(i, e.position, cx)))
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(item.name.clone()))
                 .child(div().flex_shrink_0().text_color(l.ink2).child(text::size(item.size())))
                 .tooltip(Self::tip(path.to_string_lossy().replace(char::is_control, " ")))
                 .child(div().id(("kept-out", i)).size(self.px(24.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(5.)).hover(|s| s.bg(l.selection)).tooltip(Self::tip(say("Remove from the list")))
                     .child(Icon::new(I::X).size(self.px(14.)).text_color(l.ink2)).on_click(cx.listener(move |v, e: &ClickEvent, _, cx| {
                         // (the second click of a double one would take out the next line)
-                        if e.click_count() == 1 && i < v.basket.items.len() {
-                            v.basket.items.remove(i);
-                            if v.basket.is_empty() {
-                                v.over = None;
-                            }
+                        if e.click_count() == 1 {
+                            v.leave_out(i, cx);
                         }
-                        cx.notify();
                     })))
         });
         self.panel().p(px(6.)).w(self.px(470.)).child(h_flex().px(px(10.)).pt(px(8.)).pb(px(4.)).justify_between().text_color(l.ink3).text_size(self.px(12.)).child(say("Collect for the Recycle Bin"))
                 .child(format!("{} · {}", text::items(self.basket.items.len() as u64), text::size(self.basket.size()))))
             .child(v_flex().id("kept-rows").max_h(self.px(330.)).overflow_y_scroll().children(rows).when(self.basket.items.len() > 300, |d| d.child(div().px(px(10.)).child("…"))))
+            .children(self.ask_note.clone().map(|s| div().px(px(10.)).pt(px(6.)).text_color(l.ink2).child(s)))
             .child(h_flex().pt(px(8.)).pb(px(4.)).px(px(4.)).gap(px(8.)).justify_end()
                 .child(self.button("kept-clear", None, say("Clear"), true).border_1().border_color(l.border).on_click(cx.listener(|v, _, _, cx| {
                     (v.basket, v.over) = (Basket::default(), None);
@@ -4892,7 +5067,7 @@ impl View {
         let card = match over {
             Over::Check(n, alone) => {
                 let t = self.tree.as_ref()?;
-                let row = ask::Row { name: self.name_of(*n, *alone).into(), note: text::size(self.seen_size(t, *n, *alone)).into(), ..plain_row(t, *n) };
+                let row = ask::Row { name: self.name_of(*n, *alone).into(), note: text::size(self.seen_size(t, *n, *alone)).into(), node: Some((*n, *alone)), ..plain_row(t, *n) };
                 Card { list: Some(List::of(Arc::new(vec![row]))), ..Card::new(Tone::Bin, say("Checking the Recycle Bin…"), cancel) }
             }
             Over::CheckOlder | Over::CheckBasket => Card::new(Tone::Bin, say("Checking the Recycle Bin…"), cancel),
@@ -4929,7 +5104,7 @@ impl View {
             }
             Over::EmptyBin(root, h, again) => {
                 let held = |h: &recycle::Held| format!("{} · {}", text::items(h.items), text::size(h.size));
-                let row = |p: &Path, h: &recycle::Held| ask::Row { icon: I::HardDrive, name: p.to_string_lossy().trim_end_matches('\\').to_string().into(), note: held(h).into(), under: "".into() };
+                let row = |p: &Path, h: &recycle::Held| ask::Row { icon: I::HardDrive, name: p.to_string_lossy().trim_end_matches('\\').to_string().into(), note: held(h).into(), under: "".into(), node: None };
                 let list: Vec<_> = match root {
                     Some(r) => vec![row(r, h)],
                     None => self.bins.iter().map(|b| row(&b.0, &b.1)).collect(),
@@ -4950,8 +5125,7 @@ impl View {
             }
             Over::GetPreview => {
                 let how = say("Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.").replace("{size}", &text::size(fetch::ABOUT));
-                let why = say("The preview needs rustyfiles 1.3.3 or later, and it was not found. Install or update rustyfiles, or start RustyTree from it.");
-                Card { text: vec![why.into(), how], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
+                Card { text: vec![no_program_words().into(), how], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
             }
             Over::Problem(p) => {
                 let text = if p.text.is_empty() { Vec::new() } else { vec![p.text.clone()] };
@@ -4959,7 +5133,8 @@ impl View {
             }
             Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Basket | Over::Bin | Over::News => return None,
         };
-        Some(Card { enter_closes: over.enter_closes(), ..card })
+        let after = card.after.iter().cloned().chain(self.ask_note.clone()).collect();
+        Some(Card { enter_closes: over.enter_closes(), after, ..card })
     }
 
     /// The button that does what the question is about was pressed.
@@ -5019,14 +5194,19 @@ impl View {
             }
         });
         let no = cx.listener(|v, _: &ClickEvent, _, cx| v.close_over(cx));
-        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), Some((Box::new(yes), Box::new(no))));
+        let hands = ask::Hands {
+            hover: Rc::new(cx.listener(|v, &(i, on): &(usize, bool), _, cx| v.point_at_row(i, on, cx))),
+            menu: Rc::new(cx.listener(|v, &(i, at): &(usize, Point<Pixels>), _, cx| v.open_row_menu(i, at, cx))),
+            lit: self.lit_row(),
+        };
+        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), Some((Box::new(yes), Box::new(no))), Some(hands));
         Some(if self.moves() { card.with_animation("ask-in", ask::enter(), |d, t| d.opacity(t).mt(px(10. * (1. - t)))).into_any_element() } else { card.into_any_element() })
     }
 
     /// The picture of a question that was answered.
     fn going_question(&self, window: &Window) -> Option<Div> {
         let (s, since) = self.leaving.as_ref()?;
-        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), None);
+        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), None, None);
         let whole = shaded(div().absolute().inset_0()).child(card);
         Some(div().absolute().inset_0().opacity(ask::seen(since.elapsed())?).child(ask::Picture(whole.into_any_element())))
     }
@@ -5040,8 +5220,77 @@ impl View {
         true
     }
 
+    fn point_at_row(&mut self, i: usize, on: bool, cx: &mut Context<Self>) {
+        // (the next one may say so before this one is left)
+        if on || self.ask_row == Some(i) {
+            self.ask_row = on.then_some(i);
+            cx.notify();
+        }
+    }
+
+    /// The row that Space means. (Its ground is not left to the pointer: that one is taken for away after a key, until it moves.)
+    fn lit_row(&self) -> Option<usize> {
+        self.ask_menu.map(|m| m.0).or(self.ask_row)
+    }
+
+    fn open_row_menu(&mut self, i: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
+        if self.asked_entry(i).is_some() {
+            self.ask_menu = Some((i, at));
+            cx.notify();
+        }
+    }
+
+    /// The menu of a row of a question: what only looks, and the way to leave it out. Nothing is opened or deleted from here.
+    fn row_menu(&self, i: usize, cx: &Context<Self>) -> Option<Div> {
+        let l = &self.look;
+        let ((node, alone), tree) = (self.asked_entry(i)?, self.tree.as_ref()?);
+        let (path, dir) = (tree.path(node), tree.is_dir(node));
+        let line = |id: &'static str, icon: I, name: &'static str| h_flex().id(id).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover)).child(Icon::new(icon).size(self.px(16.)).text_color(l.ink2)).child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(name));
+        let (p1, p2) = (path.clone(), path);
+        Some(self.panel().p(px(5.)).w(self.px(270.))
+            .when(!self.admin, |d| d.child(line("r-look", I::Eye, say("Preview (Space)")).on_click(cx.listener(move |v, _, _, cx| {
+                // (the pointer has left the preview that was open: this one is meant)
+                v.preview.close();
+                v.ask_menu = Some((i, Point::default()));
+                v.look_at_row(cx);
+            }))).child(line("r-open", I::FolderOpen, say("Show in folder")).on_click(cx.listener(move |v, _, _, cx| {
+                v.ask_menu = None;
+                let p = p1.clone();
+                cx.background_spawn(async move { win::show(&p, dir) }).detach();
+                cx.notify();
+            }))))
+            .child(line("r-copy", I::Copy, say("Copy path")).on_click(cx.listener(move |v, _, _, cx| {
+                v.ask_menu = None;
+                cx.write_to_clipboard(ClipboardItem::new_string(p2.to_string_lossy().into_owned()));
+                cx.notify();
+            })))
+            // (this closes the question, and nothing was moved)
+            .child(line("r-tree", I::ListTree, say("Show in the tree")).on_click(cx.listener(move |v, _, _, cx| {
+                v.over = None;
+                v.reveal(node, alone, cx);
+            })))
+            .when(self.over.as_ref().is_some_and(Over::can_leave_out), |d| d.child(div().my(px(4.)).h(px(1.)).bg(l.divider))
+                .child(line("r-out", I::X, say("Remove from the list")).on_click(cx.listener(move |v, e: &ClickEvent, _, cx| if e.click_count() == 1 { v.leave_out(i, cx) })))))
+    }
+
+    /// That menu where it was asked for, over the question. A press beside it closes only the menu.
+    fn row_menu_layer(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
+        let (i, at) = self.ask_menu?;
+        let size = window.viewport_size();
+        let shut = |button| (button, cx.listener(|v: &mut Self, _: &MouseDownEvent, _, cx| {
+            v.ask_menu = None;
+            cx.stop_propagation();
+            cx.notify();
+        }));
+        let (left, right) = (shut(MouseButton::Left), shut(MouseButton::Right));
+        let held = div().absolute().left(at.x.min(size.width - self.px(282.)).max(px(4.))).top(at.y.min(size.height - self.px(186.)).max(px(4.)))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation());
+        Some(div().absolute().inset_0().occlude().on_mouse_down(left.0, left.1).on_mouse_down(right.0, right.1).child(held.child(self.row_menu(i, cx)?)))
+    }
+
     fn overlay(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
         let over = self.over.clone()?;
+        let menu = self.row_menu_layer(window, cx);
         let whole = div().absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|v, _, _, cx| v.close_over(cx)));
         // (a press on the panel is not one beside it)
         let held = |d: Div| d.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
@@ -5064,10 +5313,10 @@ impl View {
                 whole.child(held(div().absolute().left(at.x.min(size.width - self.px(282.)).max(px(4.))).top(at.y.min(size.height - self.px(232.)).max(px(4.)))).child(self.group_menu(group, cx)))
             }
             Over::Bin => whole.child(held(at_end(div().absolute(), px(12.)).bottom(self.px(76.))).child(self.bin(cx))),
-            Over::Basket => whole.child(held(at_end(div().absolute(), px(12.)).bottom(self.px(76.))).child(self.collected(cx))),
+            Over::Basket => whole.child(held(at_end(div().absolute(), px(12.)).bottom(self.px(76.))).child(self.collected(cx))).children(menu),
             Over::News => shaded(whole).child(held(div().size_full().flex().items_center().justify_center()).child(self.news(cx))),
             // (all the others are questions and messages)
-            _ => shaded(whole).child(held(div()).child(self.question(window, cx)?)),
+            _ => shaded(whole).child(held(div()).child(self.question(window, cx)?)).children(menu),
         })
     }
 }
@@ -5145,6 +5394,7 @@ impl Render for View {
         if !cx.has_active_drag() {
             self.carrying = None;
         }
+        self.follow_rows();
         self.preview_follows();
         self.wide = f32::from(window.viewport_size().width);
         // (the bars over and under it, and two rows of tabs: reckoned and not measured, for in a low window one of the rows goes)
@@ -5260,7 +5510,7 @@ fn plain_row(t: &Tree, n: NodeId) -> ask::Row {
     let path = t.path(n);
     let words = |s: std::borrow::Cow<str>| SharedString::from(s.replace(char::is_control, " "));
     let icon = if t.is_dir(n) { I::Folder } else { kind_icon(t.kind(n)) };
-    ask::Row { icon, name: words(path.file_name().unwrap_or(path.as_os_str()).to_string_lossy()), note: "".into(), under: words(path.parent().unwrap_or(Path::new("")).to_string_lossy()) }
+    ask::Row { icon, name: words(path.file_name().unwrap_or(path.as_os_str()).to_string_lossy()), note: "".into(), under: words(path.parent().unwrap_or(Path::new("")).to_string_lossy()), node: Some((n, true)) }
 }
 
 /// What the button under a list says: what it moves, or, with nothing marked, only what it is for.
@@ -5347,6 +5597,29 @@ mod tests {
         assert_eq!([target(Some(4), false), target(Some(4), true), target(None, false)], [Some(4), None, None]);
         assert!([Over::Problem(Said::new(Tone::Info, "x", "")), Over::Hidden(1, 1, 1), Over::DeleteCopies(1, 1, None, Rc::default()), Over::CheckOlder, Over::CheckBasket, Over::EmptyBin(None, recycle::Held::default(), false)].iter().all(Over::enter_closes));
         assert!(![Over::Settings, Over::Basket, Over::First, Over::GetPreview].iter().any(Over::enter_closes));
+    }
+
+    #[test]
+    fn a_row_left_out_takes_only_its_own_files_with_it() {
+        // (three rows: one file, a sequence of three, one file)
+        let (files, each) = (["a", "s1", "s2", "s3", "b"], [1, 3, 1]);
+        assert_eq!([0, 1, 2].map(|i| without(&files, &each, i)), [vec!["s1", "s2", "s3", "b"], vec!["a", "b"], vec!["a", "s1", "s2", "s3"]]);
+        assert_eq!([0, 1, 2].map(|i| without_one(&each, i)), [vec![3, 1], vec![1, 1], vec![1, 3]]);
+        // the versions that stay for each file go along with it, and so does the row
+        let row = |name: &'static str| ask::Row { icon: I::File, name: name.into(), note: "".into(), under: "".into(), node: None };
+        let stays = |n: usize| -> copies::Stays { Arc::new(vec![Arc::default(); n]) };
+        let g = GoingOlder { files: Vec::new(), stay: vec![stays(1), stays(2), stays(2), stays(2), stays(3)], rows: Arc::new(vec![row("a"), row("s"), row("b")]), each: each.to_vec() };
+        let left = without(&g.stay, &g.each, 1);
+        assert_eq!(left.iter().map(|s| s.len()).collect::<Vec<_>>(), [1, 3]);
+        // the last one cannot be left out: that is what Cancel is for
+        let of = |n: u32| Over::DeleteCopies(n as u64, 0, None, Rc::new((0..n).collect()));
+        assert_eq!([of(1), of(2), Over::Basket, Over::CheckBasket, Over::Problem(Said::new(Tone::Info, "x", ""))].map(|o| o.can_leave_out()), [false, true, true, false, false]);
+    }
+
+    #[test]
+    fn only_questions_messages_and_what_was_collected_have_rows_to_look_at() {
+        assert!([Over::Basket, Over::CheckOlder, Over::DeleteCopies(1, 1, None, Rc::default()), Over::Problem(Said::new(Tone::Info, "x", ""))].iter().all(Over::has_rows));
+        assert!(![Over::Settings, Over::Drives, Over::Filters, Over::Bin, Over::News, Over::Group { group: 0, at: Point::default() }].iter().any(Over::has_rows));
     }
 
     #[test]
