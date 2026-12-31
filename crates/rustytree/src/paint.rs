@@ -287,7 +287,10 @@ impl Map {
     }
 
     fn kind(&self, node: u32) -> rustytree_scan::Kind {
-        if self.tree.is_dir(node) { stats::main_kind(&self.tree, &self.model.totals, node) } else { self.tree.kind(node) }
+        if !self.tree.is_dir(node) {
+            return self.tree.kind(node);
+        }
+        self.model.kinds.get(&node).copied().unwrap_or_else(|| stats::main_kind(&self.tree, &self.model.totals, node))
     }
 
     /// Whether the other one looks the same, standing still.
@@ -378,11 +381,17 @@ impl Map {
         }
         let words = way.map_or(1., |(f, at)| f.words(at));
         for (i, (t, c)) in m.tiles.iter().zip(colors).enumerate() {
-            if !drawn(i) || words <= 0. {
-                continue;
-            }
             // (the words are those of the new place, so that they are cut once and not in every frame; they are there once they fit)
             let r = &t.rect;
+            // (asked first: of some thousand tiles most are too small for words)
+            let roomy = match t.what {
+                What::Folder { header } => header,
+                What::Rest { .. } => r.w > 40. && r.h > high + 6.,
+                What::Leaf => r.w > 46. && r.h > high + 3.,
+            };
+            if !roomy || !drawn(i) || words <= 0. {
+                continue;
+            }
             let (now, seen) = place(i, t);
             let ink = if s.paint == Paint::Kind { ink(c) } else { ink_from(c, 0.19) }.opacity(seen * words);
             let at = |dx: f32, dy: f32| point(area.origin.x + px(now.x + dx), area.origin.y + px(now.y + dy));
@@ -395,25 +404,16 @@ impl Map {
             let of = self.tree.parent(t.node).map_or(m.shown, |p| self.tree.total(p, &m.totals));
             let folder = matches!(t.what, What::Folder { .. });
             if let What::Rest { entries, weight, .. } = t.what {
-                if r.w > 40. && r.h > high + 6. {
-                    let words = rest_words(s, entries, weight);
-                    let fits = |w: &String, window: &mut Window| Some(pen.line(w.into(), false, ink.opacity(0.9), window)).filter(|l| f32::from(l.width) <= r.w - 12.);
-                    let first = words.iter().enumerate().find_map(|(i, w)| Some((i, fits(w, window)?)));
-                    if let Some((i, l)) = first {
-                        put(l, 6., 3., window);
-                        // (no room for the size beside the number: under it)
-                        if i > 0 && r.h > 2. * high + 6. && let Some(l) = fits(&text::size(weight), window) {
-                            put(l, 6., 3. + high, window);
-                        }
+                let words = rest_words(s, entries, weight);
+                let fits = |w: &String, window: &mut Window| Some(pen.line(w.into(), false, ink.opacity(0.9), window)).filter(|l| f32::from(l.width) <= r.w - 12.);
+                let first = words.iter().enumerate().find_map(|(i, w)| Some((i, fits(w, window)?)));
+                if let Some((i, l)) = first {
+                    put(l, 6., 3., window);
+                    // (no room for the size beside the number: under it)
+                    if i > 0 && r.h > 2. * high + 6. && let Some(l) = fits(&text::size(weight), window) {
+                        put(l, 6., 3. + high, window);
                     }
                 }
-                continue;
-            }
-            let roomy = match t.what {
-                What::Folder { header } => header,
-                _ => r.w > 46. && r.h > high + 3.,
-            };
-            if !roomy {
                 continue;
             }
             // the figures, the last ones dropped until they fit beside the name

@@ -1488,13 +1488,19 @@ impl View {
             self.map_since = std::time::Instant::now();
         }
         self.map_waits = stays;
+        // (what goes, or stays, keeps the colour it has)
+        for (t, _) in &drawn {
+            if let Some(&k) = shown.kinds.get(&t.node) {
+                m.kinds.entry(t.node).or_insert(k);
+            }
+        }
         // (a map of another size is there at once, or it would lag behind the window's edge)
         // (nor does it come after a slider that is held)
         let moves = self.settings.motion && self.sliding.is_none() && self.model_area == area && win::animates();
         let now = std::time::Instant::now();
         let into = |drawn: Vec<Drawn>| Flow::zoom(drawn, &m.tiles, (self.model_view, view), self.tree.as_ref()?, (area, 20. * self.look.text), self.model.root.largest, now);
         // (into a folder and out of it that folder grows or shrinks; for anything else the tiles go to their new places)
-        self.flow = if moves { into(drawn.clone()).or_else(|| Flow::new(drawn, &m.tiles, now)) } else { None }.map(Rc::new);
+        self.flow = if moves { into(drawn.clone()).or_else(|| Flow::new(drawn, &m.tiles, now)) } else { None }.map(|f| Rc::new(f.after(self.flow.as_deref(), now)));
         (self.model_area, self.model, self.model_view) = (area, Rc::new(m), view);
         // (tiles move while it scans: under a pointer that rests the frame stays on its tile, or goes; it does not jump from one to the next)
         if self.hover_map && self.hover.is_some() && self.aimed(self.pointer) != self.lit() {
@@ -1634,7 +1640,8 @@ impl View {
                     ask.tree = new.clone();
                     ask.numbered = Arc::default();
                     ask.compare = ask.compare.map(|c| Arc::new(c.with(&new)));
-                    let m = ask.answer();
+                    let mut m = ask.answer();
+                    m.read_kinds(&new, drawn.iter().map(|d| &d.0));
                     (ask, m, history, drawn, new, old)
                 }).await;
                 let done = this.update(cx, |v, cx| {

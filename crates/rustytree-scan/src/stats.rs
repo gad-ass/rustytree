@@ -49,6 +49,11 @@ pub fn main_kind(tree: &Tree, totals: &Totals, folder: NodeId) -> Kind {
     Kind::from_u8(best as u8)
 }
 
+/// The same of many folders.
+pub fn main_kinds(tree: &Tree, totals: &Totals, folders: &[NodeId]) -> HashMap<NodeId, Kind> {
+    folders.par_iter().map(|&f| (f, main_kind(tree, totals, f))).collect()
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Sum {
     pub files: u64,
