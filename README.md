@@ -74,7 +74,7 @@ There is more, and how each thing works: [RustyTree in detail](docs/details.md).
 
 ### Show disk usage in a rustyfiles tab
 
-In a version of rustyfiles that supports add-on tabs, open the installed RustyTree add-on and choose **Settings → rustyfiles → Show disk usage in a RustyTree tab**. You can open Settings before picking a drive. Then click the disk usage button next to a drive on Home. Switch tabs and come back to the same scan.
+This comes with the next version of RustyTree. In a version of rustyfiles that supports add-on tabs, open the installed RustyTree add-on and choose **Settings → rustyfiles → Show disk usage in a RustyTree tab**. You can open Settings before picking a drive. Then click the disk usage button next to a drive on Home. Switch tabs and come back to the same scan.
 
 ![Settings on the welcome screen with Show disk usage in a RustyTree tab turned on](docs/pictures/disk-usage-tab.png)
 
