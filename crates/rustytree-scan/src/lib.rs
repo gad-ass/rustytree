@@ -10,9 +10,10 @@
 //! - [`map`] lays the tree out as a treemap many levels deep, only what is big enough to be seen.
 //! - [`stats`] has the largest files and the file types.
 //! - [`dupes`] finds files with the same content; [`parts`] says which of them programs need.
-//! - [`saved`] keeps a finished scan in a file.
+//! - [`saved`] keeps a finished scan in a file; [`changes`] says what grew, shrank, came and went since.
 //! - [`watch`] says that something changed since; [`same`] finds an entry again in a new scan.
 
+pub mod changes;
 pub mod dupes;
 mod filter;
 pub mod frames;
