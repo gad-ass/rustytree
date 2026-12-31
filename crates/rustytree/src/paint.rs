@@ -230,15 +230,10 @@ impl Map {
             return change_color(look, self.model.changed.as_ref().and_then(|c| c.tiles.get(&t.key()).copied()));
         }
         let paint = if self.changes { Paint::Kind } else { s.paint };
-        if let Some(x) = &self.shade {
-            return match (t.what, x.folders.get(&t.node)) {
-                (What::Folder { .. }, Some(&c)) => mix(ground(look), c, 0.34),
-                (What::Folder { .. }, None) if look.dark => mix(ground(look), white, 0.05 + 0.022 * t.depth.min(6) as f32),
-                (What::Folder { .. }, None) => mix(ground(look), white, 0.035 + 0.012 * t.depth.min(6) as f32),
-                _ => x.tiles.get(&t.key()).copied().unwrap_or(x.calm),
-            };
-        }
         match t.what {
+            What::Folder { .. } if let Some(c) = self.shade.as_ref().and_then(|x| x.folder(t.node)) => mix(ground(look), c, 0.34),
+            What::Leaf | What::Rest { .. } if let Some(x) = &self.shade => x.tile(t.key()),
+            What::Folder { .. } if self.shade.is_some() => self.plain_folder(t),
             // (a folder's frame has the colour of its level, darker than what lies in it; its small files are a calm tile among the others)
             What::Folder { .. } if paint == Paint::Level => mix(ground(look), self.level(t), 0.5),
             What::Rest { .. } if paint == Paint::Level => mix(ground(look), self.level(t), 0.8),
@@ -246,18 +241,20 @@ impl Map {
             // (as strong as the largest of them)
             What::Rest { largest, .. } if matches!(paint, Paint::Size | Paint::Share) => mix(ground(look), self.color(&Tile { node: largest, what: What::Leaf, ..*t }, 0), 0.75),
             What::Rest { .. } => mix(ground(look), white, 0.14),
-            // (its colours come before this)
-            _ if paint == Paint::Age => change_color(look, None),
             What::Folder { .. } if paint == Paint::Share => mix(ground(look), heat_on(look, self.share(t)), 0.34),
             What::Leaf if paint == Paint::Share => heat_on(look, self.share(t)),
             What::Leaf if paint == Paint::Size => heat_on(look, self.model.scale.at(self.size(t))),
-            What::Folder { .. } if !look.dark => mix(ground(look), white, 0.035 + 0.012 * t.depth.min(6) as f32),
-            What::Folder { .. } => mix(ground(look), white, 0.05 + 0.022 * t.depth.min(6) as f32),
+            What::Folder { .. } => self.plain_folder(t),
             What::Leaf => {
                 let by = strength(self.size(t), largest);
                 mix(ground(look), s.color(self.kind(t.node)), match () { _ if !s.mark => 0.9, _ if look.dark => 0.5 + 0.5 * by, _ => 0.62 + 0.33 * by })
             }
         }
+    }
+
+    fn plain_folder(&self, t: &Tile) -> Hsla {
+        let deep = t.depth.min(6) as f32;
+        if self.look.dark { mix(ground(&self.look), hsla(0., 0., 1., 1.), 0.05 + 0.022 * deep) } else { mix(ground(&self.look), hsla(0., 0., 0., 1.), 0.035 + 0.012 * deep) }
     }
 
     /// Whether the marks leave a tile as it is.
@@ -267,7 +264,7 @@ impl Map {
 
     /// (With marks on the map a frame says that, and not the size.)
     fn is_framed(&self, t: &Tile) -> bool {
-        self.marked.is_none() && !self.changes && (self.shade.is_none() || self.settings.paint == Paint::Age && self.model.ages.is_some()) && is_framed(t, &self.tree, &self.model, &self.settings)
+        self.marked.is_none() && !self.changes && self.shade.as_ref().is_none_or(|x| x.framed) && is_framed(t, &self.tree, &self.model, &self.settings)
     }
 
     /// (A folder too small to open is as strong as the largest file in it.)
@@ -291,7 +288,7 @@ impl Map {
             return None;
         }
         let c = match self.settings.paint {
-            _ if self.shade.is_some() => *self.shade.as_ref()?.folders.get(&t.node)?,
+            _ if self.shade.is_some() => self.shade.as_ref()?.folder(t.node)?,
             Paint::Level => self.level(t),
             Paint::Share => heat_on(&self.look, self.share(t)),
             _ => return None,
@@ -430,17 +427,11 @@ impl Map {
                 What::Folder { header } => header,
                 _ => r.w > 46. && r.h > high + 3.,
             };
-            let mark = self.shade.as_ref().and_then(|x| x.marks.get(&t.key()).copied());
             if !roomy {
-                if let Some(k) = mark && r.w >= 12. && r.h >= high {
-                    let l = pen.line((k + 1).to_string().into(), true, ink, window);
-                    let w = f32::from(l.width);
-                    put(l, (r.w - w) / 2., (r.h - high) / 2., window);
-                }
                 continue;
             }
             // the figures, the last ones dropped until they fit beside the name
-            let mut parts: Vec<String> = mark.map(crate::shade::number).into_iter().collect();
+            let mut parts: Vec<String> = self.shade.as_ref().and_then(|x| x.said.marks.get(&t.key())).map(|&k| crate::shade::number(k)).into_iter().collect();
             // (a tile as large as its number of files says that number, not a size that does not fit what is seen)
             let many = pile.is_some() || self.tree.is_dir(t.node);
             let counted = s.by == crate::settings::By::Files && many;
@@ -497,10 +488,32 @@ impl Map {
                 }
             }
         }
+        self.numbers(area, words, &drawn, &place, &pen, high, window, cx);
         if let Some((f, _)) = way {
             f.took(begun.elapsed());
         }
         crate::flow::note(begun, m.tiles.len(), way.is_some());
+    }
+}
+
+impl Map {
+    /// The number of its group in the middle of each copy that has no room for words, once everything else is there.
+    #[allow(clippy::too_many_arguments)]
+    fn numbers(&self, area: Bounds<Pixels>, words: f32, drawn: &dyn Fn(usize) -> bool, place: &dyn Fn(usize, &Tile) -> (Rect, f32), pen: &Pen, high: f32, window: &mut Window, cx: &mut App) {
+        let Some(x) = self.shade.as_ref().filter(|x| words > 0. && !x.said.marks.is_empty()) else { return };
+        for (i, t) in self.model.tiles.iter().enumerate().filter(|(i, t)| t.what == What::Leaf && drawn(*i)) {
+            let r = &t.rect;
+            if r.w > 46. && r.h > high + 3. || r.w < 12. || r.h < high {
+                continue;
+            }
+            let Some(k) = x.said.marks.get(&t.key()) else { continue };
+            let (now, seen) = place(i, t);
+            let l = pen.line((k + 1).to_string().into(), true, ink_from(x.tile(t.key()), 0.19).opacity(seen * words), window);
+            let (dx, dy) = ((now.w - f32::from(l.width)) / 2., (now.h - high) / 2.);
+            if dx >= 0. && dy >= 0. {
+                let _ = l.paint(point(area.origin.x + px(now.x + dx), area.origin.y + px(now.y + dy)), px(high), TextAlign::Left, None, window, cx);
+            }
+        }
     }
 }
 

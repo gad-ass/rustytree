@@ -25,7 +25,7 @@ use windows_sys::core::GUID;
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_DWORD, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW};
-use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_SkyDrive, FOLDERID_Videos, FOLDERID_LocalAppData, FOLDERID_LocalAppDataLow, FOLDERID_Profile, FOLDERID_ProgramData, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86, FOLDERID_Public, FOLDERID_RoamingAppData, FOLDERID_UserProfiles, FOLDERID_Windows, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND, SHEmptyRecycleBinW, SHGetKnownFolderPath, SHQUERYRBINFO, SHQueryRecycleBinW};
+use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_SkyDrive, FOLDERID_Videos, FOLDERID_LocalAppData, FOLDERID_LocalAppDataLow, FOLDERID_Profile, FOLDERID_ProgramData, FOLDERID_ProgramFilesX64, FOLDERID_ProgramFilesX86, FOLDERID_Public, FOLDERID_RoamingAppData, FOLDERID_UserProfiles, FOLDERID_Windows, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND, SHEmptyRecycleBinW, SHFILEINFOW, SHGFI_DISPLAYNAME, SHGetFileInfoW, SHGetKnownFolderPath, SHQUERYRBINFO, SHQueryRecycleBinW};
 
 use crate::ask::{Row, Said, Tone};
 use crate::lang::say;
@@ -365,6 +365,25 @@ fn folder_as_named(id: &GUID) -> Option<PathBuf> {
     });
     unsafe { CoTaskMemFree(Some(p as _)) };
     s
+}
+
+/// Whether it lies where browsers put what they fetch: in a folder called Downloads, in that of this computer wherever it was moved to, or in
+/// one that is called what Windows calls that here ("Pobrane"). Not on the interface thread the first time.
+pub fn is_fetched(p: &Path) -> bool {
+    static AT: LazyLock<(Vec<String>, String)> = LazyLock::new(|| {
+        let Some(p) = folder_as_named(&FOLDERID_Downloads) else { return Default::default() };
+        let name: Vec<u16> = p.as_os_str().encode_wide().chain([0]).collect();
+        let mut i: SHFILEINFOW = unsafe { std::mem::zeroed() };
+        let ok = unsafe { SHGetFileInfoW(name.as_ptr(), 0, &mut i, size_of::<SHFILEINFOW>() as u32, SHGFI_DISPLAYNAME) } != 0;
+        let shown = if ok { String::from_utf16_lossy(&i.szDisplayName).split('\0').next().unwrap_or_default().to_lowercase() } else { String::new() };
+        (both_names(low(&p)).collect(), shown)
+    });
+    is_in_downloads(p, &AT.0, &AT.1)
+}
+
+fn is_in_downloads(p: &Path, at: &[String], shown: &str) -> bool {
+    let p = low(p);
+    at.iter().any(|d| within(&p, d)) || p.rsplit('\\').skip(1).any(|n| n == "downloads" || !shown.is_empty() && n == shown)
 }
 
 /// The 8.3 name of all that is in a path (`c:\users\runner~1`), when the drive has one that is not the path itself.
@@ -1071,6 +1090,16 @@ mod tests {
     use super::*;
     use rustytree_scan::{Options, Scan};
     use std::fs;
+
+    #[test]
+    fn what_a_browser_fetched_is_known_by_its_folder() {
+        let at = [r"d:\from the net".to_string()];
+        let is = |p: &str| is_in_downloads(Path::new(p), &at, "pobrane");
+        assert_eq!([r"C:\Users\x\Downloads\a.zip", r"E:\old pc\DOWNLOADS\b\a.zip", r"D:\From the net\a.zip", r"D:\Pobrane\a.zip"].map(is), [true; 4]);
+        // (a file with that name, and a folder that only begins like it)
+        assert_eq!([r"C:\work\downloads", r"C:\work\Downloads list\a.zip", r"D:\From the nets\a.zip"].map(is), [false; 3]);
+        assert!(!is_in_downloads(Path::new(r"C:\a\b.zip"), &[], ""));
+    }
 
     /// A folder of the tests' own, beside the build.
     struct Temp(PathBuf);

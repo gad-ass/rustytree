@@ -272,6 +272,8 @@ pub struct Older {
     /// The versions that are folders and whose files are listed, by their first entry.
     inside: HashSet<NodeId>,
     group_of: HashMap<NodeId, usize>,
+    /// Another one whenever the groups are.
+    stamp: u64,
     pub note: Option<String>,
     /// Forgotten whenever the list or a mark changes.
     sums: RefCell<Option<Rc<Sums>>>,
@@ -345,6 +347,7 @@ impl Older {
         self.let_go.retain(|n| there.contains(n));
         self.chosen_by_hand.retain(|n| there.contains(n));
         (self.found, self.done) = (found, true);
+        self.stamp += 1;
         self.sums.take();
     }
 
@@ -356,6 +359,7 @@ impl Older {
             if stays.iter().all(|s| *s) {
                 continue;
             }
+            self.stamp += 1;
             let newest = |f: &Found| f.group.versions.first().and_then(|v| v.ids.first()).copied();
             let before = newest(f);
             let mut at = stays.iter();
@@ -396,6 +400,8 @@ impl Older {
         self.marks.retain(|n| left.contains(n));
         self.sure = listed.iter().filter(|&&i| !self.found[i].group.is_doubtful()).count();
         self.group_of = listed.iter().flat_map(|&i| self.found[i].group.versions.iter().flat_map(|v| &v.ids).map(move |&n| (n, i))).collect();
+        // (with every new map it is laid out again, and mostly comes to the same)
+        self.stamp += u64::from(self.listed != listed);
         (self.listed, self.quiet) = (listed, quiet);
         self.fold();
     }
@@ -749,6 +755,10 @@ impl Older {
     /// The groups listed, on both sides.
     pub fn listed(&self) -> impl Iterator<Item = usize> + '_ {
         self.listed.iter().copied()
+    }
+
+    pub fn stamp(&self) -> u64 {
+        self.stamp
     }
 
     pub fn groups(&self) -> usize {

@@ -104,6 +104,10 @@ pub struct Copy {
     pub id: FileId,
     /// When it was last written to (a FILETIME), as it was read.
     pub written: u64,
+    /// When it came to be there; of a sequence its first frame.
+    pub made: u64,
+    /// It lies where a browser put it.
+    pub fetched: bool,
     /// How many names it has on its drive. With more than one, taking this one away frees nothing.
     pub names: u32,
     /// Windows, a program or the account needs it where it is.
@@ -306,7 +310,7 @@ impl Search<'_> {
             f.seek(SeekFrom::End(-(EDGE as i64))).ok()?;
             self.read(&mut f, &mut h, EDGE)?;
         }
-        let seen = Seen { copy: Copy { node, id: k.id, written: k.written, names: k.names, kept, part: self.whose == Whose::Parts, in_run: self.in_run.contains(&node), frames: Arc::default() }, size, print: h.end()? };
+        let seen = Seen { copy: Copy { node, id: k.id, written: k.written, made: k.made, fetched: false, names: k.names, kept, part: self.whose == Whose::Parts, in_run: self.in_run.contains(&node), frames: Arc::default() }, size, print: h.end()? };
         self.memory.keep(&seen, None);
         Some(seen)
     }
@@ -393,9 +397,9 @@ fn alike(all: Vec<Vec<Run>>, print: impl Fn(NodeId) -> Option<Print>) -> Vec<Vec
 }
 
 /// Searches the files below `folder`, those of the user or those that are `part` of a program. `keep` says of a path that the file has to
-/// stay where it is: groups of such files alone are left out before anything of them is read.
+/// stay where it is: groups of such files alone are left out before anything of them is read. `fetched`: see [`Copy`].
 #[allow(clippy::too_many_arguments)]
-pub fn find(tree: &Tree, folder: NodeId, min: u64, whose: Whose, part: impl Fn(&Path) -> bool + Sync, keep: impl Fn(&Path) -> bool + Sync, cancel: &AtomicBool, progress: &Progress, memory: &Memory) -> Found {
+pub fn find(tree: &Tree, folder: NodeId, min: u64, whose: Whose, part: impl Fn(&Path) -> bool + Sync, keep: impl Fn(&Path) -> bool + Sync, fetched: impl Fn(&Path) -> bool, cancel: &AtomicBool, progress: &Progress, memory: &Memory) -> Found {
     let mut numbered = Numbered::with_caches();
     numbered.read(tree);
     let sets: Vec<Vec<(i64, NodeId)>> = numbered.whole(tree).collect();
@@ -450,8 +454,8 @@ pub fn find(tree: &Tree, folder: NodeId, min: u64, whose: Whose, part: impl Fn(&
         let one = |r: &Run| {
             let all: Vec<&Seen> = r.files.iter().filter_map(|n| read.get(n)).collect();
             let frames = all.iter().map(|s| Frame { node: s.copy.node, id: s.copy.id, written: s.copy.written, size: s.size }).collect();
-            let (written, names) = (all.iter().map(|s| s.copy.written).max()?, all.iter().map(|s| s.copy.names).max()?);
-            Some(Copy { written, names, kept: r.kept, in_run: false, frames, ..all.first()?.copy.clone() })
+            let (written, made, names) = (all.iter().map(|s| s.copy.written).max()?, all.iter().map(|s| s.copy.made).min()?, all.iter().map(|s| s.copy.names).max()?);
+            Some(Copy { written, made, names, kept: r.kept, in_run: false, frames, ..all.first()?.copy.clone() })
         };
         let mut files: Vec<Copy> = g.iter().filter_map(one).collect();
         let size = files.first()?.frames.iter().map(|f| f.size).sum();
@@ -461,6 +465,7 @@ pub fn find(tree: &Tree, folder: NodeId, min: u64, whose: Whose, part: impl Fn(&
         files.retain(|c| c.names < 2 || c.frames.iter().filter(|f| !ids.insert((f.id.volume, f.id.file))).count() == 0);
         (files.len() > 1).then_some(Group { size, files })
     }));
+    found.iter_mut().flat_map(|g| &mut g.files).for_each(|c| c.fetched = fetched(&tree.path(c.node)));
     found.sort_by_key(|g| (std::cmp::Reverse((g.wasted(), g.size)), g.files[0].node));
     let part_sizes = parts.into_inner().unwrap_or_else(|e| e.into_inner());
     Found { groups: found, skipped: s.skipped.into_inner(), parts: (part_sizes.len() as u64, part_sizes.iter().sum()), part_sizes, cancelled: cancel.load(Relaxed) }
@@ -475,7 +480,7 @@ pub struct Running {
 }
 
 impl Running {
-    pub fn start(tree: Arc<Tree>, folder: NodeId, min: u64, whose: Whose, keep: fn(&Path) -> bool, memory: Arc<Memory>) -> Running {
+    pub fn start(tree: Arc<Tree>, folder: NodeId, min: u64, whose: Whose, keep: fn(&Path) -> bool, fetched: fn(&Path) -> bool, memory: Arc<Memory>) -> Running {
         let (progress, cancel, result) = (Arc::<Progress>::default(), Arc::<AtomicBool>::default(), Arc::<Mutex<Option<Found>>>::default());
         let (p, c, r) = (progress.clone(), cancel.clone(), result.clone());
         let thread = std::thread::Builder::new().name("rustytree-copies".into()).spawn(move || {
@@ -483,7 +488,7 @@ impl Running {
             let threads = if sys::has_heads(tree.root()) { 1 } else { 4 };
             let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("rustytree-copies-{i}")).start_handler(|_| sys::lower_priority()).build();
             if let Ok(pool) = pool {
-                let found = pool.install(|| find(&tree, folder, min, whose, crate::parts::is_part, keep, &c, &p, &memory));
+                let found = pool.install(|| find(&tree, folder, min, whose, crate::parts::is_part, keep, fetched, &c, &p, &memory));
                 *r.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
             }
         });
@@ -541,7 +546,7 @@ mod tests {
 
     fn search(t: &Tree, folder: NodeId, min: u64, keep: impl Fn(&Path) -> bool + Sync) -> Found {
         // (the folder for temporary files lies where programs keep theirs)
-        find(t, folder, min, Whose::Own, |_| false, keep, &AtomicBool::new(false), &Progress::default(), &Memory::default())
+        find(t, folder, min, Whose::Own, |_| false, keep, |_| false, &AtomicBool::new(false), &Progress::default(), &Memory::default())
     }
 
     fn names(t: &Tree, f: &Found) -> Vec<Vec<String>> {
@@ -550,6 +555,22 @@ mod tests {
 
     fn noise(n: usize) -> Vec<u8> {
         (0..n).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect()
+    }
+
+    #[test]
+    fn a_copy_says_when_it_came_and_whether_it_was_fetched() {
+        let d = Temp::new("made");
+        let (a, b) = (d.file("a.bin", b"the same"), d.file("Downloads/b.bin", b"the same"));
+        let at = |s: u64| std::time::UNIX_EPOCH + std::time::Duration::from_secs(s);
+        for (p, made) in [(&a, 1_500_000_000), (&b, 1_400_000_000)] {
+            let times = std::os::windows::fs::FileTimesExt::set_created(fs::FileTimes::new(), at(made));
+            File::options().write(true).open(p).unwrap().set_times(times).unwrap();
+        }
+        let t = d.scan();
+        let f = find(&t, 0, 1, Whose::Own, |_| false, |_| false, |p| p.ends_with("Downloads/b.bin"), &AtomicBool::new(false), &Progress::default(), &Memory::default());
+        let mut said: Vec<_> = f.groups[0].files.iter().map(|c| (t.name(c.node).into_owned(), crate::unix(c.made as i64), c.fetched)).collect();
+        said.sort();
+        assert_eq!(said, [("a.bin".to_string(), 1_500_000_000, false), ("b.bin".to_string(), 1_400_000_000, true)]);
     }
 
     #[test]
@@ -748,7 +769,7 @@ mod tests {
 
     #[test]
     fn what_frees_the_most_comes_first_and_a_stop_ends_it() {
-        let c = |names, kept| Copy { node: 1, id: FileId { volume: 1, file: 1 }, written: 0, names, kept, part: false, in_run: false, frames: Arc::default() };
+        let c = |names, kept| Copy { node: 1, id: FileId { volume: 1, file: 1 }, written: 0, made: 0, fetched: false, names, kept, part: false, in_run: false, frames: Arc::default() };
         let g = |size, files: &[Copy]| Group { size, files: files.to_vec() }.wasted();
         assert_eq!([g(10, &[c(1, false), c(1, false), c(1, false)]), g(10, &[c(2, false), c(1, false), c(1, false)]), g(10, &[c(2, false), c(2, false)]), g(10, &[c(1, true), c(1, false)])], [20, 20, 0, 0]);
         let d = Temp::new("stop");
@@ -758,10 +779,10 @@ mod tests {
         }
         let t = d.scan();
         assert_eq!(search(&t, 0, 1, |_| false).groups.iter().map(|g| g.size).collect::<Vec<_>>(), [10, 25]);
-        let f = find(&t, 0, 1, Whose::Own, |_| false, |_| false, &AtomicBool::new(true), &Progress::default(), &Memory::default());
+        let f = find(&t, 0, 1, Whose::Own, |_| false, |_| false, |_| false, &AtomicBool::new(true), &Progress::default(), &Memory::default());
         assert!(f.cancelled && f.groups.is_empty() && f.skipped == 0);
         // in the background, to its end
-        let r = Running::start(t, 0, 1, Whose::Parts, |_| false, Arc::default());
+        let r = Running::start(t, 0, 1, Whose::Parts, |_| false, |_| false, Arc::default());
         let from = std::time::Instant::now();
         let found = loop {
             match r.take() {
@@ -783,7 +804,7 @@ mod tests {
         }
         ["small a", "small b"].iter().for_each(|n| _ = d.file(n, b"the same text"));
         let (t, m) = (d.scan(), Memory::default());
-        let go = |min| find(&t, 0, min, Whose::Own, |_| false, |_| false, &AtomicBool::new(false), &Progress::default(), &m);
+        let go = |min| find(&t, 0, min, Whose::Own, |_| false, |_| false, |_| false, &AtomicBool::new(false), &Progress::default(), &m);
         assert_eq!(go(100_000).groups.len(), 1);
         // written to with its size and its time kept, which only a second look at the contents would show: they were not read again
         let c = d.0.join("c.bin");
@@ -806,7 +827,7 @@ mod tests {
         let t = d.scan();
         let go = |whose| {
             let p = Progress::default();
-            let f = find(&t, 0, 1, whose, |p| p.extension().is_some_and(|e| e == "dll"), |_| false, &AtomicBool::new(false), &p, &Memory::default());
+            let f = find(&t, 0, 1, whose, |p| p.extension().is_some_and(|e| e == "dll"), |_| false, |_| false, &AtomicBool::new(false), &p, &Memory::default());
             (f, p.left().len())
         };
         // the picture that a program keeps is neither a copy of the user's nor of another program's

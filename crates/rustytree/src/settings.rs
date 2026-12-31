@@ -11,12 +11,44 @@ pub enum Paint {
     Kind,
     /// How large it is among those on the map, green to red.
     Size,
-    /// How long ago it was changed. (Prototype: `shade`.)
+    /// How long ago it was changed: see [`AgeColors`].
     Age,
     /// How much of its own folder it takes.
     Share,
     /// How deep it lies.
     Level,
+}
+
+/// The map by age.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum AgeColors {
+    /// A colour for each age.
+    #[default]
+    Scale,
+    /// Old and large at once.
+    Both,
+    /// Whole folders in which nothing changed for long.
+    Asleep,
+}
+
+/// The map beside the older versions.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum OlderColors {
+    /// Only what could go.
+    #[default]
+    Spare,
+    /// What stays, and the others the redder the older.
+    Scale,
+}
+
+/// The map beside the duplicates.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum CopyColors {
+    /// What stays, and what could go.
+    #[default]
+    Spare,
+    /// Each file with its copies has its own colour.
+    Each,
 }
 
 /// Which files of a folder are one tile on the map.
@@ -50,6 +82,11 @@ impl Small {
 fn known_paint<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Paint, D::Error> {
     let v = serde_json::Value::deserialize(d)?;
     Ok(serde_json::from_value(v).unwrap_or(Settings::default().paint))
+}
+
+fn known<'de, D: serde::Deserializer<'de>, T: Default + serde::de::DeserializeOwned>(d: D) -> Result<T, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).unwrap_or_default())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -95,6 +132,14 @@ pub struct Settings {
     pub by: By,
     #[serde(deserialize_with = "known_paint")]
     pub paint: Paint,
+    #[serde(deserialize_with = "known")]
+    pub age_colors: AgeColors,
+    #[serde(deserialize_with = "known")]
+    pub older_colors: OlderColors,
+    #[serde(deserialize_with = "known")]
+    pub copy_colors: CopyColors,
+    /// The map of "Clean up" has the colours of `paint`, and does not say what could go.
+    pub tidy_as_map: bool,
     pub small_files: Small,
     /// The files alone, without the folders around them.
     pub flat: bool,
@@ -154,6 +199,10 @@ impl Default for Settings {
             descending: true,
             by: By::Size,
             paint: Paint::Level,
+            age_colors: AgeColors::Scale,
+            older_colors: OlderColors::Spare,
+            copy_colors: CopyColors::Spare,
+            tidy_as_map: false,
             small_files: Small::Auto,
             flat: false,
             names: true,
@@ -311,6 +360,9 @@ mod tests {
         assert_eq!(Settings::parse(r#"{"paint":"Kind"}"#).unwrap().paint, Paint::Kind);
         let s = Settings::parse(r#"{"paint":"Moon","depth":7}"#).unwrap();
         assert_eq!((s.paint, s.depth, s.small_files), (Paint::Level, 7, Small::Auto));
+        // (what a later version may add to a choice)
+        let s = Settings::parse(r#"{"paint":"Age","age_colors":"Moon","older_colors":"Scale","copy_colors":7}"#).unwrap();
+        assert_eq!((s.paint, s.age_colors, s.older_colors, s.copy_colors), (Paint::Age, AgeColors::Scale, OlderColors::Scale, CopyColors::Spare));
         // (the corners of a file from before are kept when they are not what they all were)
         assert_eq!([r#"{"round":4}"#, r#"{"round":7}"#, r#"{"round":4,"copies_last":false}"#].map(|t| Settings::parse(t).unwrap().round), [0., 7., 4.]);
     }

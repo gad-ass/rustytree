@@ -26,7 +26,7 @@ use rustytree_scan::{Filter, Kind, Method, NodeId, Options, Outcome, Scan, State
 use crate::age::Age;
 use crate::ask::{self, Card, List, Said, Tone};
 use crate::basket::{self, Basket};
-use crate::copies::{self, Copies, Line, Moving};
+use crate::copies::{self, Copies, Line, Moving, Stay};
 use crate::fetch::{self, Bad, Fetch};
 use crate::kept::{self, Compare, Kept};
 use crate::flow::{Drawn, Flow};
@@ -38,7 +38,8 @@ use crate::paint::{self, Map, Marked};
 use crate::preview::{Preview, Told};
 use crate::ready;
 use crate::recycle::{self, Asked, Checked, No};
-use crate::settings::{By, COLORS, Column, Paint, Settings, Small};
+use crate::settings::{AgeColors, By, COLORS, Column, CopyColors, OlderColors, Paint, Settings, Small};
+use crate::shade::{self, Shade, Way};
 use crate::spots::Spots;
 use crate::text;
 use crate::win::{self, Drive};
@@ -641,10 +642,11 @@ pub struct View {
     about: RefCell<Option<Rc<About>>>,
     aged: RefCell<Option<Rc<Aged>>>,
     shaded: RefCell<Option<crate::shade::Kept>>,
-    /// Only what is of this age or older has its colour (prototype).
+    /// Only what is of this age or older has its colour: a click in the legend.
     age_from: usize,
-    /// "Clean up" shows what could go, and not the usual colours (prototype).
-    spare: bool,
+    /// What was read of ages last, and the colours that the map had before those of the age.
+    ages: Arc<crate::shade::Memory>,
+    painted: std::cell::Cell<Paint>,
     /// The line the pointer is on, and its group.
     over_group: Option<(usize, usize)>,
     older_list: UniformListScrollHandle,
@@ -808,8 +810,9 @@ impl View {
             about: RefCell::default(),
             aged: RefCell::default(),
             shaded: RefCell::default(),
-            age_from: if crate::shade::age_way() == crate::shade::Way::From { 3 } else { 0 },
-            spare: crate::shade::spare_way().is_some(),
+            age_from: 0,
+            ages: Arc::default(),
+            painted: std::cell::Cell::new(Settings::default().paint),
             over_group: None,
             older_list: UniformListScrollHandle::new(),
             focus,
@@ -1478,7 +1481,7 @@ impl View {
         let text = self.look.text;
         let look = map::Look { header: 20. * text, deepest: s.depth, gaps: s.gaps, pixel: 1. / self.scale, join: if self.tab == Tab::Map { s.small_files.join() * text } else { 0. }, ..Default::default() };
         let area = (f32::from(self.area.size.width), f32::from(self.area.size.height));
-        let ask = Ask { tree, view: self.view, open: self.open.clone(), open_files: self.open_files.clone(), sort: s.sort, descending: s.descending, metric: s.by.metric(), flat: s.files_alone(), loose: self.loose_now().map(|x| x.0), area, look, tab: self.tab, filter: self.filter.clone(), as_one: s.numbered, numbered: self.numbered.clone(), compare: self.compare.clone(), ages: (s.paint == Paint::Age && self.tab == Tab::Map).then(crate::shade::age_way), by_change: self.by_change };
+        let ask = Ask { tree, view: self.view, open: self.open.clone(), open_files: self.open_files.clone(), sort: s.sort, descending: s.descending, metric: s.by.metric(), flat: s.files_alone(), loose: self.loose_now().map(|x| x.0), area, look, tab: self.tab, filter: self.filter.clone(), as_one: s.numbered, numbered: self.numbered.clone(), compare: self.compare.clone(), by_age: s.paint == Paint::Age, ages: self.ages.clone(), by_change: self.by_change };
         Some((ask, area))
     }
 
@@ -3296,7 +3299,7 @@ impl View {
             (true, GroupDo::Delete) => self.ask_delete_older(Some(group), cx),
             (false, GroupDo::Only) => self.copies.mark_only(group),
             (false, GroupDo::NoneBelow) => self.copies.unmark_from(group),
-            (false, GroupDo::All) => self.mark_copies(!self.copies.oldest, cx),
+            (false, GroupDo::All) => self.mark_copies(self.copies.stay, cx),
             (false, GroupDo::None) => self.copies.clear(),
             (false, GroupDo::Delete) => self.ask_delete_copies(Some(group), cx),
         }
@@ -3401,12 +3404,12 @@ impl View {
         cx.notify();
     }
 
-    fn mark_copies(&mut self, newest: bool, cx: &mut Context<Self>) {
+    fn mark_copies(&mut self, stay: Stay, cx: &mut Context<Self>) {
         if self.deleting {
             return;
         }
         // (what is not marked needs a word, or the button seems to do nothing)
-        let parts = self.copies.mark_all(newest);
+        let parts = self.copies.mark_all(stay);
         self.copies.note = (parts > 0).then(|| say("Not marked, because programs need them: {n}").replace("{n}", &text::count(parts)));
         cx.notify();
     }
@@ -3985,6 +3988,8 @@ impl View {
                 let none = self.older.is_empty().then(|| (Tab::Older, say("No older versions.")));
                 d.child(self.choice_but("tidy", &[(Tab::Older, say("Older versions")), (Tab::Copies, say("Duplicates"))], self.tab, none, Self::go_to_tidy, cx))
             })
+            // (in a narrow window it has room here, and no line of its own that the list below would miss)
+            .children(self.shade_choice(cx).filter(|_| self.tab == tidy && !self.is_low() && self.room_beside().is_none()))
             .child(div().flex_1())
             .when(self.tab == Tab::Map || self.tab == tidy && !self.is_low(), |d| {
                 let equal = (s.by == By::Files).then(|| (true, say("When files are counted, every tile here would have the same size.")));
@@ -3993,6 +3998,7 @@ impl View {
                     .child(h_flex().id("paint-by").gap(px(8.)).tooltip(Self::tip(say("Colours")))
                         .when(f32::from(self.area.size.width) >= 620. * l.text, |d| d.child(div().text_color(l.ink3).whitespace_nowrap().child(say("Colours"))))
                         .child(self.paint_choice(cx)))
+                    .children(self.shade_choice(cx).filter(|_| self.tab == Tab::Map || self.room_beside().is_some()))
             });
         let body = match self.tab {
             t if t != Tab::Copies && self.is_none_found() => v_flex().flex_1().min_h_0().items_center().justify_center().gap(px(10.)).px(px(24.)).child(say("No items match the filter."))
@@ -4027,80 +4033,95 @@ impl View {
         cx.notify();
     }
 
-    /// The colours of the prototypes for this map, or `None` for the usual ones.
-    fn shade(&self, tree: &Tree) -> Option<Rc<crate::shade::Shade>> {
-        use crate::shade::{self, Way};
-        let keep = self.settings.keep_newest as usize;
-        let spare = shade::spare_way().filter(|_| self.spare);
-        let from = match self.tab {
-            Tab::Older => (spare?, keep, self.look.dark, self.older.lines.len() + self.older.groups() * 1000, 0),
-            Tab::Copies if self.copies.found().is_some() => (spare?, usize::from(self.copies.oldest), self.look.dark, self.copies.stamp() as usize, 1),
-            Tab::Map if self.settings.paint == Paint::Age => (shade::age_way(), self.age_from, self.look.dark, 0, 2),
+    /// The usual colours to draw. Those of the age come from [`shade`](Self::shade): until the ages are read, and beside a search, the map
+    /// keeps the ones it had.
+    fn usual_paint(&self) -> Paint {
+        if self.settings.paint != Paint::Age {
+            self.painted.set(self.settings.paint);
+        }
+        self.painted.get()
+    }
+
+    /// Whether the map of "Clean up" is to say what could go.
+    fn shows_spare(&self) -> bool {
+        !self.settings.tidy_as_map || self.settings.paint == Paint::Age
+    }
+
+    /// And whether there is a list to say it of.
+    fn has_spare(&self) -> bool {
+        self.shows_spare() && match self.tab { Tab::Older => self.older.done && !self.older.is_empty(), Tab::Copies => self.copies.groups().next().is_some(), _ => false }
+    }
+
+    /// The colours that say what could go, or `None` for the usual ones.
+    fn shade(&self, tree: &Tree) -> Option<Rc<Shade>> {
+        let s = &self.settings;
+        let way = match self.tab {
+            Tab::Older if self.has_spare() => Way::Older(s.older_colors, s.keep_newest as usize, self.older.stamp()),
+            Tab::Copies if self.has_spare() => Way::Copies(s.copy_colors, self.copies.stamp()),
+            Tab::Map if s.paint == Paint::Age && self.model.ages.is_some() => Way::Ages(s.age_colors, if s.age_colors == AgeColors::Scale { self.age_from } else { 0 }),
             _ => return None,
         };
-        let mut kept = self.shaded.borrow_mut();
-        kept.take_if(|k| k.from != from || !Rc::ptr_eq(&k.model, &self.model));
-        Some(kept.get_or_insert_with(|| {
-            let begun = std::time::Instant::now();
-            let shade = match self.tab {
-                Tab::Older => shade::of_older(tree, &self.model, &self.look, from.0, &self.older, keep, self.view),
-                Tab::Copies => shade::of_copies(tree, &self.model, &self.look, from.0, &self.copies, self.view),
-                _ => shade::of_ages(tree, &self.model, &self.look, from.0, if from.0 == Way::Both { 0 } else { self.age_from }),
-            };
-            shade::note("colours", begun, self.model.tiles.len());
-            shade::Kept { model: self.model.clone(), from, shade: Rc::new(shade) }
-        }).shade.clone())
+        Some(shade::Kept::shade(&mut self.shaded.borrow_mut(), tree, &self.model, &self.look, way, &self.older, &self.copies))
     }
 
     /// The colour a line of "Clean up" has on the map.
     fn line_dot(&self, tree: &Tree, n: NodeId) -> Option<Div> {
-        let s = self.shade(tree)?;
-        s.lines.get(&n).filter(|c| **c != s.calm).map(|&c| div().size(px(10.)).flex_shrink_0().rounded(px(3.)).bg(c))
+        self.shade(tree)?.line(n).map(|c| div().size(px(10.)).flex_shrink_0().rounded(px(3.)).bg(c))
     }
 
     /// The number of a group of copies, on its colour, as on the map.
-    fn group_number(&self, tree: &Tree, group: usize) -> Option<Div> {
-        let k = self.shade(tree)?.numbers.iter().position(|&g| g == group)?;
-        let c = crate::shade::group_color(&self.look, k);
-        Some(div().size(self.px(18.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(4.)).bg(c).text_color(paint::ink_from(c, 0.19)).text_size(self.px(12.)).font_weight(FontWeight::SEMIBOLD).child((k + 1).to_string()))
+    fn number_chip(&self, k: usize) -> Div {
+        let c = shade::group_color(&self.look, k);
+        div().size(self.px(18.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(4.)).bg(c).text_color(paint::ink_from(c, 0.19)).text_size(self.px(12.)).font_weight(FontWeight::SEMIBOLD).child((k + 1).to_string())
     }
 
-    /// Which colours the map has. In "Clean up" the first one is what could go.
+    fn group_number(&self, tree: &Tree, group: usize) -> Option<Div> {
+        self.shade(tree)?.said.numbers.iter().position(|&g| g == group).map(|k| self.number_chip(k))
+    }
+
+    /// Which colours the map has. In "Clean up" the first ones are those of what could go, and the age is none of them.
     fn paint_choice(&self, cx: &Context<Self>) -> Div {
         let s = &self.settings;
-        if self.tab == Tab::Map || crate::shade::spare_way().is_none() {
+        if self.tab == Tab::Map {
             return self.choice("paint", &self.paints(), s.paint, |v, x, cx| v.set(|s| s.paint = x, cx), cx);
         }
         let usual = self.paints().into_iter().filter(|p| p.0 != Paint::Age).map(|(p, w)| (Some(p), w));
-        let all: Vec<_> = std::iter::once((None, crate::shade::two("Spare", "Zbędne"))).chain(usual).collect();
-        self.choice("paint", &all, Some(s.paint).filter(|_| !self.spare), |v, x: Option<Paint>, cx| {
-            v.spare = x.is_none();
-            match x {
-                Some(p) => v.set(|s| s.paint = p, cx),
-                None => cx.notify(),
+        let all: Vec<_> = std::iter::once((None, say("Spare"))).chain(usual).collect();
+        self.choice("paint", &all, Some(s.paint).filter(|_| !self.shows_spare()), |v, x: Option<Paint>, cx| v.set(|s| {
+            s.tidy_as_map = x.is_some();
+            if let Some(p) = x {
+                s.paint = p;
             }
-        }, cx)
+        }, cx), cx)
     }
 
-    /// The legend of the prototypes, with what each colour comes to.
+    /// The ways to look at an age, and at what is spare, beside that choice.
+    fn shade_choice(&self, cx: &Context<Self>) -> Option<Div> {
+        let s = &self.settings;
+        Some(match self.tab {
+            Tab::Map if s.paint == Paint::Age => self.choice("age-colours", &[(AgeColors::Scale, say("Age scale")), (AgeColors::Both, say("Old and large")), (AgeColors::Asleep, say("Sleeping folders"))], s.age_colors, |v, x, cx| v.set(|s| s.age_colors = x, cx), cx),
+            Tab::Older if self.has_spare() => self.choice("older-colours", &[(OlderColors::Spare, say("Only spare ones")), (OlderColors::Scale, say("Age scale"))], s.older_colors, |v, x, cx| v.set(|s| s.older_colors = x, cx), cx),
+            Tab::Copies if self.has_spare() => self.choice("copy-colours", &[(CopyColors::Spare, say("Stays and spare")), (CopyColors::Each, say("A colour for each file"))], s.copy_colors, |v, x, cx| v.set(|s| s.copy_colors = x, cx), cx),
+            _ => return None,
+        })
+    }
+
+    /// What those colours say, with what each comes to; and what stands in a line of its own under it.
     fn shade_legend(&self, cx: &Context<Self>) -> Option<(Div, Option<Div>)> {
-        use crate::shade::{self, Way, two};
         let l = &self.look;
-        let tree = self.tree.as_ref()?;
-        let s = self.shade(tree)?;
-        let way = self.shaded.borrow().as_ref()?.from.0;
+        let s = self.shade(self.tree.as_ref()?)?;
         let row = h_flex().flex_wrap().gap_x(px(14.)).gap_y(px(2.));
         let dot = |c: Hsla| div().size(px(10.)).flex_shrink_0().rounded(px(3.)).bg(c);
         let one = |c: Hsla, name: String| h_flex().gap(px(6.)).child(dot(c)).child(name);
-        let ages = self.model.ages.as_ref();
-        let by = self.settings.by;
-        let amount = |v: u64| if by == By::Files { text::files(v) } else { text::size(v) };
-        Some((match way {
-            Way::Scale | Way::From => {
-                let sums = ages?.sums;
-                let names = [two("up to a month", "do miesiąca"), two("to half a year", "do pół roku"), two("to a year", "do roku"), two("to 2 years", "do 2 lat"), two("older", "starsze"), two("no date", "bez daty")];
-                let from = self.age_from;
-                let row = row.gap_x(px(2.)).children(names.into_iter().enumerate().filter(|&(i, _)| sums[i] > 0 || i < 5).map(|(i, name)| {
+        let ramp = |c: Vec<Hsla>| h_flex().gap(px(4.)).children(c.into_iter().map(|c| div().w(px(24.)).h(px(9.)).rounded(px(3.)).bg(c)));
+        let amount = |v: u64| if self.settings.by == By::Files { text::files(v) } else { text::size(v) };
+        let names = || [say("up to a month"), say("up to half a year"), say("up to a year"), say("up to 2 years"), say("older"), say("no date")].into_iter().enumerate();
+        let to_check = |c: Hsla| (s.said.check > 0).then(|| one(c, say("{size} to check").replace("{size}", &text::size(s.said.check))));
+        let frees = |c: Hsla| one(c, say("{size} could be freed").replace("{size}", &text::size(s.said.spare)));
+        Some((match (self.tab, self.settings.age_colors, self.settings.older_colors, self.settings.copy_colors) {
+            (Tab::Map, AgeColors::Scale, ..) => {
+                let (sums, from) = (self.model.ages.as_ref()?.sums, self.age_from);
+                let row = row.gap_x(px(2.)).children(names().filter(|&(i, _)| sums[i] > 0 || i < 5).map(|(i, name)| {
                     let on = i < 5 && from > 0 && i >= from;
                     let c = if from == 0 || on { shade::age_color(l, i) } else { s.calm };
                     h_flex().id(("age", i)).gap(px(6.)).px(px(6.)).py(px(2.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(on, |d| d.bg(l.selection)).when(from > 0 && !on, |d| d.text_color(l.ink3))
@@ -4110,30 +4131,24 @@ impl View {
                             cx.notify();
                         }))
                 }));
-                let than = ["", two("a month", "miesiąc"), two("half a year", "pół roku"), two("a year", "rok"), two("2 years", "2 lata")][from.min(4)];
                 // (in the line below, beside the words about the frame: the map keeps its height)
-                let sum = (from > 0).then(|| div().pl(px(6.)).text_color(l.ink).font_weight(FontWeight::SEMIBOLD).child(format!("{} {than}: {}", two("Older than", "Starsze niż"), amount(sums[from..5].iter().sum()))));
+                let sum = (from > 0).then(|| div().pl(px(6.)).text_color(l.ink).font_weight(FontWeight::SEMIBOLD).child(text::part_of(&amount(sums[from..5].iter().sum()), &amount(sums.iter().sum()))));
                 return Some((row, sum));
             }
-            Way::Both => row.child(h_flex().gap(px(4.)).child(div().pr(px(4.)).child(two("New or small", "Nowe albo małe"))).children((0..6).map(|i| div().w(px(24.)).h(px(9.)).rounded(px(3.)).bg(shade::both_color(l, i as f32 / 5.)))).child(div().pl(px(4.)).child(two("Old and large", "Stare i duże")))),
-            Way::Asleep => {
-                let (a, mut sums) = (ages?, [0u64; 5]);
-                a.asleep.iter().for_each(|(&n, &at)| sums[rustytree_scan::stats::age(at, a.now).min(4)] += by.metric().of(&tree.total(n, &self.model.totals)));
-                let of = |i: usize, name: &str| one(shade::age_color(l, i), format!("{name} · {}", amount(sums[i])));
-                row.child(two("Nobody changed anything in the folder for:", "Nikt nic nie zmienił w folderze od:")).child(of(2, two("half a year", "pół roku"))).child(of(3, two("a year", "roku"))).child(of(4, two("2 years", "2 lat"))).child(one(s.calm, two("in use", "w użyciu").into()))
+            (Tab::Map, AgeColors::Both, ..) => row.child(h_flex().gap(px(8.)).child(say("New or small")).child(ramp((0..6).map(|i| shade::both_color(l, i as f32 / 5.)).collect())).child(say("Old and large"))),
+            (Tab::Map, AgeColors::Asleep, ..) => {
+                let sums = self.model.ages.as_ref()?.sleeping;
+                row.child(say("No file changed for half a year:")).children(names().filter(|&(i, _)| (2..5).contains(&i)).map(|(i, name)| one(shade::age_color(l, i), name.into()).child(div().text_color(l.ink3).child(amount(sums[i])))))
             }
-            Way::Distance if self.tab == Tab::Older => row.child(one(shade::stays(l), two("stay", "zostają").into())).child(one(shade::age_color(l, 2), two("older", "starsze").into()))
-                .child(one(shade::age_color(l, 3), two("older still", "jeszcze starsze").into())).child(one(shade::age_color(l, 4), two("the oldest", "najstarsze").into())).child(one(shade::check(l), two("check first", "najpierw sprawdź").into())),
-            Way::Distance => row.child(one(shade::stays(l), two("stays", "zostaje").into())).child(one(shade::age_color(l, 3), format!("{} · {}", two("spare copies", "zbędne kopie"), text::size(s.spare)))),
-            Way::Groups => row.child(two("The same number and colour: the same file", "Ten sam numer i kolor: ten sam plik")),
-            Way::Spare => row.child(one(shade::age_color(l, 3), format!("{} {}", two("can go:", "do odzyskania:"), text::size(s.spare))))
-                .when(s.check > 0, |d| d.child(one(paint::mix(s.calm, shade::check(l), 0.55), format!("{} {}", two("check first:", "najpierw sprawdź:"), text::size(s.check)))))
-                .child(one(s.calm, two("needed", "potrzebne").into())),
+            (Tab::Older, _, OlderColors::Spare, _) => row.child(frees(shade::older(l))).children(to_check(shade::check(l, true))).child(one(s.calm, say("stays").into())),
+            (Tab::Older, _, OlderColors::Scale, _) => row.child(one(shade::stays(l), say("stays").into())).child(h_flex().gap(px(6.)).child(ramp((0..3).map(|i| shade::version(l, i)).collect())).child(say("older"))).children(to_check(shade::check(l, false))),
+            (.., CopyColors::Spare) => row.child(one(shade::stays(l), say("stays").into())).child(frees(shade::spare_copy(l))),
+            (.., CopyColors::Each) => row.child(h_flex().gap(px(4.)).children((0..s.said.numbers.len()).map(|k| self.number_chip(k))).child(div().pl(px(4.)).child(say("The same file")))),
         }, None))
     }
 
     fn paints(&self) -> [(Paint, &'static str); 5] {
-        [(Paint::Kind, say("Type")), (Paint::Size, say("Size")), (Paint::Age, crate::shade::two("Age", "Wiek")), (Paint::Share, say("In its folder")), (Paint::Level, say("Depth"))]
+        [(Paint::Kind, say("Type")), (Paint::Size, say("Size")), (Paint::Age, say("Age")), (Paint::Share, say("In its folder")), (Paint::Level, say("Depth"))]
     }
 
     fn map(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -4165,7 +4180,8 @@ impl View {
             _ => None,
         };
         let shade = self.shade(&tree);
-        let map = Rc::new(Map { shade, model: self.model.clone(), tree: tree.clone(), settings: self.settings.clone(), look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked, changes: self.tab == Tab::Changes });
+        let is_shaded = shade.is_some();
+        let map = Rc::new(Map { shade, model: self.model.clone(), tree: tree.clone(), settings: Settings { paint: self.usual_paint(), ..self.settings.clone() }, look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked, changes: self.tab == Tab::Changes });
         let tiles = if self.flow.is_some() {
             let map = map.clone();
             canvas(|_, _, _| {}, move |b, _, window, cx| map.paint(b, window, cx)).absolute().size_full().into_any_element()
@@ -4207,7 +4223,7 @@ impl View {
         let (above, chosen_ones) = (versions(self.over_group.map(|o| o.1)), versions(self.older.chosen()));
         // (with marks on the map a white frame is that of a marked one)
         let marks = self.has_marks_here();
-        let chosen = if marks || self.settings.paint == Paint::Kind { l.accent } else { white };
+        let chosen = if marks || self.usual_paint() == Paint::Kind && !is_shaded { l.accent } else { white };
         let of_group = if marks { l.accent } else { white };
         // around what is too small for a frame of its own size to catch the eye a larger one
         let rings = {
@@ -4351,7 +4367,7 @@ impl View {
         let second = second.into_iter().flatten().filter(|s| !s.is_empty()).enumerate().map(|(i, s)| h_flex().gap(px(4.)).when(i > 0, |d| d.child("·")).child(s));
         let small = self.model.tiles.iter().find_map(|t| match t.what { What::Rest { entries, weight, largest, .. } if rest && t.node == n => Some((entries, weight, largest)), _ => None });
         // (with something to show the map frames nothing for its size)
-        let framed = small.is_none() && !self.has_marks_here() && self.model.tiles.iter().any(|t| t.node == n && paint::is_framed(t, tree, &self.model, &self.settings));
+        let framed = small.is_none() && !self.has_marks_here() && self.shade(tree).is_none_or(|s| s.framed) && self.model.tiles.iter().any(|t| t.node == n && paint::is_framed(t, tree, &self.model, &self.settings));
         let wide = 300. * l.text;
         let d = v_flex().absolute().max_w(px(wide)).px(px(10.)).py(px(6.)).rounded(px(7.)).bg(opaque(l)).border_1().border_color(l.border).shadow_lg()
             // (the small things in a folder: how many, and in which)
@@ -4377,7 +4393,7 @@ impl View {
         let ramp = |row: Div, from: String, to: String, colors: Vec<Hsla>| row.child(h_flex().gap(px(4.)).child(div().pr(px(4.)).child(from)).children(colors.into_iter().map(|c| div().w(px(24.)).h(px(9.)).rounded(px(3.)).bg(c))).child(div().pl(px(4.)).child(to)));
         let shade = self.shade_legend(cx);
         let shaded = shade.is_some();
-        let row = match self.settings.paint {
+        let row = match self.usual_paint() {
             _ if let Some((d, sum)) = shade => row.gap_x(px(12.)).child(d).children(sum),
             Paint::Age => row,
             Paint::Kind => row.children(Kind::ALL.map(|k| h_flex().gap(px(6.)).child(dot(self.settings.color(k))).child(kind_name(k)))),
@@ -4674,11 +4690,13 @@ impl View {
     fn copies_marks(&self, cx: &Context<Self>) -> Div {
         let l = &self.look;
         let marked = self.copies.marked().0;
-        let mark = |id: &'static str, name: &'static str, newest: bool| {
+        let mark = |id: &'static str, name: &'static str, stay: Stay| {
             let on = self.sees_lines();
-            self.button(id, None, name, on).border_1().border_color(if on { l.border } else { l.divider }).when(on, |d| d.on_click(cx.listener(move |v, _, _, cx| v.mark_copies(newest, cx))))
+            self.button(id, None, name, on).border_1().border_color(if on { l.border } else { l.divider }).when(on, |d| d.on_click(cx.listener(move |v, _, _, cx| v.mark_copies(stay, cx))))
         };
-        h_flex().flex_wrap().gap(px(6.)).child(mark("copies-newest", say("Mark all but the newest"), true)).child(mark("copies-oldest", say("Mark all but the oldest"), false))
+        h_flex().flex_wrap().gap(px(6.))
+            .child(mark("copies-original", say("Mark all but the original"), Stay::Original).tooltip(Self::tip(say("The original is the copy that was created first. One in Downloads stays only when there is no other."))))
+            .child(mark("copies-newest", say("Mark all but the newest"), Stay::Newest)).child(mark("copies-oldest", say("Mark all but the oldest"), Stay::Oldest))
             .map(|d| d
                 .child(self.button("copies-clear", None, say("Clear selection"), marked > 0 && !self.deleting).on_click(cx.listener(|v, _, _, cx| {
                     if v.deleting {
@@ -4800,12 +4818,16 @@ impl View {
             _ if checking => say("{size} to check").replace("{size}", &text::size(sums.frees.1)),
             _ => say("{size} could be freed").replace("{size}", &text::size(sums.frees.0)),
         };
-        // (a side with nothing on it cannot be chosen)
+        // (a side with nothing on it cannot be chosen; both are there all the same, or what is below would move with the number to keep)
         let low = self.is_low();
-        let mut sides = (doubtful > 0).then(|| {
+        let mut sides = (!self.older.is_empty()).then(|| {
             let n = |s: &str, n: usize| s.replace("{n}", &text::count(n as u64));
             let sides = [(false, n(say("Safe to mark ({n})"), sure)), (true, n(say("Check first ({n})"), doubtful))];
-            let none = (sure == 0).then(|| (false, say("Something does not fit here. Open a group, then mark what may go.")));
+            let none = match (sure, doubtful) {
+                (_, 0) => Some((true, say("No older versions."))),
+                (0, _) => Some((false, say("Something does not fit here. Open a group, then mark what may go."))),
+                _ => None,
+            };
             self.choice_but("older-side", &sides, checking, none, |v, on, cx| {
                 v.older.check(on);
                 (v.anchor, v.over_group) = (None, None);
@@ -4828,7 +4850,7 @@ impl View {
                 .when(!after.trim().is_empty(), |d| d.child(part(after))))
             // (both are there also when there is nothing for them to do: else the list would move under the pointer with the first mark, and
             // one button would come to where the other one was pressed)
-            .when(!self.admin && self.older.groups() > 0, |d| d.child(h_flex().flex_wrap().gap(px(6.))
+            .when(!self.admin && !self.older.is_empty(), |d| d.child(h_flex().flex_wrap().gap(px(6.))
                 .children(sums.to_mark.map(|m| (m, true)).or((marked > 0).then_some(((marked, size), false))).filter(|_| !checking).map(|((n, size), on)| {
                     let on = on && self.sees_lines();
                     let words = if n == 1 { say("Mark the older one ({size})") } else { say("Mark the {n} older ones ({size})") };
