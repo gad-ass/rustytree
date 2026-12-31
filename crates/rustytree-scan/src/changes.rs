@@ -286,6 +286,10 @@ impl<'a> Changes<'a> {
                     }
                 } else if self.totals.shows(new, id) && !self.totals.piles().hides(id) {
                     let pile = self.totals.pile(id);
+                    // (most files of most scans, and nothing to say of them)
+                    if pile.is_none() && was_id.is_some_and(|o| was(old, o).of(m) == whole(new, id, self.totals).of(m)) {
+                        continue;
+                    }
                     let one = [id];
                     let files = pile.map_or(&one[..], |p| &p.files);
                     let before: Vec<Diff> = files.iter().filter_map(|&k| pairs.was(k)).map(|o| was(old, o)).collect();
