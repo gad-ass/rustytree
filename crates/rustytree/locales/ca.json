@@ -273,5 +273,18 @@
  "Used space": "Espai utilitzat",
  "Fast scan": "Anàlisi ràpida",
  "Almost full": "Gairebé plena",
- "Drives by size": "Unitats per mida"
+ "Drives by size": "Unitats per mida",
+ "Add to the queue": "Afegeix a la cua",
+ "Already on its way to the Recycle Bin": "Ja és de camí a la Paperera de reciclatge",
+ "Back to {name}": "Torna a {name}",
+ "Close RustyTree?": "Vols tancar el RustyTree?",
+ "Finish in background": "Acaba en segon pla",
+ "Moved to the Recycle Bin: {items}": "Mogut a la Paperera de reciclatge: {items}",
+ "Show": "Mostra",
+ "Stop all": "Atura-ho tot",
+ "Why?": "Per què?",
+ "about {n} min left": "queden uns {n} min",
+ "less than a minute left": "queda menys d'un minut",
+ "Still to be moved to the Recycle Bin: {items}": "Encara s'ha de moure a la Paperera de reciclatge: {items}",
+ "Waiting: {n}": "En espera: {n}"
 }

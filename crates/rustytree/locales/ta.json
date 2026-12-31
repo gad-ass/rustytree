@@ -273,5 +273,18 @@
  "Used space": "பயன்படுத்தப்பட்ட இடம்",
  "Fast scan": "விரைவு ஸ்கேன்",
  "Almost full": "கிட்டத்தட்ட நிரம்பியது",
- "Drives by size": "அளவின்படி இயக்ககங்கள்"
+ "Drives by size": "அளவின்படி இயக்ககங்கள்",
+ "Add to the queue": "வரிசையில் சேர்",
+ "Already on its way to the Recycle Bin": "ஏற்கெனவே மறுசுழற்சி தொட்டிக்குச் செல்கிறது",
+ "Back to {name}": "{name}-க்குத் திரும்பு",
+ "Close RustyTree?": "RustyTree-ஐ மூடவா?",
+ "Finish in background": "பின்னணியில் முடி",
+ "Moved to the Recycle Bin: {items}": "மறுசுழற்சி தொட்டிக்கு நகர்த்தப்பட்டது: {items}",
+ "Show": "காட்டு",
+ "Stop all": "அனைத்தையும் நிறுத்து",
+ "Why?": "ஏன்?",
+ "about {n} min left": "சுமார் {n} நிமிடம் மீதம்",
+ "less than a minute left": "ஒரு நிமிடத்திற்கும் குறைவு",
+ "Still to be moved to the Recycle Bin: {items}": "மறுசுழற்சி தொட்டிக்கு இன்னும் நகர்த்த வேண்டியவை: {items}",
+ "Waiting: {n}": "காத்திருக்கிறது: {n}"
 }

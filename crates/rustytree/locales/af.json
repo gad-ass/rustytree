@@ -273,5 +273,18 @@
  "Used space": "Gebruikte spasie",
  "Fast scan": "Vinnige skandering",
  "Almost full": "Amper vol",
- "Drives by size": "Skywe volgens grootte"
+ "Drives by size": "Skywe volgens grootte",
+ "Add to the queue": "Voeg by die tou",
+ "Already on its way to the Recycle Bin": "Reeds op pad na die Asblik",
+ "Back to {name}": "Terug na {name}",
+ "Close RustyTree?": "Sluit RustyTree?",
+ "Finish in background": "Voltooi in die agtergrond",
+ "Moved to the Recycle Bin: {items}": "Na die Asblik geskuif: {items}",
+ "Show": "Wys",
+ "Stop all": "Stop alles",
+ "Why?": "Hoekom?",
+ "about {n} min left": "nog omtrent {n} min.",
+ "less than a minute left": "nog minder as 'n minuut",
+ "Still to be moved to the Recycle Bin: {items}": "Moet nog na die Asblik geskuif word: {items}",
+ "Waiting: {n}": "Wag: {n}"
 }

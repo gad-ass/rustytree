@@ -273,5 +273,18 @@
  "Used space": "Hapësira e përdorur",
  "Fast scan": "Skanim i shpejtë",
  "Almost full": "Pothuajse plot",
- "Drives by size": "Disqet sipas madhësisë"
+ "Drives by size": "Disqet sipas madhësisë",
+ "Add to the queue": "Shto në radhë",
+ "Already on its way to the Recycle Bin": "Tashmë është rrugës për në Koshin e riciklimit",
+ "Back to {name}": "Kthehu te {name}",
+ "Close RustyTree?": "Të mbyllet RustyTree?",
+ "Finish in background": "Përfundo në sfond",
+ "Moved to the Recycle Bin: {items}": "U zhvendos në Koshin e riciklimit: {items}",
+ "Show": "Shfaq",
+ "Stop all": "Ndalo të gjitha",
+ "Why?": "Pse?",
+ "about {n} min left": "edhe rreth {n} min",
+ "less than a minute left": "edhe më pak se një minutë",
+ "Still to be moved to the Recycle Bin: {items}": "Për t'u zhvendosur ende në Koshin e riciklimit: {items}",
+ "Waiting: {n}": "Në pritje: {n}"
 }

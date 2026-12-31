@@ -273,5 +273,18 @@
  "Used space": "Ruang terpakai",
  "Fast scan": "Pemindaian cepat",
  "Almost full": "Hampir penuh",
- "Drives by size": "Drive menurut ukuran"
+ "Drives by size": "Drive menurut ukuran",
+ "Add to the queue": "Tambahkan ke antrean",
+ "Already on its way to the Recycle Bin": "Sudah dalam proses ke Recycle Bin",
+ "Back to {name}": "Kembali ke {name}",
+ "Close RustyTree?": "Tutup RustyTree?",
+ "Finish in background": "Selesaikan di latar belakang",
+ "Moved to the Recycle Bin: {items}": "Dipindahkan ke Recycle Bin: {items}",
+ "Show": "Tampilkan",
+ "Stop all": "Hentikan semua",
+ "Why?": "Mengapa?",
+ "about {n} min left": "sekitar {n} mnt lagi",
+ "less than a minute left": "kurang dari semenit lagi",
+ "Still to be moved to the Recycle Bin: {items}": "Masih harus dipindahkan ke Recycle Bin: {items}",
+ "Waiting: {n}": "Menunggu: {n}"
 }

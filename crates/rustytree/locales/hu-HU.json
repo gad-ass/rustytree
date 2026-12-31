@@ -273,5 +273,18 @@
  "Used space": "Használt terület",
  "Fast scan": "Gyors vizsgálat",
  "Almost full": "Majdnem megtelt",
- "Drives by size": "Meghajtók méret szerint"
+ "Drives by size": "Meghajtók méret szerint",
+ "Add to the queue": "Hozzáadás a várólistához",
+ "Already on its way to the Recycle Bin": "Már úton van a Lomtárba",
+ "Back to {name}": "Vissza ide: {name}",
+ "Close RustyTree?": "Bezárja a RustyTree programot?",
+ "Finish in background": "Befejezés a háttérben",
+ "Moved to the Recycle Bin: {items}": "Áthelyezve a Lomtárba: {items}",
+ "Show": "Megjelenítés",
+ "Stop all": "Összes leállítása",
+ "Why?": "Miért?",
+ "about {n} min left": "még kb. {n} perc",
+ "less than a minute left": "még kevesebb mint egy perc",
+ "Still to be moved to the Recycle Bin: {items}": "Még áthelyezendő a Lomtárba: {items}",
+ "Waiting: {n}": "Várakozik: {n}"
 }

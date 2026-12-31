@@ -273,5 +273,18 @@
  "Used space": "Užimta vieta",
  "Fast scan": "Greitas nuskaitymas",
  "Almost full": "Beveik pilnas",
- "Drives by size": "Diskai pagal dydį"
+ "Drives by size": "Diskai pagal dydį",
+ "Add to the queue": "Įtraukti į eilę",
+ "Already on its way to the Recycle Bin": "Jau keliauja į Šiukšlinę",
+ "Back to {name}": "Grįžti į {name}",
+ "Close RustyTree?": "Uždaryti „RustyTree“?",
+ "Finish in background": "Baigti fone",
+ "Moved to the Recycle Bin: {items}": "Perkelta į Šiukšlinę: {items}",
+ "Show": "Rodyti",
+ "Stop all": "Stabdyti viską",
+ "Why?": "Kodėl?",
+ "about {n} min left": "liko apie {n} min.",
+ "less than a minute left": "liko mažiau nei minutė",
+ "Still to be moved to the Recycle Bin: {items}": "Dar reikia perkelti į Šiukšlinę: {items}",
+ "Waiting: {n}": "Laukia: {n}"
 }

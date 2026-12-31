@@ -273,5 +273,18 @@
  "Used space": "Brukt plass",
  "Fast scan": "Hurtigskanning",
  "Almost full": "Nesten full",
- "Drives by size": "Stasjoner etter størrelse"
+ "Drives by size": "Stasjoner etter størrelse",
+ "Add to the queue": "Legg i køen",
+ "Already on its way to the Recycle Bin": "Er allerede på vei til papirkurven",
+ "Back to {name}": "Tilbake til {name}",
+ "Close RustyTree?": "Lukke RustyTree?",
+ "Finish in background": "Fullfør i bakgrunnen",
+ "Moved to the Recycle Bin: {items}": "Flyttet til papirkurven: {items}",
+ "Show": "Vis",
+ "Stop all": "Stopp alle",
+ "Why?": "Hvorfor?",
+ "about {n} min left": "ca. {n} min igjen",
+ "less than a minute left": "under ett minutt igjen",
+ "Still to be moved to the Recycle Bin: {items}": "Gjenstår å flytte til papirkurven: {items}",
+ "Waiting: {n}": "Venter: {n}"
 }

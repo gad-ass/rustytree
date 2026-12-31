@@ -273,5 +273,18 @@
  "Used space": "Занятая прастора",
  "Fast scan": "Хуткае сканаванне",
  "Almost full": "Амаль запоўнены",
- "Drives by size": "Дыскі паводле памеру"
+ "Drives by size": "Дыскі паводле памеру",
+ "Add to the queue": "Дадаць у чаргу",
+ "Already on its way to the Recycle Bin": "Ужо перамяшчаецца ў Кошык",
+ "Back to {name}": "Назад да {name}",
+ "Close RustyTree?": "Закрыць RustyTree?",
+ "Finish in background": "Скончыць у фоне",
+ "Moved to the Recycle Bin: {items}": "Перамешчана ў Кошык: {items}",
+ "Show": "Паказаць",
+ "Stop all": "Спыніць усё",
+ "Why?": "Чаму?",
+ "about {n} min left": "засталося каля {n} хв",
+ "less than a minute left": "засталося менш за хвіліну",
+ "Still to be moved to the Recycle Bin: {items}": "Яшчэ трэба перамясціць у Кошык: {items}",
+ "Waiting: {n}": "У чарзе: {n}"
 }

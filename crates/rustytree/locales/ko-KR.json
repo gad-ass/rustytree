@@ -273,5 +273,18 @@
  "Used space": "사용한 공간",
  "Fast scan": "빠른 검사",
  "Almost full": "거의 가득 참",
- "Drives by size": "크기별 드라이브"
+ "Drives by size": "크기별 드라이브",
+ "Add to the queue": "대기열에 추가",
+ "Already on its way to the Recycle Bin": "이미 휴지통으로 이동하는 중",
+ "Back to {name}": "{name}(으)로 돌아가기",
+ "Close RustyTree?": "RustyTree를 닫을까요?",
+ "Finish in background": "백그라운드에서 완료",
+ "Moved to the Recycle Bin: {items}": "휴지통으로 이동함: {items}",
+ "Show": "표시",
+ "Stop all": "모두 중지",
+ "Why?": "이유",
+ "about {n} min left": "약 {n}분 남음",
+ "less than a minute left": "1분 미만 남음",
+ "Still to be moved to the Recycle Bin: {items}": "아직 휴지통으로 이동할 항목: {items}",
+ "Waiting: {n}": "대기 중: {n}"
 }

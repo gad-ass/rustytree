@@ -273,5 +273,18 @@
  "Used space": "Spațiu utilizat",
  "Fast scan": "Scanare rapidă",
  "Almost full": "Aproape plin",
- "Drives by size": "Unități după dimensiune"
+ "Drives by size": "Unități după dimensiune",
+ "Add to the queue": "Adaugă în coadă",
+ "Already on its way to the Recycle Bin": "Este deja în drum spre Coșul de reciclare",
+ "Back to {name}": "Înapoi la {name}",
+ "Close RustyTree?": "Închideți RustyTree?",
+ "Finish in background": "Finalizează în fundal",
+ "Moved to the Recycle Bin: {items}": "Mutat în Coșul de reciclare: {items}",
+ "Show": "Afișează",
+ "Stop all": "Oprește tot",
+ "Why?": "De ce?",
+ "about {n} min left": "au rămas aproximativ {n} min",
+ "less than a minute left": "a rămas mai puțin de un minut",
+ "Still to be moved to the Recycle Bin: {items}": "Încă de mutat în Coșul de reciclare: {items}",
+ "Waiting: {n}": "În așteptare: {n}"
 }

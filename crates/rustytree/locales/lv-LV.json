@@ -273,5 +273,18 @@
  "Used space": "Izmantotā vieta",
  "Fast scan": "Ātrā skenēšana",
  "Almost full": "Gandrīz pilns",
- "Drives by size": "Diski pēc lieluma"
+ "Drives by size": "Diski pēc lieluma",
+ "Add to the queue": "Pievienot rindai",
+ "Already on its way to the Recycle Bin": "Jau tiek pārvietots uz atkritni",
+ "Back to {name}": "Atpakaļ uz {name}",
+ "Close RustyTree?": "Aizvērt RustyTree?",
+ "Finish in background": "Pabeigt fonā",
+ "Moved to the Recycle Bin: {items}": "Pārvietots uz atkritni: {items}",
+ "Show": "Rādīt",
+ "Stop all": "Apturēt visu",
+ "Why?": "Kāpēc?",
+ "about {n} min left": "atlikušas apm. {n} min",
+ "less than a minute left": "atlikusi mazāk nekā minūte",
+ "Still to be moved to the Recycle Bin: {items}": "Vēl jāpārvieto uz atkritni: {items}",
+ "Waiting: {n}": "Gaida: {n}"
 }

@@ -273,5 +273,18 @@
  "Used space": "Χρησιμοποιημένος χώρος",
  "Fast scan": "Γρήγορη σάρωση",
  "Almost full": "Σχεδόν πλήρης",
- "Drives by size": "Μονάδες κατά μέγεθος"
+ "Drives by size": "Μονάδες κατά μέγεθος",
+ "Add to the queue": "Προσθήκη στην ουρά",
+ "Already on its way to the Recycle Bin": "Μεταφέρεται ήδη στον Κάδο ανακύκλωσης",
+ "Back to {name}": "Πίσω στο {name}",
+ "Close RustyTree?": "Κλείσιμο του RustyTree;",
+ "Finish in background": "Ολοκλήρωση στο παρασκήνιο",
+ "Moved to the Recycle Bin: {items}": "Μετακινήθηκαν στον Κάδο ανακύκλωσης: {items}",
+ "Show": "Εμφάνιση",
+ "Stop all": "Διακοπή όλων",
+ "Why?": "Γιατί;",
+ "about {n} min left": "απομένουν περίπου {n} λεπτά",
+ "less than a minute left": "απομένει λιγότερο από ένα λεπτό",
+ "Still to be moved to the Recycle Bin: {items}": "Απομένουν για μετακίνηση στον Κάδο ανακύκλωσης: {items}",
+ "Waiting: {n}": "Σε αναμονή: {n}"
 }

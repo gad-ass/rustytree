@@ -273,5 +273,18 @@
  "Used space": "დაკავებული სივრცე",
  "Fast scan": "სწრაფი სკანირება",
  "Almost full": "თითქმის სავსეა",
- "Drives by size": "დისკები ზომის მიხედვით"
+ "Drives by size": "დისკები ზომის მიხედვით",
+ "Add to the queue": "რიგში დამატება",
+ "Already on its way to the Recycle Bin": "უკვე გადადის რეციკლის ურნაში",
+ "Back to {name}": "დაბრუნება: {name}",
+ "Close RustyTree?": "დაიხუროს RustyTree?",
+ "Finish in background": "ფონურად დასრულება",
+ "Moved to the Recycle Bin: {items}": "გადატანილია რეციკლის ურნაში: {items}",
+ "Show": "ჩვენება",
+ "Stop all": "ყველას შეჩერება",
+ "Why?": "რატომ?",
+ "about {n} min left": "დარჩა დაახლოებით {n} წთ",
+ "less than a minute left": "დარჩა წუთზე ნაკლები",
+ "Still to be moved to the Recycle Bin: {items}": "ჯერ კიდევ გადასატანია რეციკლის ურნაში: {items}",
+ "Waiting: {n}": "ელოდება: {n}"
 }

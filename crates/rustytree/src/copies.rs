@@ -6,15 +6,16 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rustytree_scan::dupes::{self, Copy, Found, Frame, Group, Memory, Running, Whose};
 use rustytree_scan::{FileId, NodeId, Totals, Tree, frames};
 
 use crate::lang::say;
 use crate::older::Ticked;
+use crate::queue::Lock;
 use crate::recycle::{self, Asked, Checked, No};
 
 pub enum State {
@@ -44,31 +45,43 @@ pub enum Line {
 pub struct Moving {
     stop: AtomicBool,
     done: AtomicU64,
+    /// How much of it that was.
+    sent: AtomicU64,
     pub all: u64,
     /// What moves, where it is a single thing.
     pub name: Option<String>,
     /// How much all of it is.
     pub size: u64,
-    since: Option<Instant>,
+    since: OnceLock<Instant>,
     /// Those that went and are still in the window.
     gone: Mutex<Vec<NodeId>>,
 }
 
 impl Moving {
     pub fn of(all: u64) -> Moving {
-        Moving { all, since: Some(Instant::now()), ..Default::default() }
+        Moving { all, ..Default::default() }
     }
 
     pub fn sized(self, size: u64) -> Moving {
         Moving { size, ..self }
     }
 
-    pub fn named(self, name: String) -> Moving {
-        Moving { name: Some(name), ..self }
+    pub fn named(self, name: Option<String>) -> Moving {
+        Moving { name, ..self }
+    }
+
+    /// Until then it waits for those before it.
+    pub fn begin(&self) {
+        _ = self.since.set(Instant::now());
     }
 
     pub fn seconds(&self) -> u64 {
-        self.since.map_or(0, |s| s.elapsed().as_secs())
+        self.since.get().map_or(0, |s| s.elapsed().as_secs())
+    }
+
+    /// How long the rest takes at the pace so far; `None` while that says nothing yet.
+    pub fn left(&self) -> Option<Duration> {
+        time_left(self.since.get()?.elapsed(), self.done(), self.all)
     }
 
     pub fn stop(&self) {
@@ -83,6 +96,11 @@ impl Moving {
         self.done.load(Relaxed)
     }
 
+    /// How much went so far.
+    pub fn sent(&self) -> u64 {
+        self.sent.load(Relaxed)
+    }
+
     fn went(&self, n: NodeId) {
         self.gone.lock().unwrap_or_else(|e| e.into_inner()).push(n);
     }
@@ -91,6 +109,11 @@ impl Moving {
     pub fn take_gone(&self) -> Vec<NodeId> {
         std::mem::take(&mut *self.gone.lock().unwrap_or_else(|e| e.into_inner()))
     }
+}
+
+/// By the number of things, for in the bin a large file goes as fast as a small one.
+fn time_left(gone: Duration, done: u64, all: u64) -> Option<Duration> {
+    (done >= 5 && gone >= Duration::from_secs(3) && all > done).then(|| gone.mul_f64((all - done) as f64 / done as f64))
 }
 
 /// What the groups listed come to: added up once and not for every picture of the window, for there may be a hundred thousand of them.
@@ -148,7 +171,8 @@ pub struct Copies {
     pub note: Option<String>,
     /// Copies of this search went to the bin.
     pub moved: bool,
-    pub moving: Option<Arc<Moving>>,
+    /// What is on its way to the bin: it has no mark and gets none, and it is none of the copies that stay.
+    lock: Rc<Lock>,
 }
 
 /// What a search found and what was chosen in it, to find it again after another scan.
@@ -230,7 +254,7 @@ fn is_time(scanned: u32, written: u64) -> bool {
 
 impl Default for Copies {
     fn default() -> Self {
-        Copies { state: State::Before, folder: 0, min: 0, floor: 0, memory: Arc::default(), marked_before: HashSet::new(), parts: Parts::Unread, parts_open: false, own: 0, marks: HashSet::new(), by_hand: HashMap::new(), presses: 0, oldest: false, listed: Vec::new(), open: Vec::new(), lines: Vec::new(), group_of: HashMap::new(), stamp: 0, places: RefCell::default(), names: RefCell::default(), sums: RefCell::default(), note: None, moved: false, moving: None }
+        Copies { state: State::Before, folder: 0, min: 0, floor: 0, memory: Arc::default(), marked_before: HashSet::new(), parts: Parts::Unread, parts_open: false, own: 0, marks: HashSet::new(), by_hand: HashMap::new(), presses: 0, oldest: false, listed: Vec::new(), open: Vec::new(), lines: Vec::new(), group_of: HashMap::new(), stamp: 0, places: RefCell::default(), names: RefCell::default(), sums: RefCell::default(), note: None, moved: false, lock: Rc::default() }
     }
 }
 
@@ -253,19 +277,25 @@ fn has_mark(marks: &HashSet<NodeId>, c: &Copy) -> bool {
     !c.in_run && marks.contains(&c.node)
 }
 
-/// Whether this one may be marked: nobody needs it where it is, and another copy stays unmarked.
-fn may_mark(g: &Group, marks: &HashSet<NodeId>, c: &Copy) -> bool {
-    !c.stays() && g.files.iter().any(|o| o.node != c.node && !has_mark(marks, o))
+fn is_going(lock: &Lock, c: &Copy) -> bool {
+    !lock.is_empty() && c.nodes().any(|n| lock.has(n))
+}
+
+/// Whether this one may be marked: nobody needs it where it is, it is not on its way already, and another copy stays unmarked.
+fn may_mark(g: &Group, marks: &HashSet<NodeId>, lock: &Lock, c: &Copy) -> bool {
+    !c.stays() && !is_going(lock, c) && g.files.iter().any(|o| o.node != c.node && !has_mark(marks, o) && !is_going(lock, o))
 }
 
 /// The copies to go when one of the user's own stays: the newest or the oldest, or one with other names, which would free nothing, or a
 /// frame of a sequence. A
 /// copy that Windows or a program needs does not count as that one: it lies where it can be cleaned away without a word. And what is part
 /// of a program does not go this way at all: every program needs its own.
-fn all_but_one(g: &Group, newest: bool) -> Vec<NodeId> {
-    let going: Vec<&Copy> = g.files.iter().filter(|c| c.frees() && !c.part).collect();
+fn all_but_one(g: &Group, newest: bool, lock: &Lock) -> Vec<NodeId> {
+    // (what is on its way already is as good as gone)
+    let there = |c: &&Copy| !is_going(lock, c);
+    let going: Vec<&Copy> = g.files.iter().filter(there).filter(|c| c.frees() && !c.part).collect();
     let stays = match newest {
-        _ if g.files.iter().any(|c| c.is_first_to_stay() && !c.part) => None,
+        _ if g.files.iter().filter(there).any(|c| c.is_first_to_stay() && !c.part) => None,
         // (of two written at once the first)
         true => going.iter().rev().max_by_key(|c| c.written),
         false => going.iter().min_by_key(|c| c.written),
@@ -275,9 +305,36 @@ fn all_but_one(g: &Group, newest: bool) -> Vec<NodeId> {
 }
 
 impl Copies {
-    /// Forgets the search; copies on their way to the bin go on.
+    /// Forgets the search.
     pub fn reset(&mut self) {
-        *self = Copies { moving: self.moving.take(), stamp: self.stamp + 1, ..Default::default() };
+        *self = Copies { stamp: self.stamp + 1, ..Default::default() };
+    }
+
+    /// These are on their way to the bin, or not any more.
+    pub fn lock(&mut self, lock: Rc<Lock>) {
+        self.lock = lock;
+        if !self.lock.is_empty() {
+            let going: Vec<NodeId> = self.found().into_iter().flat_map(|f| &f.groups).flat_map(|g| &g.files).filter(|c| self.is_going(c)).map(|c| c.node).collect();
+            going.iter().for_each(|n| _ = (self.marks.remove(n), self.by_hand.remove(n)));
+        }
+        self.sums.take();
+    }
+
+    pub fn is_going(&self, c: &Copy) -> bool {
+        is_going(&self.lock, c)
+    }
+
+    /// Whether one of a group is on its way.
+    pub fn some_go(&self, group: usize) -> bool {
+        !self.lock.is_empty() && self.found().and_then(|f| f.groups.get(group)).is_some_and(|g| g.files.iter().any(|c| self.is_going(c)))
+    }
+
+    /// Marks these again, as far as one copy still stays: they did not go.
+    pub fn mark_these(&mut self, nodes: &HashSet<NodeId>) {
+        let again: Vec<(usize, usize)> = self.groups().flat_map(|(g, x)| x.files.iter().enumerate().filter(|(_, c)| c.nodes().any(|n| nodes.contains(&n))).map(move |(i, _)| (g, i))).collect();
+        for (g, i) in again {
+            self.set(g, i, true);
+        }
     }
 
     /// Another scan is on the screen, where the same number is another file.
@@ -290,7 +347,7 @@ impl Copies {
         let memory = if afresh { Arc::default() } else { self.memory.clone() };
         let marked_before = if self.found().is_some() { std::mem::take(&mut self.marks) } else { std::mem::take(&mut self.marked_before) };
         let run = Running::start(tree, folder, min, Whose::Own, |p| recycle::kept(p).is_some(), memory.clone());
-        *self = Copies { state: State::Searching(run, Instant::now()), folder, min, floor: min, memory, marked_before, oldest: self.oldest, stamp: self.stamp + 1, ..Default::default() };
+        *self = Copies { state: State::Searching(run, Instant::now()), folder, min, floor: min, memory, marked_before, oldest: self.oldest, stamp: self.stamp + 1, lock: self.lock.clone(), ..Default::default() };
     }
 
     /// What was found, for [`take_back`](Self::take_back); `None` before a search and while one runs.
@@ -307,7 +364,7 @@ impl Copies {
     pub fn take_back(&mut self, b: FoundNow) {
         let marks = b.marks;
         let parts = if b.parts.0 { Parts::Read } else { Parts::Unread };
-        *self = Copies { listed: b.found.groups.iter().map(|g| g.size >= b.floor).collect(), state: State::Done(b.found), folder: b.folder, min: b.min, floor: b.floor, own: b.own, open: b.open, parts, parts_open: b.parts.1, oldest: b.oldest, moving: self.moving.take(), stamp: self.stamp + 1, ..Default::default() };
+        *self = Copies { listed: b.found.groups.iter().map(|g| g.size >= b.floor).collect(), state: State::Done(b.found), folder: b.folder, min: b.min, floor: b.floor, own: b.own, open: b.open, parts, parts_open: b.parts.1, oldest: b.oldest, stamp: self.stamp + 1, lock: self.lock.clone(), ..Default::default() };
         // (one by one: a group of which only marked ones are left keeps one)
         let again: Vec<(usize, usize)> = self.groups().flat_map(|(g, x)| x.files.iter().enumerate().filter(|(_, c)| marks.contains(&c.node)).map(move |(i, _)| (g, i))).collect();
         for (g, i) in again {
@@ -403,8 +460,9 @@ impl Copies {
                     *s.by_group.entry(i).or_default() += 1;
                 }
             }
-            let all = s.marked.0 == 0;
-            let on_map: HashSet<NodeId> = self.groups().flat_map(|(_, g)| &g.files).filter(|c| all || self.is_marked(c)).flat_map(Copy::nodes).collect();
+            // (on the map also those on their way)
+            let all = s.marked.0 == 0 && self.lock.is_empty();
+            let on_map: HashSet<NodeId> = self.groups().flat_map(|(_, g)| &g.files).filter(|c| all || self.is_marked(c) || self.is_going(c)).flat_map(Copy::nodes).collect();
             s.on_map = (!on_map.is_empty()).then(|| Rc::new(on_map));
             Rc::new(s)
         }).clone()
@@ -569,7 +627,7 @@ impl Copies {
     pub fn toggle(&mut self, group: usize, file: usize) -> bool {
         let Some(g) = self.found().and_then(|f| f.groups.get(group)) else { return true };
         let Some(c) = g.files.get(file) else { return true };
-        let (n, may, on) = (c.node, may_mark(g, &self.marks, c), has_mark(&self.marks, c));
+        let (n, may, on) = (c.node, may_mark(g, &self.marks, &self.lock, c), has_mark(&self.marks, c));
         self.sums.take();
         if on { self.marks.remove(&n) } else { may && self.mark(n) }
     }
@@ -583,7 +641,7 @@ impl Copies {
     /// Marks a file whose box was pressed. When all its other copies are marked it changes places with the one marked last, which stays
     /// instead: so one of them always does.
     pub fn press(&mut self, group: usize, file: usize) {
-        if self.set(group, file, true) {
+        if self.set(group, file, true) || self.found().and_then(|f| f.groups.get(group)?.files.get(file)).is_some_and(|c| self.is_going(c)) {
             return;
         }
         let Some(g) = self.found().and_then(|f| f.groups.get(group)) else { return };
@@ -599,7 +657,7 @@ impl Copies {
 
     /// What the box of a group marks.
     fn all_in(&self, group: usize) -> Vec<NodeId> {
-        self.found().and_then(|f| f.groups.get(group)).map_or_else(Vec::new, |g| all_but_one(g, !self.oldest))
+        self.found().and_then(|f| f.groups.get(group)).map_or_else(Vec::new, |g| all_but_one(g, !self.oldest, &self.lock))
     }
 
     /// The box of a group. `None` where it has none: nothing in it may go. (Whichever stays: with as many marked there is no more to mark.)
@@ -636,7 +694,7 @@ impl Copies {
     pub fn mark_all(&mut self, newest: bool) -> u64 {
         self.oldest = !newest;
         self.by_hand.clear();
-        self.marks = self.groups().flat_map(|(_, g)| all_but_one(g, newest)).collect();
+        self.marks = self.groups().flat_map(|(_, g)| all_but_one(g, newest, &self.lock)).collect();
         self.sums.take();
         self.groups().flat_map(|(_, g)| &g.files).filter(|c| c.part && c.frees()).count() as u64
     }
@@ -655,7 +713,9 @@ impl Copies {
     /// The groups with something marked (or `only` this one), and the files of it: of a sequence all.
     pub fn to_move(&self, only: Option<usize>) -> Vec<(Group, HashSet<NodeId>)> {
         let of = |g: &Group| g.files.iter().filter(|c| self.is_marked(c)).flat_map(Copy::nodes).collect::<HashSet<_>>();
-        self.groups().filter(|(i, _)| only.is_none_or(|o| o == *i)).map(|(_, g)| (g.clone(), of(g))).filter(|x| !x.1.is_empty()).collect()
+        // (what goes before them is none of those that stay)
+        let left = |g: &Group| Group { files: g.files.iter().filter(|c| !self.is_going(c)).cloned().collect(), ..g.clone() };
+        self.groups().filter(|(i, _)| only.is_none_or(|o| o == *i)).map(|(_, g)| (g, of(g))).filter(|x| !x.1.is_empty()).map(|(g, of)| (left(g), of)).collect()
     }
 
     /// How many files that is, and what it frees.
@@ -758,6 +818,7 @@ fn move_by(list: &[(Group, HashSet<NodeId>)], m: &Moving, fits: impl Fn(&Copy) -
                 if matches!(r, Ok(()) | Err(No::Unsure)) {
                     out.gone.push(f.node);
                     // (a sequence leaves the window whole, after its last frame)
+                    m.sent.fetch_add(*size, Relaxed);
                     if i + 1 == files.len() {
                         files.iter().for_each(|(_, f)| m.went(f.node));
                     }
@@ -807,6 +868,7 @@ fn each_with(list: &[(NodeId, Checked)], m: &Moving, send: impl Fn(usize, &Check
         m.done.fetch_add(1, Relaxed);
         if matches!(r, Ok(()) | Err(No::Unsure)) {
             out.gone.push(*n);
+            m.sent.fetch_add(c.size, Relaxed);
             m.went(*n);
         }
         match r {
@@ -958,10 +1020,10 @@ mod tests {
         assert_eq!((r.gone.len(), r.left.len()), (3, 0));
         // all together: one that changed stops the question
         let mut asked: Vec<_> = list.iter().map(|(n, _)| Asked::of(&tree, *n)).collect();
-        assert_eq!(recycle::check_all(&asked).unwrap().iter().map(|c| c.size).sum::<u64>(), 15);
+        assert_eq!(recycle::check_all(&asked, &[]).unwrap().iter().map(|c| c.size).sum::<u64>(), 15);
         let whole = asked.clone();
         asked[3].id = asked[2].id;
-        assert_eq!(recycle::check_all(&asked), Err((3, No::Changed)));
+        assert_eq!(recycle::check_all(&asked, &[]), Err((3, No::Changed)));
         // an older version goes only while one that stays is there as it was scanned
         let stays = |v: &[&[usize]]| Stays::new(v.iter().map(|v| Arc::new(v.iter().map(|&i| whole[i].clone()).collect())).collect());
         let goes = |stay: &[usize]| older_goes(Some(&stays(&stay.iter().map(std::slice::from_ref).collect::<Vec<_>>())), &list[0].1, &Seen::default(), |_| Ok(()));
@@ -1058,6 +1120,27 @@ mod tests {
         c.clear();
         assert!(!c.toggle(3, 1) && c.toggle(3, 0));
         assert_eq!(c.marked(), (1, 0));
+    }
+
+    #[test]
+    fn what_is_on_its_way_is_no_copy_that_stays() {
+        let mut c = with(vec![Group { size: 10, files: vec![copy(1, 5), copy(2, 9), copy(3, 7)] }]);
+        c.mark_all(false);
+        c.lock(Lock::for_tests(&[2]));
+        assert_eq!(sorted(&c), [3]);
+        // the newest is on its way: the next one stays
+        c.mark_all(true);
+        assert_eq!(sorted(&c), [1]);
+        assert!(!c.set(0, 2, true) && !c.toggle(0, 1));
+        c.press(0, 1);
+        assert_eq!(sorted(&c), [1]);
+        // and it is none of those that a move counts on
+        let all = c.to_move(None);
+        assert_eq!((all[0].0.files.iter().map(|c| c.node).collect::<Vec<_>>(), &all[0].1), (vec![1, 3], &HashSet::from([1])));
+        // it did not go after all
+        c.lock(Rc::default());
+        c.mark_these(&HashSet::from([2]));
+        assert_eq!(sorted(&c), [1, 2]);
     }
 
     #[test]

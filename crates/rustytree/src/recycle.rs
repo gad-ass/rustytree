@@ -181,6 +181,18 @@ pub struct Checked {
     pub main: Vec<String>,
 }
 
+impl Checked {
+    /// What it takes in the bin.
+    pub fn room(&self) -> u64 {
+        self.room
+    }
+
+    #[cfg(test)]
+    pub fn for_tests(path: PathBuf, id: FileId, size: u64) -> Checked {
+        Checked { path, id, dir: false, size, files: 1, room: size, newest: 0, main: Vec::new() }
+    }
+}
+
 /// What the scan knew of an entry: the user decided by that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Was {
@@ -747,7 +759,7 @@ impl Run {
 
     /// [`check_all`], a moment before they are moved.
     pub fn check_all(&mut self, files: &[Asked]) -> Result<Vec<Checked>, (usize, No)> {
-        check_all_by(files, Some(self))
+        check_all_by(files, &[], Some(self))
     }
 }
 
@@ -976,17 +988,46 @@ fn check_by(asked: &Asked, bins: &mut Bins, mut run: Option<&mut Run>) -> Result
 
 /// [`check_asked`] for each of several entries, and whether the bin has room for all of them together: else the last ones would push
 /// out the first. All or none: with the first that cannot go, its place in the list and why.
-pub fn check_all(files: &[Asked]) -> Result<Vec<Checked>, (usize, No)> {
-    check_all_by(files, None)
+/// `before`: what still goes there before them, with what it takes, on whatever drive: that has its room first.
+pub fn check_all(files: &[Asked], before: &[(PathBuf, u64)]) -> Result<Vec<Checked>, (usize, No)> {
+    check_all_by(files, before, None)
 }
 
-fn check_all_by(files: &[Asked], mut run: Option<&mut Run>) -> Result<Vec<Checked>, (usize, No)> {
+/// Whether the drive's letter is the same.
+fn is_on(p: &Path, root: &str) -> bool {
+    p.to_str().and_then(|p| p.get(..3)).is_some_and(|d| d.eq_ignore_ascii_case(root))
+}
+
+/// Whether the bins still have room for all of these together. Only that: whatever else speaks against one of them is found right before
+/// it is moved. Not on the interface thread.
+pub fn fits(list: &[(&Path, u64)]) -> Result<(), No> {
+    let mut roots: Vec<String> = Vec::new();
+    for (p, _) in list {
+        if let Some(root) = p.to_str().and_then(|p| p.get(..3)).filter(|d| d.ends_with(r":\") && !roots.iter().any(|r| r.eq_ignore_ascii_case(d))) {
+            roots.push(root.to_string());
+        }
+    }
+    let Ok(own) = read_own() else { return Ok(()) };
+    for root in roots {
+        let Ok(bin) = read_bin(&root).and_then(|b| Ok(Bin { used: read_used(&root)?, ..b })) else { continue };
+        let there: Vec<_> = list.iter().filter(|x| is_on(x.0, &root)).copied().collect();
+        match all_take(&bin, &own, &there) {
+            Err(no @ No::Together { .. }) => return Err(no),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn check_all_by(files: &[Asked], before: &[(PathBuf, u64)], mut run: Option<&mut Run>) -> Result<Vec<Checked>, (usize, No)> {
     let mut bins = None;
     let list = files.iter().enumerate().map(|(i, a)| check_by(a, &mut bins, run.as_deref_mut()).map_err(|no| (i, no))).collect::<Result<Vec<_>, _>>()?;
     if let Some((root, bin, own)) = &bins {
-        let all = list.iter().fold(0u64, |a, c| a.saturating_add(c.room));
+        let before = before.iter().filter(|b| is_on(&b.0, root)).map(|b| (b.0.as_path(), b.1));
+        let list: Vec<_> = list.iter().map(|c| (c.path.as_path(), c.room)).chain(before).collect();
+        let all = list.iter().fold(0u64, |a, x| a.saturating_add(x.1));
         let used = run.map_or(Ok(bin.used), |r| r.used(root, bin.max, all)).map_err(|no| (0, no))?;
-        all_take(&Bin { used, ..*bin }, own, &list.iter().map(|c| (c.path.as_path(), c.room)).collect::<Vec<_>>()).map_err(|no| (0, no))?;
+        all_take(&Bin { used, ..*bin }, own, &list).map_err(|no| (0, no))?;
     }
     Ok(list)
 }
@@ -998,11 +1039,6 @@ pub fn is_there(a: &Asked) -> bool {
         return seen.size > 0 && (seen.names || a.was.is_none_or(|w| w.is(1, seen.size, seen.written)));
     }
     inside(&seen.path).is_ok_and(|(files, size, newest)| size > 0 && a.was.is_none_or(|w| w.is(files, size, newest)))
-}
-
-/// Moves it to the Recycle Bin when it is still what the question showed. Not on the interface thread.
-pub fn recycle(asked: &Checked) -> Result<(), No> {
-    Run::default().recycle(asked)
 }
 
 // ---- the engine

@@ -273,5 +273,18 @@
  "Used space": "ទំហំដែលបានប្រើ",
  "Fast scan": "ស្កេនរហ័ស",
  "Almost full": "ជិតពេញ",
- "Drives by size": "ដ្រាយតាមទំហំ"
+ "Drives by size": "ដ្រាយតាមទំហំ",
+ "Add to the queue": "បន្ថែមទៅជួររង់ចាំ",
+ "Already on its way to the Recycle Bin": "កំពុងផ្លាស់ទីទៅធុងចោលសម្រាមរួចហើយ",
+ "Back to {name}": "ត្រឡប់ទៅ {name}",
+ "Close RustyTree?": "បិទ RustyTree ឬ?",
+ "Finish in background": "បញ្ចប់នៅផ្ទៃខាងក្រោយ",
+ "Moved to the Recycle Bin: {items}": "បានផ្លាស់ទីទៅធុងចោលសម្រាម៖ {items}",
+ "Show": "បង្ហាញ",
+ "Stop all": "ឈប់ទាំងអស់",
+ "Why?": "ហេតុអ្វី?",
+ "about {n} min left": "នៅសល់ប្រហែល {n} នាទី",
+ "less than a minute left": "នៅសល់តិចជាងមួយនាទី",
+ "Still to be moved to the Recycle Bin: {items}": "នៅត្រូវផ្លាស់ទីទៅធុងចោលសម្រាម៖ {items}",
+ "Waiting: {n}": "កំពុងរង់ចាំ៖ {n}"
 }

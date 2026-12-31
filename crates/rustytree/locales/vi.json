@@ -273,5 +273,18 @@
  "Used space": "Dung lượng đã dùng",
  "Fast scan": "Quét nhanh",
  "Almost full": "Gần đầy",
- "Drives by size": "Ổ đĩa theo dung lượng"
+ "Drives by size": "Ổ đĩa theo dung lượng",
+ "Add to the queue": "Thêm vào hàng đợi",
+ "Already on its way to the Recycle Bin": "Đang trên đường vào Thùng rác",
+ "Back to {name}": "Quay lại {name}",
+ "Close RustyTree?": "Đóng RustyTree?",
+ "Finish in background": "Hoàn tất trong nền",
+ "Moved to the Recycle Bin: {items}": "Đã chuyển vào Thùng rác: {items}",
+ "Show": "Hiện",
+ "Stop all": "Dừng tất cả",
+ "Why?": "Tại sao?",
+ "about {n} min left": "còn khoảng {n} phút",
+ "less than a minute left": "còn chưa đến một phút",
+ "Still to be moved to the Recycle Bin: {items}": "Còn phải chuyển vào Thùng rác: {items}",
+ "Waiting: {n}": "Đang chờ: {n}"
 }

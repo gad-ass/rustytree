@@ -273,5 +273,18 @@
  "Used space": "พื้นที่ที่ใช้",
  "Fast scan": "สแกนด่วน",
  "Almost full": "เกือบเต็ม",
- "Drives by size": "ไดรฟ์ตามขนาด"
+ "Drives by size": "ไดรฟ์ตามขนาด",
+ "Add to the queue": "เพิ่มลงในคิว",
+ "Already on its way to the Recycle Bin": "กำลังย้ายไปยังถังรีไซเคิลอยู่แล้ว",
+ "Back to {name}": "กลับไปที่ {name}",
+ "Close RustyTree?": "ปิด RustyTree หรือไม่",
+ "Finish in background": "ทำต่อให้เสร็จในเบื้องหลัง",
+ "Moved to the Recycle Bin: {items}": "ย้ายไปยังถังรีไซเคิลแล้ว: {items}",
+ "Show": "แสดง",
+ "Stop all": "หยุดทั้งหมด",
+ "Why?": "ทำไม",
+ "about {n} min left": "เหลือประมาณ {n} นาที",
+ "less than a minute left": "เหลือไม่ถึงหนึ่งนาที",
+ "Still to be moved to the Recycle Bin: {items}": "ยังต้องย้ายไปยังถังรีไซเคิล: {items}",
+ "Waiting: {n}": "รออยู่: {n}"
 }

@@ -273,5 +273,18 @@
  "Used space": "Använt utrymme",
  "Fast scan": "Snabbskanning",
  "Almost full": "Nästan full",
- "Drives by size": "Enheter efter storlek"
+ "Drives by size": "Enheter efter storlek",
+ "Add to the queue": "Lägg till i kön",
+ "Already on its way to the Recycle Bin": "Redan på väg till Papperskorgen",
+ "Back to {name}": "Tillbaka till {name}",
+ "Close RustyTree?": "Stänga RustyTree?",
+ "Finish in background": "Slutför i bakgrunden",
+ "Moved to the Recycle Bin: {items}": "Flyttat till Papperskorgen: {items}",
+ "Show": "Visa",
+ "Stop all": "Stoppa alla",
+ "Why?": "Varför?",
+ "about {n} min left": "ca {n} min kvar",
+ "less than a minute left": "mindre än en minut kvar",
+ "Still to be moved to the Recycle Bin: {items}": "Återstår att flytta till Papperskorgen: {items}",
+ "Waiting: {n}": "Väntar: {n}"
 }

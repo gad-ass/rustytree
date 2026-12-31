@@ -58,7 +58,7 @@ impl Basket {
         true
     }
 
-    fn keep(&mut self, stays: impl Fn(NodeId) -> bool) {
+    pub fn keep(&mut self, stays: impl Fn(NodeId) -> bool) {
         self.items.iter_mut().for_each(|i| i.files.retain(|f| stays(f.0)));
         self.items.retain(|i| !i.files.is_empty());
     }

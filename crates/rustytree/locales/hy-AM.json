@@ -273,5 +273,18 @@
  "Used space": "Զբաղված տարածք",
  "Fast scan": "Արագ սկանավորում",
  "Almost full": "Գրեթե լի է",
- "Drives by size": "Սկավառակներն ըստ չափի"
+ "Drives by size": "Սկավառակներն ըստ չափի",
+ "Add to the queue": "Ավելացնել հերթին",
+ "Already on its way to the Recycle Bin": "Արդեն տեղափոխվում է ջնջվածների զամբյուղ",
+ "Back to {name}": "Վերադառնալ՝ {name}",
+ "Close RustyTree?": "Փակե՞լ RustyTree-ն",
+ "Finish in background": "Ավարտել հետնապլանում",
+ "Moved to the Recycle Bin: {items}": "Տեղափոխվել է ջնջվածների զամբյուղ՝ {items}",
+ "Show": "Ցույց տալ",
+ "Stop all": "Կանգնեցնել բոլորը",
+ "Why?": "Ինչո՞ւ",
+ "about {n} min left": "մնաց մոտ {n} րոպե",
+ "less than a minute left": "մնաց մեկ րոպեից պակաս",
+ "Still to be moved to the Recycle Bin: {items}": "Դեռ պետք է տեղափոխվի ջնջվածների զամբյուղ՝ {items}",
+ "Waiting: {n}": "Սպասում է՝ {n}"
 }

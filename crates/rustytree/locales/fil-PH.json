@@ -273,5 +273,18 @@
  "Used space": "Ginamit na espasyo",
  "Fast scan": "Mabilis na pag-scan",
  "Almost full": "Halos puno na",
- "Drives by size": "Mga drive ayon sa laki"
+ "Drives by size": "Mga drive ayon sa laki",
+ "Add to the queue": "Idagdag sa pila",
+ "Already on its way to the Recycle Bin": "Papunta na sa Recycle Bin",
+ "Back to {name}": "Bumalik sa {name}",
+ "Close RustyTree?": "Isara ang RustyTree?",
+ "Finish in background": "Tapusin sa background",
+ "Moved to the Recycle Bin: {items}": "Nailipat sa Recycle Bin: {items}",
+ "Show": "Ipakita",
+ "Stop all": "Ihinto lahat",
+ "Why?": "Bakit?",
+ "about {n} min left": "mga {n} min pa",
+ "less than a minute left": "wala nang isang minuto",
+ "Still to be moved to the Recycle Bin: {items}": "Ililipat pa sa Recycle Bin: {items}",
+ "Waiting: {n}": "Naghihintay: {n}"
 }

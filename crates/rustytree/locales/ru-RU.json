@@ -273,5 +273,18 @@
  "Used space": "Занято",
  "Fast scan": "Быстрое сканирование",
  "Almost full": "Почти заполнен",
- "Drives by size": "Диски по размеру"
+ "Drives by size": "Диски по размеру",
+ "Add to the queue": "Добавить в очередь",
+ "Already on its way to the Recycle Bin": "Уже перемещается в Корзину",
+ "Back to {name}": "Назад к {name}",
+ "Close RustyTree?": "Закрыть RustyTree?",
+ "Finish in background": "Закончить в фоне",
+ "Moved to the Recycle Bin: {items}": "Перемещено в Корзину: {items}",
+ "Show": "Показать",
+ "Stop all": "Остановить всё",
+ "Why?": "Почему?",
+ "about {n} min left": "осталось около {n} мин",
+ "less than a minute left": "осталось меньше минуты",
+ "Still to be moved to the Recycle Bin: {items}": "Ещё нужно переместить в Корзину: {items}",
+ "Waiting: {n}": "Ожидает: {n}"
 }

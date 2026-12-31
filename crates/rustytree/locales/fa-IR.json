@@ -273,5 +273,18 @@
  "Used space": "فضای استفاده‌شده",
  "Fast scan": "اسکن سریع",
  "Almost full": "تقریباً پر",
- "Drives by size": "درایوها بر اساس اندازه"
+ "Drives by size": "درایوها بر اساس اندازه",
+ "Add to the queue": "افزودن به صف",
+ "Already on its way to the Recycle Bin": "هم‌اکنون در راه سطل بازیافت است",
+ "Back to {name}": "بازگشت به {name}",
+ "Close RustyTree?": "RustyTree بسته شود؟",
+ "Finish in background": "تکمیل در پس‌زمینه",
+ "Moved to the Recycle Bin: {items}": "به سطل بازیافت منتقل شد: {items}",
+ "Show": "نمایش",
+ "Stop all": "توقف همه",
+ "Why?": "چرا؟",
+ "about {n} min left": "حدود {n} دقیقه مانده",
+ "less than a minute left": "کمتر از یک دقیقه مانده",
+ "Still to be moved to the Recycle Bin: {items}": "هنوز باید به سطل بازیافت منتقل شود: {items}",
+ "Waiting: {n}": "در انتظار: {n}"
 }

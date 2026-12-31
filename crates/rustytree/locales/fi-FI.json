@@ -273,5 +273,18 @@
  "Used space": "Käytetty tila",
  "Fast scan": "Pikaskannaus",
  "Almost full": "Lähes täynnä",
- "Drives by size": "Asemat koon mukaan"
+ "Drives by size": "Asemat koon mukaan",
+ "Add to the queue": "Lisää jonoon",
+ "Already on its way to the Recycle Bin": "Jo matkalla roskakoriin",
+ "Back to {name}": "Takaisin: {name}",
+ "Close RustyTree?": "Suljetaanko RustyTree?",
+ "Finish in background": "Viimeistele taustalla",
+ "Moved to the Recycle Bin: {items}": "Siirretty roskakoriin: {items}",
+ "Show": "Näytä",
+ "Stop all": "Pysäytä kaikki",
+ "Why?": "Miksi?",
+ "about {n} min left": "noin {n} min jäljellä",
+ "less than a minute left": "alle minuutti jäljellä",
+ "Still to be moved to the Recycle Bin: {items}": "Vielä siirrettävänä roskakoriin: {items}",
+ "Waiting: {n}": "Odottaa: {n}"
 }

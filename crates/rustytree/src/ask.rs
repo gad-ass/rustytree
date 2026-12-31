@@ -209,6 +209,8 @@ pub struct Card {
     pub after: Vec<String>,
     /// The button that does it, and whether it is red: it cannot be taken back, or it takes a main folder.
     pub main: Option<(&'static str, bool)>,
+    /// Another way to do it, between that and the one that closes.
+    pub other: Option<&'static str>,
     pub close: &'static str,
     /// Enter presses the one that closes.
     pub enter_closes: bool,
@@ -216,7 +218,7 @@ pub struct Card {
 
 impl Card {
     pub fn new(tone: Tone, title: impl Into<String>, close: &'static str) -> Card {
-        Card { tone, title: title.into(), sum: String::new(), caution: Vec::new(), text: Vec::new(), list: None, after: Vec::new(), main: None, close, enter_closes: true }
+        Card { tone, title: title.into(), sum: String::new(), caution: Vec::new(), text: Vec::new(), list: None, after: Vec::new(), main: None, other: None, close, enter_closes: true }
     }
 
     pub fn with_caution(self, caution: Vec<String>) -> Card {
@@ -235,10 +237,10 @@ impl Card {
 
 pub type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// `press`: what the button that does it does, and the one that closes; none for a picture, and no `hands` either.
-pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pixels>, press: Option<(Press, Press)>, hands: Option<Hands>) -> Div {
+/// `press`: what the button that does it does, the other one, and the one that closes; none for a picture, and no `hands` either.
+pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pixels>, press: Option<[Press; 3]>, hands: Option<Hands>) -> Div {
     let size = |v: f32| px(v * l.text);
-    let (main, close) = press.unzip();
+    let [main, other, close] = press.map_or([None, None, None], |p| p.map(Some));
     let button = |id: &'static str, name: &'static str, fill: Option<(Hsla, Hsla)>, ring: bool| {
         let (ground, ink) = fill.unwrap_or((l.hover, l.ink));
         h_flex().id(id).flex_shrink_0().justify_center().min_w(size(96.)).h(size(32.)).px(px(16.)).rounded(radius::SMALL).whitespace_nowrap().cursor_pointer().bg(ground).text_color(ink)
@@ -251,6 +253,7 @@ pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pix
         let fill = if for_good { (l.danger, if l.danger.l < 0.6 { gpui::white() } else { gpui::black() }) } else { (l.accent, l.on_accent) };
         button("ask-yes", name, Some(fill), false).when_some(main, |d, f| d.on_click(f))
     });
+    let otherwise = c.other.map(|name| button("ask-other", name, None, false).when_some(other, |d, f| d.on_click(f)));
     // (alone it is the main one)
     let closes = button("ask-no", c.close, c.main.is_none().then_some((l.accent, l.on_accent)), c.enter_closes).when_some(close, |d, f| d.on_click(f));
     let part = |s: &String| div().child(s.clone());
@@ -267,7 +270,7 @@ pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pix
             .when(!c.sum.is_empty(), |d| d.child(div().flex_shrink_0().child(c.sum.clone())))
             .children(c.list.as_ref().map(|r| r.draw(l, scroll, hands)))
             .children(texts(&c.after))))
-        .child(h_flex().flex_shrink_0().px(px(24.)).py(px(16.)).gap(px(8.)).flex_wrap().justify_end().bg(l.hover).border_t_1().border_color(l.divider).children(does).child(closes))
+        .child(h_flex().flex_shrink_0().px(px(24.)).py(px(16.)).gap(px(8.)).flex_wrap().justify_end().bg(l.hover).border_t_1().border_color(l.divider).children(does).children(otherwise).child(closes))
 }
 
 /// How long it takes to go. (For trials both ways can be made slower, see `flow::slow`.)

@@ -273,5 +273,18 @@
  "Used space": "Used space",
  "Fast scan": "Fast scan",
  "Almost full": "Almost full",
- "Drives by size": "Drives by size"
+ "Drives by size": "Drives by size",
+ "Add to the queue": "Add to the queue",
+ "Already on its way to the Recycle Bin": "Already on its way to the Recycle Bin",
+ "Back to {name}": "Back to {name}",
+ "Close RustyTree?": "Close RustyTree?",
+ "Finish in background": "Finish in background",
+ "Moved to the Recycle Bin: {items}": "Moved to the Recycle Bin: {items}",
+ "Show": "Show",
+ "Stop all": "Stop all",
+ "Why?": "Why?",
+ "about {n} min left": "about {n} min left",
+ "less than a minute left": "less than a minute left",
+ "Still to be moved to the Recycle Bin: {items}": "Still to be moved to the Recycle Bin: {items}",
+ "Waiting: {n}": "Waiting: {n}"
 }

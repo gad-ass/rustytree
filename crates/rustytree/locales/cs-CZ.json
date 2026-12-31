@@ -273,5 +273,18 @@
  "Used space": "Využité místo",
  "Fast scan": "Rychlé skenování",
  "Almost full": "Téměř plný",
- "Drives by size": "Disky podle velikosti"
+ "Drives by size": "Disky podle velikosti",
+ "Add to the queue": "Přidat do fronty",
+ "Already on its way to the Recycle Bin": "Už je na cestě do Koše",
+ "Back to {name}": "Zpět na {name}",
+ "Close RustyTree?": "Zavřít RustyTree?",
+ "Finish in background": "Dokončit na pozadí",
+ "Moved to the Recycle Bin: {items}": "Přesunuto do Koše: {items}",
+ "Show": "Zobrazit",
+ "Stop all": "Zastavit vše",
+ "Why?": "Proč?",
+ "about {n} min left": "zbývá asi {n} min",
+ "less than a minute left": "zbývá méně než minuta",
+ "Still to be moved to the Recycle Bin: {items}": "Do Koše zbývá přesunout: {items}",
+ "Waiting: {n}": "Čeká: {n}"
 }

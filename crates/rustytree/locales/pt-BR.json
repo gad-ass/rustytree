@@ -273,5 +273,18 @@
  "Used space": "Espaço usado",
  "Fast scan": "Verificação rápida",
  "Almost full": "Quase cheia",
- "Drives by size": "Unidades por tamanho"
+ "Drives by size": "Unidades por tamanho",
+ "Add to the queue": "Adicionar à fila",
+ "Already on its way to the Recycle Bin": "Já está a caminho da Lixeira",
+ "Back to {name}": "Voltar para {name}",
+ "Close RustyTree?": "Fechar o RustyTree?",
+ "Finish in background": "Concluir em segundo plano",
+ "Moved to the Recycle Bin: {items}": "Movido para a Lixeira: {items}",
+ "Show": "Mostrar",
+ "Stop all": "Parar tudo",
+ "Why?": "Por quê?",
+ "about {n} min left": "cerca de {n} min restantes",
+ "less than a minute left": "menos de um minuto restante",
+ "Still to be moved to the Recycle Bin: {items}": "Ainda a mover para a Lixeira: {items}",
+ "Waiting: {n}": "Aguardando: {n}"
 }
