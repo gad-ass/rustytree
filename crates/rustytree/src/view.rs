@@ -5219,8 +5219,9 @@ impl Render for View {
         let failed = matches!(&self.outcome, Some(Err(_)));
         if self.tree.is_none() || failed {
             let problem = if let Some(Err(e)) = &self.outcome { Some(e.clone()) } else { None };
-            all = all.child(h_flex().flex_shrink_0().h(self.px(44.)).px(px(12.)).justify_end().child(self.settings_button(true, cx)));
-            all = all.child(div().flex_1().min_h_0().flex().items_center().justify_center().child(v_flex().w(self.px(480.)).gap(px(14.))
+            // (over the list's side: a bar of its own took 44 px from the drives; in a narrow window the word goes)
+            let settings = div().absolute().top_0().right(px(12.)).child(self.settings_button(f32::from(window.viewport_size().width) >= 900., cx));
+            all = all.child(div().relative().flex_1().min_h_0().flex().items_center().justify_center().child(settings).child(v_flex().w(self.px(480.)).gap(px(14.))
                 .when_some(problem, |d, e| d.child(div().text_color(l.danger).child(format!("{}: {e}", self.root.as_deref().unwrap_or(Path::new("")).display()))))
                 .child(div().rounded(px(10.)).bg(l.content).border_1().border_color(l.border).child(self.places(cx)))));
             return all.children(self.overlay(window, cx)).children(self.going_question(window));
