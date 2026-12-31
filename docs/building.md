@@ -2,6 +2,9 @@
 
 [Back to the README](../README.md)
 
+On Windows, with [Rust](https://rustup.rs) installed. The releases are built with Rust 1.100.0. The first build also downloads the parts that come
+from rustyfiles and its GPUI.
+
     cargo build --release -p rustytree
     cargo test
 

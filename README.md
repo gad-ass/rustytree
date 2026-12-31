@@ -1,104 +1,80 @@
 # RustyTree
 
-**See what fills your drive: every folder in a tree, and beside it a map where the biggest files are the biggest tiles.**
+RustyTree shows what takes up the space on a Windows drive or in a folder: the folder tree on one side, a map on the other. A bigger file is a bigger tile.
 
-![A scan, a tile that leads to its file in the tree, and a folder that grows to the whole map and back](docs/pictures/main.gif)
+![The folder tree, and beside it the map: videos red, pictures purple](docs/pictures/map.png)
 
-*Recorded from the screen in RustyTree 2612.29.9. The files are a demo, with pretended sizes.*
+*The pictures show demo files and drives; their names and sizes are made up.*
 
-It runs on its own, or as an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles), in the same look. Free, open source, in 49 languages.
+It is free and open source, and runs on its own or as an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles).
 
-## Why
+## Download and first start
 
-I kept a separate program just to find out what had filled my drive. I wanted that in the look of the file manager I use, with the tree and the map side by side, and with a delete that says no when the Recycle Bin would not keep the file. rustyfiles has a Disk usage page of its own; if that is enough for you, you do not need this.
+1. Download `rustytree-<version>-x64.zip` from the [newest release](https://github.com/gad-ass/rustytree/releases/latest) (`arm64` for a PC with an ARM processor).
+2. Unpack it and run `rustytree.exe`. The program is not signed, so Windows may warn you.
+3. Say whether you want "Scan with RustyTree" in the right-click menu of folders and drives, then pick what to scan.
 
-## What you can do with it
+In rustyfiles: Settings → Add-ons → RustyTree → Install.
 
-### See what fills the drive
+## What it does
 
-Pick a drive or a folder and the map fills while it is being read. Click a tile and the tree opens at that file; double-click a folder to look at it alone. The colours show how deep a file lies, what type it is, or how big it is.
+**All drives at the start.** The first screen shows your drives by size, with what is used and free. Click one to scan it.
 
-![The same map coloured by file type: videos red, pictures purple](docs/pictures/map-by-type.png)
+![The first screen: five drives as tiles, with used and free space](docs/pictures/start.png)
 
-### Look at a file before you decide
+**Map and tree.** The map fills while the scan runs. Click a tile and the tree opens at that file. Double-click a folder to see it alone. A numbered sequence of pictures is one row and one tile.
 
-Point at something and press Space. Keep Space held and move on, and the preview follows. This part needs rustyfiles 1.3.3 or later. If you do not have it, RustyTree offers to download the official portable one for the preview (about 45 MB, and about 109 MB on the disk).
+**Filter.** Type `kind:video`, `size:>1gb`, `*.zip` or part of a name, and only what matches is shown and counted.
+
+**Preview.** Point at a file and press Space. Hold Space and move the pointer to look through several.
 
 ![Space held over a list of pictures and a film: the preview changes with the pointer](docs/pictures/preview.gif)
 
-*Recorded from the screen. The pictures are invented.*
+**Clean up.** It lists older versions (`cut_v1`, `cut_v2`, `cut_v3`) and files with the same content. Nothing is marked until you mark it. RustyTree cannot know whether a project still uses an older file, so check before you delete.
 
-### Show only what you are looking for
+![Older versions with the space they take, and where they are on the map](docs/pictures/older-versions.png)
 
-Type `kind:video`, `size:>1gb`, `*.zip` or a part of a name. The map, the tree and the numbers then count only what matches.
+Everything else, with the search rules and the settings: [RustyTree in detail](docs/details.md).
 
-![The filter set to videos: 192 GB of 450 GB](docs/pictures/filter.png)
+## What changed since the last scan
 
-### Clean up old versions and duplicates
+RustyTree remembers the last five scans of each folder. After the next one, the tab "Changes" lists what is new, larger, smaller or gone, and the map shows where. Only names, sizes and dates are kept, on your computer; you can turn it off or delete them in the settings.
 
-RustyTree finds files that were saved again and again (`cut_v1`, `cut_v2`, `cut_v3`) and files with the same content. You choose what goes; at least one version, or one copy, always stays. It cannot know whether a project still uses an older file: that is for you to say.
+![The tab Changes: 56 GB more than three days before, and the files that made it](docs/pictures/changes.png)
 
-![Older versions are marked and moved, and the tree and the map follow](docs/pictures/clean-up.gif)
+## With and without rustyfiles
 
-*Recorded from the screen, with a trial build that only pretends to move the files: nothing went to the Recycle Bin here. The sizes are pretended too.*
+On its own RustyTree is light or dark, as Windows is set, and does not look for updates. As an add-on it takes the theme, font and language of rustyfiles, and updates come through the add-on list.
 
-### Numbered pictures count as one
+The preview is a part of rustyfiles 1.3.3 or later. If RustyTree finds none, it offers to download the official portable one (about 45 MB, 109 MB on the disk) and uses it for the preview only.
 
-240 pictures of a time-lapse are one row and one tile, not 240. If some are missing, it says so: "238 of 240".
+rustyfiles also has a Disk usage page of its own. If that is enough for you, you do not need RustyTree. In a rustyfiles whose tabs can show add-ons, RustyTree can take its place: turn on "Show disk usage in a RustyTree tab" in the settings of RustyTree. [How that works](docs/details.md#in-a-tab-of-rustyfiles).
 
-![Numbered pictures as one row and one tile, drawn as a stack](docs/pictures/numbered.png)
+## Deleting and the network
 
-### Delete carefully
+- Files and folders go to the Recycle Bin, after a question. You can also empty the bin from RustyTree, after another question; that cannot be undone.
+- RustyTree refuses, and says why, when the bin has no room, on network drives and memory sticks, and for Windows' own folders.
+- In "Clean up" at least one version, or one copy, always stays.
+- It uses the network only to download the preview, after you say yes.
 
-Files only go to the Recycle Bin, and only after a question. If the bin has no room, or the file is on a network drive or a memory stick, RustyTree refuses and says why. It never offers Windows' own folders.
-
-To clean up in one go, drag things from the tree, the map or a list to the strip at the bottom. They are collected there, stay where they are, and can be taken out again; then one question moves them all.
-
-The bin itself is at the bottom of the window: what it holds, a way to open it, and one to empty it, after a question of its own. What was emptied cannot be brought back.
-
-![The question before older versions go to the Recycle Bin, with the list of them](docs/pictures/question.png)
-
-There is more, and how each thing works: [RustyTree in detail](docs/details.md).
-
-## Install
-
-**In rustyfiles:** Settings → Add-ons → RustyTree → Install. Updates show up in the same list.
-
-**On its own:**
-
-1. Download `rustytree-<version>-x64.zip` from the [newest release](https://github.com/gad-ass/rustytree/releases/latest) (`arm64` for a PC with an ARM processor).
-2. Unpack it into a folder of your choice.
-3. Run `rustytree.exe`. Windows may warn the first time, because the program is not signed.
-
-**What it changes on your computer:** it keeps its settings in `%APPDATA%\rustytree`, adds "Scan with RustyTree" to the right-click menu only if you switch that on, and uses the network only if you say yes to downloading the preview. [More about that](docs/what-it-changes.md).
-
-### Show disk usage in a rustyfiles tab
-
-This comes with the next version of RustyTree. In a version of rustyfiles that supports add-on tabs, open the installed RustyTree add-on and choose **Settings → rustyfiles → Show disk usage in a RustyTree tab**. You can open Settings before picking a drive. Then click the disk usage button next to a drive on Home. Switch tabs and come back to the same scan.
-
-![Settings on the welcome screen with Show disk usage in a RustyTree tab turned on](docs/pictures/disk-usage-tab.png)
-
-Turn the switch off to use the built-in view for new scans. After an update of RustyTree, rustyfiles shows its built-in view until you have opened the new RustyTree once; the switch stays on.
+Where it keeps its settings and how to remove everything: [What it changes on your computer](docs/what-it-changes.md).
 
 ## Not checked yet
 
-RustyTree is young. These were never tried for real:
-
 - Windows 10, and Windows on ARM.
-- Deleting on a real network drive or memory stick (it should refuse).
-- The fast scan of a whole real drive, the one that asks for administrator rights.
-- Moving older versions or a whole set of numbered pictures to the real Recycle Bin. That was only tried with a pretended move; a single file was really moved.
-- Emptying the real Recycle Bin. That was only tried with a pretended bin.
-- The translations: 165 of the 275 texts were translated by machine, and no speaker has read them.
+- Deleting on a real network drive or memory stick.
+- The fast scan of a whole drive, which asks for administrator rights. The usual scan does not need them.
+- Moving older versions or a whole numbered sequence to the real Recycle Bin, and emptying it. This was only tried with a pretended bin; a single file was really moved.
+- The translations. RustyTree has 49 languages, but more than half of the texts were translated by machine and no speaker has read them.
 
 [The full list](docs/not-checked.md). If something looks wrong, please [open an issue](https://github.com/gad-ass/rustytree/issues) and say which Windows you have.
 
 ## More
 
-- [How it compares](docs/comparison.md) with other programs
+- [Build it yourself](docs/building.md): `cargo build --release -p rustytree`
 - [What changed](CHANGELOG.md) in each version
+- [How it compares](docs/comparison.md) with other programs
 - [Correct a translation](docs/translations.md)
-- [Build it yourself](docs/building.md)
 
 ## Licence
 
