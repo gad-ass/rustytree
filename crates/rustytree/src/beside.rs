@@ -41,7 +41,7 @@ impl Box {
         self.y + self.h
     }
 
-    fn has(&self, (x, y): (i32, i32)) -> bool {
+    pub fn has(&self, (x, y): (i32, i32)) -> bool {
         x >= self.x && y >= self.y && x < self.right() && y < self.bottom()
     }
 
@@ -153,7 +153,7 @@ pub fn spot(window: isize, scale: f32, map: [f32; 4], is_list: bool) -> Option<S
     Some(Spot { window, map, is_list, pointer: (pointer.x, pointer.y), screen: Box::from(&info.rcWork), scale })
 }
 
-fn outer(h: HWND) -> Option<Box> {
+pub fn outer(h: HWND) -> Option<Box> {
     let mut r = unsafe { std::mem::zeroed() };
     (unsafe { GetWindowRect(h, &mut r) } != 0).then(|| Box::from(&r))
 }

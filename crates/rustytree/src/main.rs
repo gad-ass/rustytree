@@ -2,6 +2,7 @@
 //! RustyTree: where the space of a drive or a folder goes. A rustyfiles add-on, a program of its own.
 
 mod age;
+mod aim;
 mod ask;
 mod basket;
 mod beside;

@@ -429,6 +429,13 @@ pub fn is_space_up_elsewhere(me: isize) -> bool {
     !front.is_null() && front as isize != me && unsafe { GetAsyncKeyState(VK_SPACE as i32) } >= 0
 }
 
+/// Where the pointer is on the screens, over whatever window.
+pub fn pointer() -> (i32, i32) {
+    let mut p = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) };
+    (p.x, p.y)
+}
+
 /// Where Windows looks for the entries of this user. `RUSTYTREE_MENU_KEY` names another key, for tests: the user's own menu stays as it is.
 fn menu_key() -> String {
     std::env::var("RUSTYTREE_MENU_KEY").unwrap_or_else(|_| r"Software\Classes".into())

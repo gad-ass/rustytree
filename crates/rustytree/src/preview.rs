@@ -201,6 +201,11 @@ impl Preview {
         }
     }
 
+    /// Where its windows lie on the screens.
+    pub fn places(&self) -> Vec<beside::Box> {
+        self.shared.windows().iter().filter(|w| unsafe { IsIconic(w.0) } == 0).filter_map(|w| beside::outer(w.0)).collect()
+    }
+
     pub fn closes_after_hold(&self) -> bool {
         self.shared.hold_closes.load(SeqCst)
     }
