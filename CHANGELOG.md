@@ -2,6 +2,13 @@
 
 The newest version comes first. A version's number is its date: year and month, day, and which one of that day. Not every version here was published as a release.
 
+## 2612.31.1 (31 December 2026)
+
+New
+- RustyTree remembers its last scans of a folder and shows what grew since: the tab "Changes" lists what is new, larger, smaller or gone, the map colours it, the tree has a column for it, and the line at the bottom says how much it is. The scans stay on this computer. A switch in the settings turns it off, and a button there forgets them.
+- What a question, a message or "Collect for the Recycle Bin" lists can be looked at: Space shows the row under the pointer, and a right click has the preview, the folder, the path and the place in the tree.
+- "Remove from the list" in that menu leaves one thing out of what goes to the Recycle Bin, without starting again.
+
 ## 2612.30.1 (30 December 2026)
 
 Changed

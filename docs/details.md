@@ -21,9 +21,10 @@ RustyTree is a window of its own, with the whole folder tree, a map deeper than 
 - **Copies.** Finds files with the same content, by the whole content and not by name. The map beside the list shows where they are: the duplicates keep their full colour and the rest is dimmed. Nothing is marked for you, and one copy of each file always stays. The frames of an image sequence are never copies of each other: only a whole sequence can be one.
 - **Older versions.** Lists what was saved again under a higher number (`film_v1`, `film_v2`, `film_v3`: files, whole folders and numbered pictures), the newest first. You choose whether the newest one, two or three stay. Where something does not fit together, for example a newest version that looks unfinished, the group stands under "Check first", sorted by the reason, and nothing there is marked by itself. A version that is a folder can be unfolded to its largest files. RustyTree does not know whether an older file is still used by some project: that is for you to say.
 - **It notices changes.** A small scan is made anew by itself; for a larger one a line says that it is old and what changed first. "Scan again" keeps what you marked, as far as the files are still the same.
+- **What changed since the last scan.** RustyTree remembers its last scans of a folder. After the next one the tab "Changes" lists what is new, larger, smaller or gone, the largest change first, the map colours the same (red for more, green for less), and the tree has a column with it. The line at the bottom says how much came since the last scan. An older scan can be chosen instead.
 - **Careful deleting.** Only to the Recycle Bin, and only after asking. It first checks that the bin has room for the item. On network drives, memory sticks and anything else it cannot be sure about, it refuses and tells you why. Windows' own folders are never offered. While files go, the tree, the map and the lists follow, and Stop leaves the rest where it is.
 - **Your look.** It follows rustyfiles' theme, accent colour, font, text size and glass.
-- **49 languages**, the ones of rustyfiles, also from right to left. 108 of the 249 texts are rustyfiles' own; the other 141 were translated by machine and not checked by speakers. Corrections are welcome.
+- **49 languages**, the ones of rustyfiles, also from right to left. 110 of the 267 texts are rustyfiles' own; the other 157 were translated by machine and not checked by speakers. Corrections are welcome.
 
 ## The finer points
 
@@ -67,6 +68,11 @@ RustyTree is a window of its own, with the whole folder tree, a map deeper than 
   question never presses a button. Esc closes the menu first, then the preview, then the question.
 - Pointing at a row of the tree, a tile or a line of a list lights the same thing in the other two. What is not to be seen there is shown by the
   nearest folder around it; nothing is opened or scrolled for it.
+- A scan is compared with the last one of the same folder that was remembered, or with an earlier one chosen by its date. RustyTree compares by name and place:
+  a folder that was renamed or moved is gone in one place and new in the other, and it does not guess. A folder that only one of the two scans could read is left
+  out of the sums, and the list says how many those are. A new folder is one line, with all that is in it. The small scans that RustyTree makes by itself when
+  something changes are not remembered; "Scan again" is. Neither are a scan that was stopped and one from the window with administrator rights. A saved scan
+  that is damaged is refused with a message, and the others stay. An earlier scan can only be looked at: what is gone has no menu.
 - With the wheel held, moving the mouse scrolls the tree and the lists, as rustyfiles can do it too.
 - Windows, Program Files, ProgramData, the profile folders themselves and other people's files are never offered.
 - Files with the same content can be searched for (the tab "Clean up", then "Duplicates"): first their sizes are compared, then the start and the end of

@@ -81,7 +81,7 @@ RustyTree is young. These were never tried for real:
 - The fast scan of a whole real drive, the one that asks for administrator rights.
 - Moving older versions or a whole set of numbered pictures to the real Recycle Bin. That was only tried with a pretended move; a single file was really moved.
 - Emptying the real Recycle Bin. That was only tried with a pretended bin.
-- The translations: 141 of the 249 texts were translated by machine, and no speaker has read them.
+- The translations: 157 of the 267 texts were translated by machine, and no speaker has read them.
 
 [The full list](docs/not-checked.md). If something looks wrong, please [open an issue](https://github.com/gad-ass/rustytree/issues) and say which Windows you have.
 
