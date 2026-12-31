@@ -247,5 +247,6 @@
  "Mark all but the newest": "Marca-ho tot menys el més nou",
  "Mark all but the oldest": "Marca-ho tot menys el més antic",
  "This folder is empty": "Aquesta carpeta és buida",
- "Your whole Windows folder “{name}” would go: {items}.": "Se n’anirà tota la vostra carpeta del Windows «{name}»: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Se n’anirà tota la vostra carpeta del Windows «{name}»: {items}.",
+ "Releases page": "Pàgina de versions"
 }

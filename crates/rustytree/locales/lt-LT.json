@@ -247,5 +247,6 @@
  "Mark all but the newest": "Žymėti visus, išskyrus naujausią",
  "Mark all but the oldest": "Žymėti visus, išskyrus seniausią",
  "This folder is empty": "Šis aplankas tuščias",
- "Your whole Windows folder “{name}” would go: {items}.": "Dingtų visas jūsų „Windows“ aplankas „{name}“: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Dingtų visas jūsų „Windows“ aplankas „{name}“: {items}.",
+ "Releases page": "Laidų puslapis"
 }

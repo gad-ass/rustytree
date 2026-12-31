@@ -247,5 +247,6 @@
  "Mark all but the newest": "Markera alla utom den nyaste",
  "Mark all but the oldest": "Markera alla utom den äldsta",
  "This folder is empty": "Den här mappen är tom",
- "Your whole Windows folder “{name}” would go: {items}.": "Hela din Windows-mapp ”{name}” skulle försvinna: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Hela din Windows-mapp ”{name}” skulle försvinna: {items}.",
+ "Releases page": "Utgåvesida"
 }

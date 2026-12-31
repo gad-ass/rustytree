@@ -247,5 +247,6 @@
  "Mark all but the newest": "सबसे नए को छोड़कर सभी चिह्नित करें",
  "Mark all but the oldest": "सबसे पुराने को छोड़कर सभी चिह्नित करें",
  "This folder is empty": "यह फ़ोल्डर खाली है",
- "Your whole Windows folder “{name}” would go: {items}.": "आपका पूरा Windows फ़ोल्डर “{name}” चला जाएगा: {items}।"
+ "Your whole Windows folder “{name}” would go: {items}.": "आपका पूरा Windows फ़ोल्डर “{name}” चला जाएगा: {items}।",
+ "Releases page": "रिलीज़ पेज"
 }

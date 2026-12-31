@@ -247,5 +247,6 @@
  "Mark all but the newest": "Merkitse kaikki paitsi uusin",
  "Mark all but the oldest": "Merkitse kaikki paitsi vanhin",
  "This folder is empty": "Tämä kansio on tyhjä",
- "Your whole Windows folder “{name}” would go: {items}.": "Koko Windows-kansiosi ”{name}” poistuisi: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Koko Windows-kansiosi ”{name}” poistuisi: {items}.",
+ "Releases page": "Julkaisusivu"
 }

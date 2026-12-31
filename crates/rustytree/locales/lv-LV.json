@@ -247,5 +247,6 @@
  "Mark all but the newest": "Atzīmēt visus, izņemot jaunāko",
  "Mark all but the oldest": "Atzīmēt visus, izņemot vecāko",
  "This folder is empty": "Šī mape ir tukša",
- "Your whole Windows folder “{name}” would go: {items}.": "Pazustu visa jūsu Windows mape “{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Pazustu visa jūsu Windows mape “{name}”: {items}.",
+ "Releases page": "Laidienu lapa"
 }

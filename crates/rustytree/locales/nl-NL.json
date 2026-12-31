@@ -247,5 +247,6 @@
  "Mark all but the newest": "Alles markeren behalve de nieuwste",
  "Mark all but the oldest": "Alles markeren behalve de oudste",
  "This folder is empty": "Deze map is leeg",
- "Your whole Windows folder “{name}” would go: {items}.": "Uw hele Windows-map “{name}” zou verdwijnen: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Uw hele Windows-map “{name}” zou verdwijnen: {items}.",
+ "Releases page": "Pagina met releases"
 }

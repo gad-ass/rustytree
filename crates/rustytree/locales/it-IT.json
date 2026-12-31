@@ -247,5 +247,6 @@
  "Mark all but the newest": "Segna tutti tranne il più recente",
  "Mark all but the oldest": "Segna tutti tranne il più vecchio",
  "This folder is empty": "Questa cartella è vuota",
- "Your whole Windows folder “{name}” would go: {items}.": "Verrebbe spostata tutta la tua cartella di Windows “{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Verrebbe spostata tutta la tua cartella di Windows “{name}”: {items}.",
+ "Releases page": "Pagina delle release"
 }

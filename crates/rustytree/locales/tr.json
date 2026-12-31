@@ -247,5 +247,6 @@
  "Mark all but the newest": "En yenisi dışındakileri işaretle",
  "Mark all but the oldest": "En eskisi dışındakileri işaretle",
  "This folder is empty": "Bu klasör boş",
- "Your whole Windows folder “{name}” would go: {items}.": "Windows klasörünüzün tamamı “{name}” gider: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Windows klasörünüzün tamamı “{name}” gider: {items}.",
+ "Releases page": "Sürümler sayfası"
 }

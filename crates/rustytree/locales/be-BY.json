@@ -247,5 +247,6 @@
  "Mark all but the newest": "Пазначыць усе, акрамя найноўшай",
  "Mark all but the oldest": "Пазначыць усе, акрамя найстарэйшай",
  "This folder is empty": "Гэтая папка пустая",
- "Your whole Windows folder “{name}” would go: {items}.": "Знікне ўся ваша папка Windows «{name}»: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Знікне ўся ваша папка Windows «{name}»: {items}.",
+ "Releases page": "Старонка выпускаў"
 }

@@ -247,5 +247,6 @@
  "Mark all but the newest": "Mark all but the newest",
  "Mark all but the oldest": "Mark all but the oldest",
  "This folder is empty": "This folder is empty",
- "Your whole Windows folder “{name}” would go: {items}.": "Your whole Windows folder “{name}” would go: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Your whole Windows folder “{name}” would go: {items}.",
+ "Releases page": "Releases page"
 }

@@ -247,5 +247,6 @@
  "Mark all but the newest": "최신 항목만 빼고 모두 표시",
  "Mark all but the oldest": "가장 오래된 항목만 빼고 모두 표시",
  "This folder is empty": "이 폴더는 비어 있습니다.",
- "Your whole Windows folder “{name}” would go: {items}.": "Windows 폴더 “{name}” 전체가 이동됩니다: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Windows 폴더 “{name}” 전체가 이동됩니다: {items}.",
+ "Releases page": "릴리스 페이지"
 }

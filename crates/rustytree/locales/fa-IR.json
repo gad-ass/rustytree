@@ -247,5 +247,6 @@
  "Mark all but the newest": "علامت‌گذاری همه جز جدیدترین",
  "Mark all but the oldest": "علامت‌گذاری همه جز قدیمی‌ترین",
  "This folder is empty": "این پوشه خالی است",
- "Your whole Windows folder “{name}” would go: {items}.": "کل پوشهٔ ویندوز شما «{name}» می‌رود: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "کل پوشهٔ ویندوز شما «{name}» می‌رود: {items}.",
+ "Releases page": "صفحه انتشارها"
 }

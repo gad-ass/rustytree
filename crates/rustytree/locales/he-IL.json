@@ -247,5 +247,6 @@
  "Mark all but the newest": "סימון הכול מלבד החדש ביותר",
  "Mark all but the oldest": "סימון הכול מלבד הישן ביותר",
  "This folder is empty": "התיקייה ריקה",
- "Your whole Windows folder “{name}” would go: {items}.": "כל תיקיית Windows שלך “{name}” תעבור: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "כל תיקיית Windows שלך “{name}” תעבור: {items}.",
+ "Releases page": "דף הגרסאות"
 }

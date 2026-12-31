@@ -247,5 +247,6 @@
  "Mark all but the newest": "Marcar todos menos o mais recente",
  "Mark all but the oldest": "Marcar todos menos o mais antigo",
  "This folder is empty": "Esta pasta está vazia",
- "Your whole Windows folder “{name}” would go: {items}.": "Toda a sua pasta do Windows “{name}” seria movida: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Toda a sua pasta do Windows “{name}” seria movida: {items}.",
+ "Releases page": "Página de versões"
 }

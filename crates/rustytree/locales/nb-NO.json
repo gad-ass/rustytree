@@ -247,5 +247,6 @@
  "Mark all but the newest": "Merk alle unntatt den nyeste",
  "Mark all but the oldest": "Merk alle unntatt den eldste",
  "This folder is empty": "Denne mappen er tom",
- "Your whole Windows folder “{name}” would go: {items}.": "Hele Windows-mappen din «{name}» ville forsvinne: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Hele Windows-mappen din «{name}» ville forsvinne: {items}.",
+ "Releases page": "Utgivelsessiden"
 }

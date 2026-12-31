@@ -247,5 +247,6 @@
  "Mark all but the newest": "Označi sve osim najnovije",
  "Mark all but the oldest": "Označi sve osim najstarije",
  "This folder is empty": "Ova je mapa prazna",
- "Your whole Windows folder “{name}” would go: {items}.": "Nestala bi cijela vaša mapa sustava Windows „{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Nestala bi cijela vaša mapa sustava Windows „{name}”: {items}.",
+ "Releases page": "Stranica izdanja"
 }

@@ -247,5 +247,6 @@
  "Mark all but the newest": "Επιλογή όλων εκτός από το νεότερο",
  "Mark all but the oldest": "Επιλογή όλων εκτός από το παλαιότερο",
  "This folder is empty": "Αυτός ο φάκελος είναι κενός",
- "Your whole Windows folder “{name}” would go: {items}.": "Θα φύγει ολόκληρος ο φάκελός σας των Windows «{name}»: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Θα φύγει ολόκληρος ο φάκελός σας των Windows «{name}»: {items}.",
+ "Releases page": "Σελίδα εκδόσεων"
 }

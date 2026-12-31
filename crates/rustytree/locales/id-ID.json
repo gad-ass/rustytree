@@ -247,5 +247,6 @@
  "Mark all but the newest": "Tandai semua kecuali yang terbaru",
  "Mark all but the oldest": "Tandai semua kecuali yang terlama",
  "This folder is empty": "Folder ini kosong",
- "Your whole Windows folder “{name}” would go: {items}.": "Seluruh folder Windows Anda “{name}” akan hilang: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Seluruh folder Windows Anda “{name}” akan hilang: {items}.",
+ "Releases page": "Halaman rilis"
 }

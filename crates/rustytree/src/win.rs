@@ -331,6 +331,14 @@ pub fn show(p: &Path, dir: bool) {
     }
 }
 
+/// A page in the user's browser, only after a click on its name.
+pub fn open_page(url: &str) {
+    // (a browser started from there would have this window's rights)
+    if !is_admin() {
+        shell("open", OsStr::new(url), "");
+    }
+}
+
 /// Windows' own Recycle Bin, for looking into it and putting things back.
 pub fn open_bin() {
     shell("open", OsStr::new("shell:RecycleBinFolder"), "");

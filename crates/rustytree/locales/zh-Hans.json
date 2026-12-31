@@ -247,5 +247,6 @@
  "Mark all but the newest": "标记除最新以外的全部",
  "Mark all but the oldest": "标记除最旧以外的全部",
  "This folder is empty": "此文件夹为空",
- "Your whole Windows folder “{name}” would go: {items}.": "您的整个 Windows 文件夹“{name}”都会被移走：{items}。"
+ "Your whole Windows folder “{name}” would go: {items}.": "您的整个 Windows 文件夹“{name}”都会被移走：{items}。",
+ "Releases page": "发行页面"
 }

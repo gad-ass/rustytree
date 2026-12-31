@@ -247,5 +247,6 @@
  "Mark all but the newest": "ყველას მონიშვნა უახლესის გარდა",
  "Mark all but the oldest": "ყველას მონიშვნა უძველესის გარდა",
  "This folder is empty": "ეს საქაღალდე ცარიელია",
- "Your whole Windows folder “{name}” would go: {items}.": "წავა Windows-ის თქვენი მთელი საქაღალდე „{name}“: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "წავა Windows-ის თქვენი მთელი საქაღალდე „{name}“: {items}.",
+ "Releases page": "გამოშვებების გვერდი"
 }
