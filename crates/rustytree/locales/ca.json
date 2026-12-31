@@ -221,7 +221,6 @@
  "Verifying…": "Verificant…",
  "Connecting…": "S’està connectant…",
  "Downloading rustyfiles {v}": "S'està baixant rustyfiles {v}",
- "couldn't connect to the server": "no s'ha pogut connectar amb el servidor",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "L'arxiu està malmès o només s'ha baixat en part; proveu de tornar-lo a baixar. (Detall: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "O bé RustyTree baixa el rustyfiles portàtil oficial de GitHub (uns {size}) a una carpeta pròpia i l'utilitza només per a la previsualització. No s'instal·la res.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "La previsualització utilitza una còpia de rustyfiles que s'ha baixat per a això. Per suprimir-la, tanqueu RustyTree i elimineu aquesta carpeta:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Marca-ho tot menys el més antic",
  "This folder is empty": "Aquesta carpeta és buida",
  "Your whole Windows folder “{name}” would go: {items}.": "Se n’anirà tota la vostra carpeta del Windows «{name}»: {items}.",
- "Releases page": "Pàgina de versions"
+ "Releases page": "Pàgina de versions",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree no ha pogut connectar amb GitHub. Comproveu la connexió a Internet i torneu-ho a provar més tard, o baixeu rustyfiles vosaltres mateixos des de la seva pàgina.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub no permet la baixada ara mateix: ha rebut massa sol·licituds o hi ha algun problema allà. Torneu-ho a provar d'aquí a una hora, o baixeu rustyfiles vosaltres mateixos des de la seva pàgina."
 }

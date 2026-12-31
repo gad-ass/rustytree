@@ -221,7 +221,6 @@
  "Verifying…": "正在验证…",
  "Connecting…": "正在连接…",
  "Downloading rustyfiles {v}": "正在下载 rustyfiles {v}",
- "couldn't connect to the server": "无法连接到服务器",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "压缩包已损坏或只下载了一部分；请重新下载。（详细信息：{what}）",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "或者由 RustyTree 从 GitHub 下载官方便携版 rustyfiles(约 {size})到自己的文件夹,仅用于预览。不会安装任何内容。",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "预览使用为其下载的 rustyfiles 副本。要移除它,请关闭 RustyTree 并删除此文件夹:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "标记除最旧以外的全部",
  "This folder is empty": "此文件夹为空",
  "Your whole Windows folder “{name}” would go: {items}.": "您的整个 Windows 文件夹“{name}”都会被移走：{items}。",
- "Releases page": "发行页面"
+ "Releases page": "发行页面",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree 无法连接到 GitHub。请检查网络连接并稍后重试，或自行从 rustyfiles 的页面下载。",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub 目前不提供下载：它收到的请求过多，或那边出了问题。请一小时后重试，或自行从 rustyfiles 的页面下载。"
 }

@@ -221,7 +221,6 @@
  "Verifying…": "Đang xác minh…",
  "Connecting…": "Đang kết nối…",
  "Downloading rustyfiles {v}": "Đang tải rustyfiles {v}",
- "couldn't connect to the server": "không thể kết nối tới máy chủ",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Kho nén bị hỏng hoặc chỉ mới tải về một phần; hãy thử tải lại. (Chi tiết: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Hoặc RustyTree tải bản rustyfiles di động chính thức từ GitHub (khoảng {size}) vào thư mục riêng và chỉ dùng để xem trước. Không cài đặt gì cả.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Phần xem trước dùng một bản sao rustyfiles đã được tải về cho nó. Để gỡ bỏ, hãy đóng RustyTree và xóa thư mục này:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Đánh dấu tất cả trừ bản cũ nhất",
  "This folder is empty": "Thư mục này trống",
  "Your whole Windows folder “{name}” would go: {items}.": "Toàn bộ thư mục Windows “{name}” của bạn sẽ bị chuyển đi: {items}.",
- "Releases page": "Trang phát hành"
+ "Releases page": "Trang phát hành",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree không kết nối được với GitHub. Hãy kiểm tra kết nối internet và thử lại sau, hoặc tự tải rustyfiles từ trang của nó.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub hiện không cho tải xuống: nơi đó nhận quá nhiều yêu cầu hoặc đang gặp sự cố. Hãy thử lại sau một giờ, hoặc tự tải rustyfiles từ trang của nó."
 }

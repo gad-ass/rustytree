@@ -221,7 +221,6 @@
  "Verifying…": "正在驗證…",
  "Connecting…": "正在連線…",
  "Downloading rustyfiles {v}": "正在下載 rustyfiles {v}",
- "couldn't connect to the server": "無法連線到伺服器",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "壓縮檔已損毀或只下載了一部分;請重新下載。(詳細資訊:{what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "或者由 RustyTree 從 GitHub 下載官方可攜版 rustyfiles(約 {size})到自己的資料夾,僅用於預覽。不會安裝任何內容。",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "預覽使用為其下載的 rustyfiles 複本。若要移除,請關閉 RustyTree 並刪除此資料夾:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "標記最舊以外的全部",
  "This folder is empty": "此資料夾是空的",
  "Your whole Windows folder “{name}” would go: {items}.": "您的整個 Windows 資料夾「{name}」都會被移走：{items}。",
- "Releases page": "版本頁面"
+ "Releases page": "版本頁面",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree 無法連線到 GitHub。請檢查網路連線並稍後再試，或自行從 rustyfiles 的頁面下載。",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub 目前不提供下載：它收到的要求過多，或那邊出了問題。請一小時後再試，或自行從 rustyfiles 的頁面下載。"
 }

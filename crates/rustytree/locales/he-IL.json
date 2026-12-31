@@ -221,7 +221,6 @@
  "Verifying…": "מאמת…",
  "Connecting…": "מתחבר…",
  "Downloading rustyfiles {v}": "מוריד את rustyfiles {v}",
- "couldn't connect to the server": "לא ניתן להתחבר לשרת",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "הארכיון פגום או שהורד חלקית; נסו להוריד אותו שוב. (פרטים: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "או ש-RustyTree יוריד את הגרסה הניידת הרשמית של rustyfiles מ-GitHub (כ-{size}) לתיקייה משלו וישתמש בה רק לתצוגה המקדימה. דבר אינו מותקן.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "התצוגה המקדימה משתמשת בעותק של rustyfiles שהורד עבורה. כדי להסירו, סגרו את RustyTree ומחקו את התיקייה הזו:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "סימון הכול מלבד הישן ביותר",
  "This folder is empty": "התיקייה ריקה",
  "Your whole Windows folder “{name}” would go: {items}.": "כל תיקיית Windows שלך “{name}” תעבור: {items}.",
- "Releases page": "דף הגרסאות"
+ "Releases page": "דף הגרסאות",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "ל-RustyTree לא הייתה אפשרות להתחבר ל-GitHub. בדקו את החיבור לאינטרנט ונסו שוב מאוחר יותר, או הורידו את rustyfiles בעצמכם מהדף שלו.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub לא מאפשר את ההורדה כרגע: הוא קיבל יותר מדי בקשות, או שיש שם תקלה. נסו שוב בעוד שעה, או הורידו את rustyfiles בעצמכם מהדף שלו."
 }

@@ -221,7 +221,6 @@
  "Verifying…": "Provjera…",
  "Connecting…": "Povezivanje…",
  "Downloading rustyfiles {v}": "Preuzimanje rustyfiles {v}",
- "couldn't connect to the server": "nije moguće spojiti se na poslužitelj",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arhiva je oštećena ili je preuzeta samo djelomično; pokušajte je ponovno preuzeti. (Pojedinosti: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Ili RustyTree preuzima službeni prijenosni rustyfiles s GitHuba (oko {size}) u vlastitu mapu i koristi ga samo za pregled. Ništa se ne instalira.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Pregled koristi kopiju programa rustyfiles koja je preuzeta za njega. Da biste je uklonili, zatvorite RustyTree i izbrišite ovu mapu:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Označi sve osim najstarije",
  "This folder is empty": "Ova je mapa prazna",
  "Your whole Windows folder “{name}” would go: {items}.": "Nestala bi cijela vaša mapa sustava Windows „{name}”: {items}.",
- "Releases page": "Stranica izdanja"
+ "Releases page": "Stranica izdanja",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree se nije mogao povezati s GitHubom. Provjerite internetsku vezu i pokušajte ponovno kasnije ili sami preuzmite rustyfiles s njegove stranice.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub trenutačno ne daje preuzimanje: primio je previše zahtjeva ili ondje nešto ne radi. Pokušajte ponovno za sat vremena ili sami preuzmite rustyfiles s njegove stranice."
 }

@@ -221,7 +221,6 @@
  "Verifying…": "Memverifikasi…",
  "Connecting…": "Menghubungkan…",
  "Downloading rustyfiles {v}": "Mengunduh rustyfiles {v}",
- "couldn't connect to the server": "tidak dapat terhubung ke server",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arsip rusak atau hanya sebagian terunduh; coba unduh lagi. (Rincian: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Atau RustyTree mengunduh rustyfiles portabel resmi dari GitHub (sekitar {size}) ke foldernya sendiri dan hanya memakainya untuk pratinjau. Tidak ada yang dipasang.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Pratinjau memakai salinan rustyfiles yang diunduh untuknya. Untuk menghapusnya, tutup RustyTree dan hapus folder ini:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Tandai semua kecuali yang terlama",
  "This folder is empty": "Folder ini kosong",
  "Your whole Windows folder “{name}” would go: {items}.": "Seluruh folder Windows Anda “{name}” akan hilang: {items}.",
- "Releases page": "Halaman rilis"
+ "Releases page": "Halaman rilis",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree tidak dapat terhubung ke GitHub. Periksa koneksi internet Anda dan coba lagi nanti, atau unduh sendiri rustyfiles dari halamannya.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub sedang tidak memberikan unduhan: terlalu banyak permintaan yang diterimanya, atau ada gangguan di sana. Coba lagi dalam satu jam, atau unduh sendiri rustyfiles dari halamannya."
 }

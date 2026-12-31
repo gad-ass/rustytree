@@ -221,7 +221,6 @@
  "Verifying…": "กำลังตรวจสอบ…",
  "Connecting…": "กำลังเชื่อมต่อ…",
  "Downloading rustyfiles {v}": "กำลังดาวน์โหลด rustyfiles {v}",
- "couldn't connect to the server": "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "ไฟล์เก็บถาวรเสียหายหรือดาวน์โหลดมาไม่สมบูรณ์ ลองดาวน์โหลดใหม่อีกครั้ง (รายละเอียด: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "หรือ RustyTree จะดาวน์โหลด rustyfiles แบบพกพาอย่างเป็นทางการจาก GitHub (ประมาณ {size}) ไปยังโฟลเดอร์ของตัวเองและใช้เฉพาะสำหรับการแสดงตัวอย่างเท่านั้น ไม่มีการติดตั้งใด ๆ",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "การแสดงตัวอย่างใช้สำเนา rustyfiles ที่ดาวน์โหลดมาเพื่อการนี้ หากต้องการลบ ให้ปิด RustyTree แล้วลบโฟลเดอร์นี้:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "ทำเครื่องหมายทั้งหมดยกเว้นเก่าที่สุด",
  "This folder is empty": "โฟลเดอร์นี้ว่างเปล่า",
  "Your whole Windows folder “{name}” would go: {items}.": "โฟลเดอร์ Windows “{name}” ทั้งโฟลเดอร์ของคุณจะถูกย้าย: {items}",
- "Releases page": "หน้าการเผยแพร่"
+ "Releases page": "หน้าการเผยแพร่",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree เชื่อมต่อกับ GitHub ไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่ภายหลัง หรือดาวน์โหลด rustyfiles ด้วยตัวเองจากหน้าของโปรแกรม",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "ขณะนี้ GitHub ไม่ให้ดาวน์โหลด: ได้รับคำขอมากเกินไป หรือมีปัญหาที่นั่น ลองใหม่ในอีกหนึ่งชั่วโมง หรือดาวน์โหลด rustyfiles ด้วยตัวเองจากหน้าของโปรแกรม"
 }

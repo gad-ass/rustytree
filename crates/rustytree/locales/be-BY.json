@@ -221,7 +221,6 @@
  "Verifying…": "Праверка…",
  "Connecting…": "Падключэнне…",
  "Downloading rustyfiles {v}": "Загрузка rustyfiles {v}",
- "couldn't connect to the server": "не ўдалося падключыцца да сервера",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Архіў пашкоджаны або запампаваны не цалкам; паспрабуйце запампаваць яго зноў. (Падрабязнасці: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Або RustyTree спампуе афіцыйную партатыўную версію rustyfiles з GitHub (каля {size}) ва ўласную папку і будзе выкарыстоўваць яе толькі для прагляду. Нічога не ўсталёўваецца.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Прагляд выкарыстоўвае копію rustyfiles, спампаваную для яго. Каб выдаліць яе, закрыйце RustyTree і выдаліце гэту папку:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Пазначыць усе, акрамя найстарэйшай",
  "This folder is empty": "Гэтая папка пустая",
  "Your whole Windows folder “{name}” would go: {items}.": "Знікне ўся ваша папка Windows «{name}»: {items}.",
- "Releases page": "Старонка выпускаў"
+ "Releases page": "Старонка выпускаў",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree не ўдалося звязацца з GitHub. Праверце падключэнне да інтэрнэту і паспрабуйце пазней або спампуйце rustyfiles самі з яго старонкі.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub зараз не дае спампаваць файл: да яго прыйшло занадта шмат запытаў або там нешта не працуе. Паспрабуйце праз гадзіну або спампуйце rustyfiles самі з яго старонкі."
 }

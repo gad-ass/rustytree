@@ -221,7 +221,6 @@
  "Verifying…": "Verificando…",
  "Connecting…": "Conectando…",
  "Downloading rustyfiles {v}": "Baixando o rustyfiles {v}",
- "couldn't connect to the server": "não foi possível conectar ao servidor",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "O arquivo está danificado ou foi baixado só em parte; tente baixá-lo de novo. (Detalhe: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Ou o RustyTree baixa o rustyfiles portátil oficial do GitHub (cerca de {size}) para uma pasta própria e o usa apenas para a visualização. Nada é instalado.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "A visualização usa uma cópia do rustyfiles baixada para ela. Para removê-la, feche o RustyTree e exclua esta pasta:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Marcar todos menos o mais antigo",
  "This folder is empty": "Esta pasta está vazia",
  "Your whole Windows folder “{name}” would go: {items}.": "Toda a sua pasta do Windows “{name}” iria embora: {items}.",
- "Releases page": "Página de versões"
+ "Releases page": "Página de versões",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "O RustyTree não conseguiu acessar o GitHub. Verifique sua conexão com a internet e tente mais tarde, ou baixe o rustyfiles você mesmo na página dele.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "O GitHub não está liberando o download agora: recebeu solicitações demais, ou há algum problema lá. Tente novamente em uma hora, ou baixe o rustyfiles você mesmo na página dele."
 }

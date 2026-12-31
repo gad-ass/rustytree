@@ -221,7 +221,6 @@
  "Verifying…": "Verifiserer…",
  "Connecting…": "Kobler til…",
  "Downloading rustyfiles {v}": "Laster ned rustyfiles {v}",
- "couldn't connect to the server": "kunne ikke koble til serveren",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arkivet er skadet eller bare delvis lastet ned; prøv å laste det ned på nytt. (Detalj: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Eller RustyTree laster ned den offisielle portable rustyfiles fra GitHub (omtrent {size}) til sin egen mappe og bruker den bare til forhåndsvisning. Ingenting installeres.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Forhåndsvisningen bruker en kopi av rustyfiles som ble lastet ned for den. Lukk RustyTree og slett denne mappen for å fjerne den:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Merk alle unntatt den eldste",
  "This folder is empty": "Denne mappen er tom",
  "Your whole Windows folder “{name}” would go: {items}.": "Hele Windows-mappen din «{name}» ville forsvinne: {items}.",
- "Releases page": "Utgivelsessiden"
+ "Releases page": "Utgivelsessiden",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree fikk ikke kontakt med GitHub. Kontroller internettforbindelsen og prøv igjen senere, eller last ned rustyfiles selv fra siden dens.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub gir ikke ut nedlastingen akkurat nå: Det har kommet for mange forespørsler, eller noe er galt der. Prøv igjen om en time, eller last ned rustyfiles selv fra siden dens."
 }

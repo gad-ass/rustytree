@@ -221,7 +221,6 @@
  "Verifying…": "Bine-verify…",
  "Connecting…": "Kumokonekta…",
  "Downloading rustyfiles {v}": "Dina-download ang rustyfiles {v}",
- "couldn't connect to the server": "hindi makakonekta sa server",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Sira ang archive o kalahati lang ang na-download; subukang i-download muli. (Detalye: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "O ida-download ng RustyTree ang opisyal na portable na rustyfiles mula sa GitHub (mga {size}) sa sarili nitong folder at gagamitin lang ito para sa preview. Walang ini-install.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Gumagamit ang preview ng kopya ng rustyfiles na na-download para dito. Para alisin ito, isara ang RustyTree at burahin ang folder na ito:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Markahan lahat maliban sa pinakaluma",
  "This folder is empty": "Walang laman ang folder na ito",
  "Your whole Windows folder “{name}” would go: {items}.": "Mawawala ang buong Windows folder mo na “{name}”: {items}.",
- "Releases page": "Pahina ng Releases"
+ "Releases page": "Pahina ng Releases",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "Hindi maabot ng RustyTree ang GitHub. Suriin ang iyong koneksyon sa internet at subukan ulit mamaya, o ikaw mismo ang mag-download ng rustyfiles mula sa pahina nito.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "Hindi ibinibigay ng GitHub ang download sa ngayon: masyadong marami ang natanggap nitong kahilingan, o may problema roon. Subukan ulit pagkalipas ng isang oras, o ikaw mismo ang mag-download ng rustyfiles mula sa pahina nito."
 }

@@ -221,7 +221,6 @@
  "Verifying…": "Se verifică…",
  "Connecting…": "Se conectează…",
  "Downloading rustyfiles {v}": "Se descarcă rustyfiles {v}",
- "couldn't connect to the server": "nu s-a putut conecta la server",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arhiva este deteriorată sau descărcată doar parțial; încercați să o descărcați din nou. (Detalii: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Sau RustyTree descarcă versiunea portabilă oficială rustyfiles de pe GitHub (aproximativ {size}) într-un folder propriu și o folosește doar pentru previzualizare. Nu se instalează nimic.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Previzualizarea folosește o copie rustyfiles descărcată pentru ea. Pentru a o elimina, închideți RustyTree și ștergeți acest folder:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Marchează tot în afară de cel mai vechi",
  "This folder is empty": "Acest folder este gol",
  "Your whole Windows folder “{name}” would go: {items}.": "Ar dispărea întregul dvs. dosar Windows „{name}”: {items}.",
- "Releases page": "Pagina de versiuni"
+ "Releases page": "Pagina de versiuni",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree nu s-a putut conecta la GitHub. Verificați conexiunea la internet și încercați mai târziu sau descărcați singur rustyfiles de pe pagina sa.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub nu oferă descărcarea în acest moment: a primit prea multe cereri sau există o problemă acolo. Încercați din nou peste o oră sau descărcați singur rustyfiles de pe pagina sa."
 }

@@ -221,7 +221,6 @@
  "Verifying…": "جارٍ التحقق…",
  "Connecting…": "جارٍ الاتصال…",
  "Downloading rustyfiles {v}": "جارٍ تنزيل rustyfiles {v}",
- "couldn't connect to the server": "تعذر الاتصال بالخادم",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "الأرشيف تالف أو نُزّل جزئيًا؛ حاول تنزيله مرة أخرى. (التفاصيل: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "أو ينزّل RustyTree النسخة المحمولة الرسمية من rustyfiles من GitHub (حوالي {size}) إلى مجلد خاص به ويستخدمها للمعاينة فقط. لا يتم تثبيت أي شيء.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "تستخدم المعاينة نسخة من rustyfiles تم تنزيلها من أجلها. لإزالتها، أغلق RustyTree واحذف هذا المجلد:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "تحديد الكل عدا الأقدم",
  "This folder is empty": "هذا المجلد فارغ",
  "Your whole Windows folder “{name}” would go: {items}.": "سيُنقل مجلد Windows الخاص بك “{name}” بالكامل: {items}.",
- "Releases page": "صفحة الإصدارات"
+ "Releases page": "صفحة الإصدارات",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "تعذّر على RustyTree الوصول إلى GitHub. تحقق من اتصالك بالإنترنت وحاول مرة أخرى لاحقًا، أو نزّل rustyfiles بنفسك من صفحته.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "لا يتيح GitHub التنزيل الآن: وصلته طلبات كثيرة جدًا، أو حدث خلل لديه. حاول مرة أخرى بعد ساعة، أو نزّل rustyfiles بنفسك من صفحته."
 }

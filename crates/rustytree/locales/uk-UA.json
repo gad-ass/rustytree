@@ -221,7 +221,6 @@
  "Verifying…": "Перевірка…",
  "Connecting…": "Підключення…",
  "Downloading rustyfiles {v}": "Завантаження rustyfiles {v}",
- "couldn't connect to the server": "не вдалося під’єднатися до сервера",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Архів пошкоджено або завантажено не повністю; спробуйте завантажити його знову. (Деталі: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Або RustyTree завантажить офіційну портативну версію rustyfiles із GitHub (приблизно {size}) у власну папку й використовуватиме її лише для перегляду. Нічого не встановлюється.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Перегляд використовує копію rustyfiles, завантажену для нього. Щоб вилучити її, закрийте RustyTree і видаліть цю папку:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Позначити всі, крім найстарішого",
  "This folder is empty": "Ця тека порожня",
  "Your whole Windows folder “{name}” would go: {items}.": "Зникне вся ваша папка Windows «{name}»: {items}.",
- "Releases page": "Сторінка випусків"
+ "Releases page": "Сторінка випусків",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree не вдалося зв'язатися з GitHub. Перевірте підключення до інтернету та спробуйте пізніше або завантажте rustyfiles самі з його сторінки.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub зараз не дає завантажити файл: до нього надійшло забагато запитів або там щось не працює. Спробуйте знову за годину або завантажте rustyfiles самі з його сторінки."
 }

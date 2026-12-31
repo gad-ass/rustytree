@@ -221,7 +221,6 @@
  "Verifying…": "Pārbauda…",
  "Connecting…": "Savienojas…",
  "Downloading rustyfiles {v}": "Lejupielādē rustyfiles {v}",
- "couldn't connect to the server": "nevarēja izveidot savienojumu ar serveri",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arhīvs ir bojāts vai lejupielādēts tikai daļēji; mēģiniet lejupielādēt vēlreiz. (Detalizēti: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Vai arī RustyTree lejupielādē oficiālo pārnēsājamo rustyfiles no GitHub (aptuveni {size}) savā mapē un izmanto to tikai priekšskatījumam. Nekas netiek instalēts.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Priekšskatījums izmanto tam lejupielādētu rustyfiles kopiju. Lai to noņemtu, aizveriet RustyTree un izdzēsiet šo mapi:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Atzīmēt visus, izņemot vecāko",
  "This folder is empty": "Šī mape ir tukša",
  "Your whole Windows folder “{name}” would go: {items}.": "Pazustu visa jūsu Windows mape “{name}”: {items}.",
- "Releases page": "Laidienu lapa"
+ "Releases page": "Laidienu lapa",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree neizdevās sazināties ar GitHub. Pārbaudiet interneta savienojumu un mēģiniet vēlāk vai lejupielādējiet rustyfiles paši no tā lapas.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub pašlaik neļauj lejupielādēt: saņemts pārāk daudz pieprasījumu, vai arī tur kaut kas nedarbojas. Mēģiniet vēlreiz pēc stundas vai lejupielādējiet rustyfiles paši no tā lapas."
 }

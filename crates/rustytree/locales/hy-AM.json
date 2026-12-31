@@ -221,7 +221,6 @@
  "Verifying…": "Ստուգվում է…",
  "Connecting…": "Միանում է…",
  "Downloading rustyfiles {v}": "rustyfiles {v}-ը ներբեռնվում է",
- "couldn't connect to the server": "չհաջողվեց միանալ սերվերին",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Արխիվը վնասված է կամ մասամբ է ներբեռնվել. փորձեք նորից ներբեռնել այն: (Մանրամասն՝ {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Կամ RustyTree-ն GitHub-ից կներբեռնի պաշտոնական դյուրակիր rustyfiles-ը (մոտ {size}) իր սեփական պանակում և կօգտագործի միայն նախադիտման համար։ Ոչինչ չի տեղադրվում։",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Նախադիտումն օգտագործում է rustyfiles-ի պատճեն, որը ներբեռնվել է դրա համար։ Այն հեռացնելու համար փակեք RustyTree-ն և ջնջեք այս պանակը՝",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Նշել բոլորը, բացի ամենահնից",
  "This folder is empty": "Այս պանակը դատարկ է",
  "Your whole Windows folder “{name}” would go: {items}.": "Կգնա Windows-ի ձեր ամբողջ «{name}» պանակը՝ {items}։",
- "Releases page": "Թողարկումների էջ"
+ "Releases page": "Թողարկումների էջ",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree-ին չհաջողվեց կապվել GitHub-ի հետ։ Ստուգեք ինտերնետ կապը և փորձեք ավելի ուշ, կամ ինքներդ ներբեռնեք rustyfiles-ը նրա էջից։",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub-ը հիմա չի տալիս ներբեռնումը. այն չափազանց շատ հարցումներ է ստացել, կամ այնտեղ ինչ-որ բան չի աշխատում։ Փորձեք կրկին մեկ ժամից, կամ ինքներդ ներբեռնեք rustyfiles-ը նրա էջից։"
 }

@@ -221,7 +221,6 @@
  "Verifying…": "Провера…",
  "Connecting…": "Повезивање…",
  "Downloading rustyfiles {v}": "Преузимање rustyfiles {v}",
- "couldn't connect to the server": "повезивање са сервером није успело",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Архива је оштећена или је преузета само делимично; покушајте да је поново преузмете. (Детаљ: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Или RustyTree преузима званични преносиви rustyfiles са GitHub-а (око {size}) у сопствену фасциклу и користи га само за преглед. Ништа се не инсталира.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Преглед користи копију програма rustyfiles која је преузета за њега. Да бисте је уклонили, затворите RustyTree и избришите ову фасциклу:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Означи све осим најстарије",
  "This folder is empty": "Ова фасцикла је празна",
  "Your whole Windows folder “{name}” would go: {items}.": "Нестала би цела ваша Windows фасцикла „{name}“: {items}.",
- "Releases page": "Страница са издањима"
+ "Releases page": "Страница са издањима",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree није могао да се повеже са GitHub-ом. Проверите интернет везу и покушајте поново касније или сами преузмите rustyfiles са његове странице.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub тренутно не даје преузимање: примио је превише захтева или тамо нешто не ради. Покушајте поново за сат времена или сами преузмите rustyfiles са његове странице."
 }

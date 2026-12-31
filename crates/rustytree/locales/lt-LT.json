@@ -221,7 +221,6 @@
  "Verifying…": "Tikrinama…",
  "Connecting…": "Jungiamasi…",
  "Downloading rustyfiles {v}": "Atsisiunčiama rustyfiles {v}",
- "couldn't connect to the server": "nepavyko prisijungti prie serverio",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Archyvas sugadintas arba atsisiųstas tik iš dalies; pabandykite atsisiųsti dar kartą. (Smulkiau: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Arba RustyTree atsisiųs oficialią nešiojamąją rustyfiles versiją iš GitHub (apie {size}) į savo aplanką ir naudos ją tik peržiūrai. Niekas neįdiegiama.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Peržiūra naudoja jai atsisiųstą rustyfiles kopiją. Norėdami ją pašalinti, uždarykite RustyTree ir ištrinkite šį aplanką:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Žymėti visus, išskyrus seniausią",
  "This folder is empty": "Šis aplankas tuščias",
  "Your whole Windows folder “{name}” would go: {items}.": "Dingtų visas jūsų „Windows“ aplankas „{name}“: {items}.",
- "Releases page": "Laidų puslapis"
+ "Releases page": "Laidų puslapis",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "„RustyTree“ nepavyko prisijungti prie „GitHub“. Patikrinkite interneto ryšį ir bandykite vėliau arba patys atsisiųskite „rustyfiles“ iš jos puslapio.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "„GitHub“ dabar neleidžia atsisiųsti: gavo per daug užklausų arba ten kažkas neveikia. Bandykite dar kartą po valandos arba patys atsisiųskite „rustyfiles“ iš jos puslapio."
 }

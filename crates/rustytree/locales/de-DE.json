@@ -221,7 +221,6 @@
  "Verifying…": "Überprüfen…",
  "Connecting…": "Verbindung wird hergestellt …",
  "Downloading rustyfiles {v}": "rustyfiles {v} wird heruntergeladen",
- "couldn't connect to the server": "Verbindung zum Server nicht möglich",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Das Archiv ist beschädigt oder nur teilweise heruntergeladen; lade es erneut herunter. (Details: {what})",
  "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Oder RustyTree lädt das offizielle portable rustyfiles von GitHub (etwa {size}) in einen eigenen Ordner herunter und verwendet es nur für die Vorschau. Es wird nichts installiert.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Die Vorschau verwendet eine Kopie von rustyfiles, die dafür heruntergeladen wurde. Um sie zu entfernen, RustyTree schließen und diesen Ordner löschen:",
@@ -248,5 +247,7 @@
  "Mark all but the oldest": "Alle außer der ältesten markieren",
  "This folder is empty": "Dieser Ordner ist leer",
  "Your whole Windows folder “{name}” would go: {items}.": "Ihr ganzer Windows-Ordner „{name}“ würde verschwinden: {items}.",
- "Releases page": "Releases-Seite"
+ "Releases page": "Releases-Seite",
+ "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree konnte GitHub nicht erreichen. Prüfen Sie die Internetverbindung und versuchen Sie es später erneut, oder laden Sie rustyfiles selbst von seiner Seite herunter.",
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub gibt den Download gerade nicht heraus: Es gab zu viele Anfragen, oder dort ist etwas gestört. Versuchen Sie es in einer Stunde erneut, oder laden Sie rustyfiles selbst von seiner Seite herunter."
 }
