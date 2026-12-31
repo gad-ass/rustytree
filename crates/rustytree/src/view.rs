@@ -3813,13 +3813,13 @@ impl View {
 
     // ---- the tree
 
-    /// The columns there is room for beside a name that can be read.
     /// The column of what changed is there. (Not where the names would have no room beside it: the list of the tab says it too.)
     fn has_change(&self, width: f32) -> bool {
         self.compare.is_some() && width >= (CHANGE + 250.) * self.look.text
     }
 
-    fn columns(&self, width: f32) -> Vec<(Column, f32)> {
+    /// The columns there is room for beside a name that can be read, and whether that of the duplicates is one of them.
+    fn columns(&self, width: f32) -> (Vec<(Column, f32)>, bool) {
         let s = &self.settings;
         let wanted = |c: Column| match c {
             Column::Name => true,
@@ -3833,18 +3833,22 @@ impl View {
         // (written out, as in Arabic, a unit takes twice the room)
         let more = if text::size(888 << 30).chars().count() > 8 { 32. } else { 0. };
         let wide = |c: Column, w: f32| if matches!(c, Column::Size | Column::Disk) { w + more } else { w };
-        // (beside the duplicates the tree is narrow, and has their column too)
-        let name = if self.tab == Tab::Copies { 180. + if self.shows_copies() { COPIES } else { 0. } } else { 290. };
+        // (beside the duplicates the tree is narrow; 180 is some 90 for the name of what lies in a folder of the first line)
+        let name = if self.tab == Tab::Copies { 180. } else { 290. };
         let name = name + if self.has_change(width) { CHANGE } else { 0. };
         let left = width - name * self.look.text;
-        // (the size stays, and the share is the last to go; the rest from the right)
+        // (the size stays, then come the duplicates where they are in sight, and the share; the rest goes from the right)
         let mut order = COLUMNS;
         order.swap(0, 1);
-        let kept = fitting(left, order.into_iter().filter(|c| wanted(c.0)).map(|c| (c.0, wide(c.0, c.1) * self.look.text)));
-        COLUMNS.into_iter().filter(|c| kept.contains(&c.0)).map(|c| (c.0, wide(c.0, c.1) * self.look.text)).collect()
+        let mut order: Vec<_> = order.into_iter().filter(|c| wanted(c.0)).map(|c| (Some(c.0), wide(c.0, c.1) * self.look.text)).collect();
+        if self.shows_copies() {
+            order.insert(s.size as usize, (None, COPIES * self.look.text));
+        }
+        let kept = fitting(left, order.into_iter());
+        (COLUMNS.into_iter().filter(|c| kept.contains(&Some(c.0))).map(|c| (c.0, wide(c.0, c.1) * self.look.text)).collect(), kept.contains(&None))
     }
 
-    fn heads(&self, columns: &[(Column, f32)], change: bool, cx: &Context<Self>) -> Div {
+    fn heads(&self, columns: &[(Column, f32)], (change, copies): (bool, bool), cx: &Context<Self>) -> Div {
         let l = &self.look;
         let head = |c: Column, name: &'static str| {
             let on = self.settings.sort == c && self.by_change.is_none();
@@ -3875,10 +3879,10 @@ impl View {
                     v.by_change = Some(v.by_change != Some(true));
                     v.ask(cx);
                 }))))
-            .when(self.shows_copies(), |d| d.child(h_flex().w(self.px(COPIES)).pl(px(10.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(l.ink2).child(div().min_w_0().overflow_hidden().text_ellipsis().child(say("Duplicates")))))
+            .when(copies, |d| d.child(h_flex().w(self.px(COPIES)).pl(px(10.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(l.ink2).child(div().min_w_0().overflow_hidden().text_ellipsis().child(say("Duplicates")))))
     }
 
-    fn row(&self, i: usize, r: Row, columns: &[(Column, f32)], change: bool, lit: Option<NodeId>, cx: &Context<Self>) -> Stateful<Div> {
+    fn row(&self, i: usize, r: Row, columns: &[(Column, f32)], (change, copies): (bool, bool), lit: Option<NodeId>, cx: &Context<Self>) -> Stateful<Div> {
         let l = &self.look;
         let Some(tree) = &self.tree else { return div().id(i) };
         let dir = !r.files && tree.is_dir(r.node);
@@ -3928,7 +3932,7 @@ impl View {
             .children(columns.iter().map(|&(c, w)| cell(c, w)))
             .when(change, |d| d.child(h_flex().w(self.px(CHANGE)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(self.change_ink(r.change))
                 .when(r.change != 0, |d| d.child(text::change(r.change, self.settings.by == By::Files)))))
-            .when(self.shows_copies(), |d| {
+            .when(copies, |d| {
                 let size = Some(self.spots(tree)).filter(|_| !r.files).and_then(|s| s.size.get(&r.node).copied());
                 d.child(h_flex().w(self.px(COPIES)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(l.ink2)
                     .children(size.map(|s| h_flex().gap(px(6.)).child(div().size(px(7.)).flex_shrink_0().rounded_full().bg(l.accent)).child(text::size(s)))))
@@ -3965,15 +3969,16 @@ impl View {
     }
 
     fn tree(&self, width: f32, cx: &mut Context<Self>) -> Div {
-        let (columns, change) = (Rc::new(self.columns(width)), self.has_change(width));
+        let (columns, copies) = self.columns(width);
+        let (columns, more) = (Rc::new(columns), (self.has_change(width), copies));
         let list = uniform_list("rows", self.model.rows.len(), cx.processor({
             let columns = columns.clone();
             move |v, range: std::ops::Range<usize>, _, cx| {
                 let (m, lit) = (v.model.clone(), v.lit_row());
-                range.filter_map(|i| m.rows.get(i).map(|r| v.row(i, *r, &columns, change, lit, cx))).collect::<Vec<_>>()
+                range.filter_map(|i| m.rows.get(i).map(|r| v.row(i, *r, &columns, more, lit, cx))).collect::<Vec<_>>()
             }
         })).size_full().px(px(4.)).track_scroll(&self.rows);
-        v_flex().size_full().child(self.heads(&columns, change, cx))
+        v_flex().size_full().child(self.heads(&columns, more, cx))
             .child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("rows-bar", &self.rows, ScrollbarMode::Scrolling)))
             .children(self.filter_note(cx))
     }
@@ -6041,11 +6046,11 @@ fn map_over_list(whole: f32, part: f32, least: f32, text: f32) -> Option<f32> {
     (high >= MAP_LEAST * text).then_some(high)
 }
 
-/// The columns that `left` has room for, in the order in which they are dear to the reader. The size is there also where there is none.
-fn fitting(mut left: f32, wanted: impl Iterator<Item = (Column, f32)>) -> Vec<Column> {
+/// The columns that `left` has room for, in the order in which they are dear to the reader (`None` is that of the duplicates). The size is there also where there is none.
+fn fitting(mut left: f32, wanted: impl Iterator<Item = (Option<Column>, f32)>) -> Vec<Option<Column>> {
     wanted.filter(|c| {
         left -= c.1;
-        left >= 0. || c.0 == Column::Size
+        left >= 0. || c.0 == Some(Column::Size)
     }).map(|c| c.0).collect()
 }
 
@@ -6170,8 +6175,12 @@ mod tests {
         assert_eq!(map_over_list(500., 0.42, 425., 1.25), None);
         // (five lines are there with whatever stands around them)
         assert_eq!([list_least(0., 1.), list_least(270., 1.), list_least(270., 1.5)], [340., 428., 510.]);
-        let all = || [(Column::Size, 76.), (Column::Share, 118.), (Column::Files, 78.)].into_iter();
-        assert_eq!([fitting(-200., all()), fitting(100., all()), fitting(200., all())], [vec![Column::Size], vec![Column::Size], vec![Column::Size, Column::Share]]);
+        let (size, share) = (Some(Column::Size), Some(Column::Share));
+        let all = || [(size, 76.), (share, 118.), (Some(Column::Files), 78.)].into_iter();
+        assert_eq!([fitting(-200., all()), fitting(100., all()), fitting(200., all())], [vec![size], vec![size], vec![size, share]]);
+        // (the column of the duplicates goes before a name does, and nothing narrower comes in its place)
+        let beside = || [(size, 76.), (None, COPIES), (Some(Column::Files), 78.)].into_iter();
+        assert_eq!([fitting(44., beside()), fitting(160., beside()), fitting(164., beside()), fitting(242., beside())], [vec![size], vec![size], vec![size, None], vec![size, None, Some(Column::Files)]]);
         // (it can be turned off by hand)
         assert!(fitting(0., all().skip(1)).is_empty());
     }
