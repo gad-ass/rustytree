@@ -222,7 +222,6 @@
  "Connecting…": "A ligar…",
  "Downloading rustyfiles {v}": "A transferir o rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "O arquivo está danificado ou foi transferido apenas em parte; tente transferi-lo novamente. (Detalhe: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Ou o RustyTree transfere o rustyfiles portátil oficial do GitHub (cerca de {size}) para uma pasta própria e usa-o apenas para a pré-visualização. Nada é instalado.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "A pré-visualização usa uma cópia do rustyfiles transferida para ela. Para a remover, feche o RustyTree e elimine esta pasta:",
  "Remove from the list": "Remover da lista",
  "Drag things here to collect them for the Recycle Bin": "Arraste itens para aqui para os reunir para a Reciclagem",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Toda a sua pasta do Windows “{name}” seria movida: {items}.",
  "Releases page": "Página de versões",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "O RustyTree não conseguiu ligar-se ao GitHub. Verifique a ligação à Internet e tente mais tarde, ou transfira o rustyfiles a partir da página dele.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "O GitHub não está a disponibilizar a transferência neste momento: recebeu demasiados pedidos, ou há algum problema lá. Tente novamente dentro de uma hora, ou transfira o rustyfiles a partir da página dele."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "O GitHub não está a disponibilizar a transferência neste momento: recebeu demasiados pedidos, ou há algum problema lá. Tente novamente dentro de uma hora, ou transfira o rustyfiles a partir da página dele.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Para a pré-visualização, o RustyTree tem primeiro de transferir o rustyfiles portátil oficial do GitHub: cerca de {size}, e cerca de {disk} no disco depois de extraído. Fica numa pasta própria e é usado apenas para a pré-visualização. Nada é instalado.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Se tem o rustyfiles, não é preciso transferir nada: atualize-o para a versão 1.3.3 ou posterior, ou inicie o RustyTree a partir dele."
 }

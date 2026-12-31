@@ -222,7 +222,6 @@
  "Connecting…": "S’està connectant…",
  "Downloading rustyfiles {v}": "S'està baixant rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "L'arxiu està malmès o només s'ha baixat en part; proveu de tornar-lo a baixar. (Detall: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "O bé RustyTree baixa el rustyfiles portàtil oficial de GitHub (uns {size}) a una carpeta pròpia i l'utilitza només per a la previsualització. No s'instal·la res.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "La previsualització utilitza una còpia de rustyfiles que s'ha baixat per a això. Per suprimir-la, tanqueu RustyTree i elimineu aquesta carpeta:",
  "Remove from the list": "Elimina de la llista",
  "Drag things here to collect them for the Recycle Bin": "Arrossegueu elements aquí per recollir-los per a la Paperera de reciclatge",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Se n’anirà tota la vostra carpeta del Windows «{name}»: {items}.",
  "Releases page": "Pàgina de versions",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree no ha pogut connectar amb GitHub. Comproveu la connexió a Internet i torneu-ho a provar més tard, o baixeu rustyfiles vosaltres mateixos des de la seva pàgina.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub no permet la baixada ara mateix: ha rebut massa sol·licituds o hi ha algun problema allà. Torneu-ho a provar d'aquí a una hora, o baixeu rustyfiles vosaltres mateixos des de la seva pàgina."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub no permet la baixada ara mateix: ha rebut massa sol·licituds o hi ha algun problema allà. Torneu-ho a provar d'aquí a una hora, o baixeu rustyfiles vosaltres mateixos des de la seva pàgina.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Per a la previsualització, RustyTree primer ha de baixar el rustyfiles portàtil oficial de GitHub: uns {size}, i uns {disk} al disc un cop descomprimit. Té una carpeta pròpia i només s'utilitza per a la previsualització. No s'instal·la res.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Si teniu rustyfiles, no cal baixar res: actualitzeu-lo a la versió 1.3.3 o posterior, o inicieu RustyTree des d'ell."
 }

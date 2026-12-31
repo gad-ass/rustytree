@@ -222,7 +222,6 @@
  "Connecting…": "Po lidhet…",
  "Downloading rustyfiles {v}": "Po shkarkohet rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arkivi është i dëmtuar ose është shkarkuar vetëm pjesërisht; provo ta shkarkosh sërish. (Detaje: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Ose RustyTree shkarkon rustyfiles zyrtar portativ nga GitHub (rreth {size}) në një dosje të vetën dhe e përdor vetëm për pamjen paraprake. Asgjë nuk instalohet.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Pamja paraprake përdor një kopje të rustyfiles që u shkarkua për të. Për ta hequr, mbyllni RustyTree dhe fshini këtë dosje:",
  "Remove from the list": "Hiqe nga lista",
  "Drag things here to collect them for the Recycle Bin": "Tërhiqni elemente këtu për t'i mbledhur për Koshin",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Do të ikte e gjithë dosja juaj e Windows “{name}”: {items}.",
  "Releases page": "Faqja e publikimeve",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree nuk mundi të lidhej me GitHub. Kontrolloni lidhjen me internetin dhe provoni më vonë, ose shkarkojeni vetë rustyfiles nga faqja e tij.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub nuk e jep shkarkimin tani: ka marrë shumë kërkesa, ose diçka nuk shkon atje. Provoni përsëri pas një ore, ose shkarkojeni vetë rustyfiles nga faqja e tij."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub nuk e jep shkarkimin tani: ka marrë shumë kërkesa, ose diçka nuk shkon atje. Provoni përsëri pas një ore, ose shkarkojeni vetë rustyfiles nga faqja e tij.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Për pamjen paraprake, RustyTree duhet së pari të shkarkojë rustyfiles zyrtar portativ nga GitHub: rreth {size}, dhe rreth {disk} në disk pasi shpaketohet. Ai merr një dosje të vetën dhe përdoret vetëm për pamjen paraprake. Asgjë nuk instalohet.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Nëse keni rustyfiles, nuk nevojitet shkarkim: përditësojeni në versionin 1.3.3 ose më të ri, ose niseni RustyTree prej tij."
 }

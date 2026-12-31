@@ -222,7 +222,6 @@
  "Connecting…": "Savienojas…",
  "Downloading rustyfiles {v}": "Lejupielādē rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arhīvs ir bojāts vai lejupielādēts tikai daļēji; mēģiniet lejupielādēt vēlreiz. (Detalizēti: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Vai arī RustyTree lejupielādē oficiālo pārnēsājamo rustyfiles no GitHub (aptuveni {size}) savā mapē un izmanto to tikai priekšskatījumam. Nekas netiek instalēts.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Priekšskatījums izmanto tam lejupielādētu rustyfiles kopiju. Lai to noņemtu, aizveriet RustyTree un izdzēsiet šo mapi:",
  "Remove from the list": "Noņemt no saraksta",
  "Drag things here to collect them for the Recycle Bin": "Velciet vienumus šurp, lai savāktu tos Atkritnei",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Pazustu visa jūsu Windows mape “{name}”: {items}.",
  "Releases page": "Laidienu lapa",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree neizdevās sazināties ar GitHub. Pārbaudiet interneta savienojumu un mēģiniet vēlāk vai lejupielādējiet rustyfiles paši no tā lapas.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub pašlaik neļauj lejupielādēt: saņemts pārāk daudz pieprasījumu, vai arī tur kaut kas nedarbojas. Mēģiniet vēlreiz pēc stundas vai lejupielādējiet rustyfiles paši no tā lapas."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub pašlaik neļauj lejupielādēt: saņemts pārāk daudz pieprasījumu, vai arī tur kaut kas nedarbojas. Mēģiniet vēlreiz pēc stundas vai lejupielādējiet rustyfiles paši no tā lapas.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Priekšskatījumam RustyTree vispirms jālejupielādē oficiālais pārnēsājamais rustyfiles no GitHub: aptuveni {size}, bet pēc izpakošanas aptuveni {disk} diskā. Tam ir sava mape, un to izmanto tikai priekšskatījumam. Nekas netiek instalēts.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Ja jums ir rustyfiles, nekas nav jālejupielādē: atjauniniet to uz versiju 1.3.3 vai jaunāku vai palaidiet RustyTree no tā."
 }

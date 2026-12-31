@@ -222,7 +222,6 @@
  "Connecting…": "កំពុងភ្ជាប់…",
  "Downloading rustyfiles {v}": "កំពុងទាញយក rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "ឯកសារបណ្ដុំខូច ឬទាញយកបានតែមួយផ្នែក សូមព្យាយាមទាញយកម្ដងទៀត។ (ព័ត៌មានលម្អិត៖ {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "ឬ RustyTree ទាញយក rustyfiles ចល័តផ្លូវការពី GitHub (ប្រហែល {size}) ទៅក្នុងថតផ្ទាល់ខ្លួន ហើយប្រើវាសម្រាប់តែការមើលជាមុនប៉ុណ្ណោះ។ គ្មានអ្វីត្រូវបានដំឡើងទេ។",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "ការមើលជាមុនប្រើច្បាប់ចម្លង rustyfiles ដែលបានទាញយកសម្រាប់វា។ ដើម្បីលុបវា សូមបិទ RustyTree ហើយលុបថតនេះ៖",
  "Remove from the list": "ដកចេញពីបញ្ជី",
  "Drag things here to collect them for the Recycle Bin": "អូសធាតុមកទីនេះ ដើម្បីប្រមូលសម្រាប់ធុងសំរាម",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "ថត Windows ទាំងមូលរបស់អ្នក “{name}” នឹងត្រូវផ្លាស់ទី៖ {items}។",
  "Releases page": "ទំព័រការចេញផ្សាយ",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree មិនអាចភ្ជាប់ទៅ GitHub បានទេ។ សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិតរបស់អ្នក ហើយព្យាយាមម្ដងទៀតនៅពេលក្រោយ ឬទាញយក rustyfiles ដោយខ្លួនឯងពីទំព័ររបស់វា។",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "ឥឡូវនេះ GitHub មិនផ្ដល់ការទាញយកទេ៖ វាបានទទួលសំណើច្រើនពេក ឬមានបញ្ហានៅទីនោះ។ សូមព្យាយាមម្ដងទៀតក្នុងមួយម៉ោងទៀត ឬទាញយក rustyfiles ដោយខ្លួនឯងពីទំព័ររបស់វា។"
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "ឥឡូវនេះ GitHub មិនផ្ដល់ការទាញយកទេ៖ វាបានទទួលសំណើច្រើនពេក ឬមានបញ្ហានៅទីនោះ។ សូមព្យាយាមម្ដងទៀតក្នុងមួយម៉ោងទៀត ឬទាញយក rustyfiles ដោយខ្លួនឯងពីទំព័ររបស់វា។",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "សម្រាប់ការមើលជាមុន RustyTree ត្រូវទាញយក rustyfiles ចល័តផ្លូវការពី GitHub ជាមុនសិន៖ ប្រហែល {size} និងប្រហែល {disk} លើថាសបន្ទាប់ពីពន្លា។ វាមានថតផ្ទាល់ខ្លួន ហើយប្រើសម្រាប់តែការមើលជាមុនប៉ុណ្ណោះ។ គ្មានអ្វីត្រូវបានដំឡើងទេ។",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "ប្រសិនបើអ្នកមាន rustyfiles មិនចាំបាច់ទាញយកទេ៖ ធ្វើបច្ចុប្បន្នភាពវាទៅកំណែ 1.3.3 ឬថ្មីជាងនេះ ឬចាប់ផ្ដើម RustyTree ពីវា។"
 }

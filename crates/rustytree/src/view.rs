@@ -5149,8 +5149,9 @@ impl View {
                 Card { text: vec![how, say("You can change this in the settings at any time.").into()], main: Some((say("Yes, turn it on"), false)), ..Card::new(Tone::Info, say("Add RustyTree to the menu of folders?"), say("Not now")) }
             }
             Over::GetPreview => {
-                let how = say("Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.").replace("{size}", &text::size(fetch::ABOUT));
-                Card { text: vec![no_program_words().into(), how], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
+                let what = say("For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.")
+                    .replace("{size}", &text::about(fetch::ABOUT)).replace("{disk}", &text::about(fetch::UNPACKED));
+                Card { text: vec![what, say("If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.").into()], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
             }
             Over::NotFetched(why) => Card { text: vec![(*why).into()], main: Some((say("Releases page"), false)), ..Card::new(Tone::Warning, say("Preview (Space)"), "OK") },
             Over::Problem(p) => {

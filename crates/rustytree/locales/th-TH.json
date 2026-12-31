@@ -222,7 +222,6 @@
  "Connecting…": "กำลังเชื่อมต่อ…",
  "Downloading rustyfiles {v}": "กำลังดาวน์โหลด rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "ไฟล์เก็บถาวรเสียหายหรือดาวน์โหลดมาไม่สมบูรณ์ ลองดาวน์โหลดใหม่อีกครั้ง (รายละเอียด: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "หรือ RustyTree จะดาวน์โหลด rustyfiles แบบพกพาอย่างเป็นทางการจาก GitHub (ประมาณ {size}) ไปยังโฟลเดอร์ของตัวเองและใช้เฉพาะสำหรับการแสดงตัวอย่างเท่านั้น ไม่มีการติดตั้งใด ๆ",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "การแสดงตัวอย่างใช้สำเนา rustyfiles ที่ดาวน์โหลดมาเพื่อการนี้ หากต้องการลบ ให้ปิด RustyTree แล้วลบโฟลเดอร์นี้:",
  "Remove from the list": "นำออกจากรายการ",
  "Drag things here to collect them for the Recycle Bin": "ลากรายการมาที่นี่เพื่อรวบรวมไว้สำหรับถังรีไซเคิล",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "โฟลเดอร์ Windows “{name}” ทั้งโฟลเดอร์ของคุณจะถูกย้าย: {items}",
  "Releases page": "หน้าการเผยแพร่",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree เชื่อมต่อกับ GitHub ไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่ภายหลัง หรือดาวน์โหลด rustyfiles ด้วยตัวเองจากหน้าของโปรแกรม",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "ขณะนี้ GitHub ไม่ให้ดาวน์โหลด: ได้รับคำขอมากเกินไป หรือมีปัญหาที่นั่น ลองใหม่ในอีกหนึ่งชั่วโมง หรือดาวน์โหลด rustyfiles ด้วยตัวเองจากหน้าของโปรแกรม"
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "ขณะนี้ GitHub ไม่ให้ดาวน์โหลด: ได้รับคำขอมากเกินไป หรือมีปัญหาที่นั่น ลองใหม่ในอีกหนึ่งชั่วโมง หรือดาวน์โหลด rustyfiles ด้วยตัวเองจากหน้าของโปรแกรม",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "สำหรับการแสดงตัวอย่าง RustyTree ต้องดาวน์โหลด rustyfiles แบบพกพาอย่างเป็นทางการจาก GitHub ก่อน: ประมาณ {size} และใช้พื้นที่ดิสก์ประมาณ {disk} หลังแตกไฟล์ โดยจะอยู่ในโฟลเดอร์ของตัวเองและใช้สำหรับการแสดงตัวอย่างเท่านั้น ไม่มีการติดตั้งใดๆ",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "หากคุณมี rustyfiles อยู่แล้ว ไม่จำเป็นต้องดาวน์โหลด: อัปเดตเป็นเวอร์ชัน 1.3.3 ขึ้นไป หรือเปิด RustyTree จาก rustyfiles"
 }

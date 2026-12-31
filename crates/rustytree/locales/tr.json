@@ -222,7 +222,6 @@
  "Connecting…": "Bağlanıyor…",
  "Downloading rustyfiles {v}": "rustyfiles {v} indiriliyor",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arşiv bozuk ya da yarım inmiş; yeniden indirmeyi deneyin. (Ayrıntı: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Ya da RustyTree resmi taşınabilir rustyfiles'ı GitHub'dan (yaklaşık {size}) kendi klasörüne indirir ve yalnızca önizleme için kullanır. Hiçbir şey kurulmaz.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Önizleme, kendisi için indirilmiş bir rustyfiles kopyasını kullanır. Kaldırmak için RustyTree'yi kapatın ve bu klasörü silin:",
  "Remove from the list": "Listeden çıkar",
  "Drag things here to collect them for the Recycle Bin": "Geri Dönüşüm Kutusu için toplamak üzere öğeleri buraya sürükleyin",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Windows klasörünüzün tamamı “{name}” gider: {items}.",
  "Releases page": "Sürümler sayfası",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree GitHub'a ulaşamadı. İnternet bağlantınızı denetleyip daha sonra yeniden deneyin ya da rustyfiles'ı sayfasından kendiniz indirin.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub şu anda indirmeye izin vermiyor: çok fazla istek aldı ya da orada bir sorun var. Bir saat sonra yeniden deneyin ya da rustyfiles'ı sayfasından kendiniz indirin."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub şu anda indirmeye izin vermiyor: çok fazla istek aldı ya da orada bir sorun var. Bir saat sonra yeniden deneyin ya da rustyfiles'ı sayfasından kendiniz indirin.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Önizleme için RustyTree'nin önce resmî taşınabilir rustyfiles'ı GitHub'dan indirmesi gerekir: yaklaşık {size}, açıldıktan sonra diskte yaklaşık {disk}. Kendi klasöründe durur ve yalnızca önizleme için kullanılır. Hiçbir şey kurulmaz.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "rustyfiles'ınız varsa indirme gerekmez: onu 1.3.3 veya sonraki bir sürüme güncelleyin ya da RustyTree'yi onun içinden başlatın."
 }

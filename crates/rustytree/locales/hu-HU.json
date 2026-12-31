@@ -222,7 +222,6 @@
  "Connecting…": "Csatlakozás…",
  "Downloading rustyfiles {v}": "A rustyfiles {v} letöltése folyamatban",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Az archívum sérült, vagy csak részben lett letöltve; próbálja meg újra letölteni. (Részletek: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Vagy a RustyTree letölti a hivatalos hordozható rustyfiles programot a GitHubról (kb. {size}) egy saját mappába, és csak az előnézethez használja. Semmi sem települ.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Az előnézet a rustyfiles egy erre a célra letöltött példányát használja. Az eltávolításához zárja be a RustyTree-t, és törölje ezt a mappát:",
  "Remove from the list": "Eltávolítás a listából",
  "Drag things here to collect them for the Recycle Bin": "Húzza ide az elemeket, hogy összegyűjtse őket a Lomtár számára",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "A teljes „{name}” Windows-mappája eltűnne: {items}.",
  "Releases page": "Kiadások oldala",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "A RustyTree nem tudta elérni a GitHubot. Ellenőrizze az internetkapcsolatot, és próbálja újra később, vagy töltse le a rustyfilest saját maga az oldaláról.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "A GitHub most nem adja ki a letöltést: túl sok kérést kapott, vagy valami hiba van ott. Próbálja újra egy óra múlva, vagy töltse le a rustyfilest saját maga az oldaláról."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "A GitHub most nem adja ki a letöltést: túl sok kérést kapott, vagy valami hiba van ott. Próbálja újra egy óra múlva, vagy töltse le a rustyfilest saját maga az oldaláról.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Az előnézethez a RustyTree-nek először le kell töltenie a hivatalos hordozható rustyfilest a GitHubról: körülbelül {size}, kicsomagolva körülbelül {disk} a lemezen. Saját mappát kap, és csak az előnézethez használjuk. Semmi sem települ.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Ha van rustyfiles a gépén, nincs szükség letöltésre: frissítse az 1.3.3-as vagy újabb verzióra, vagy indítsa el belőle a RustyTree-t."
 }

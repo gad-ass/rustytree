@@ -222,7 +222,6 @@
  "Connecting…": "Připojování…",
  "Downloading rustyfiles {v}": "Stahuje se rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Archiv je poškozený nebo stažen jen částečně; zkuste jej stáhnout znovu. (Podrobnosti: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Nebo RustyTree stáhne oficiální přenosný rustyfiles z GitHubu (asi {size}) do vlastní složky a použije ho jen pro náhled. Nic se neinstaluje.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Náhled používá kopii rustyfiles, která pro něj byla stažena. Chcete-li ji odebrat, zavřete RustyTree a odstraňte tuto složku:",
  "Remove from the list": "Odebrat ze seznamu",
  "Drag things here to collect them for the Recycle Bin": "Přetáhněte sem položky a shromážděte je pro Koš",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Zmizí celá vaše složka Windows „{name}“: {items}.",
  "Releases page": "Stránka vydání",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree se nemohl spojit s GitHubem. Zkontrolujte připojení k internetu a zkuste to později, nebo si rustyfiles stáhněte sami z jeho stránky.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub teď stažení neumožňuje: dostal příliš mnoho požadavků, nebo tam něco nefunguje. Zkuste to znovu za hodinu, nebo si rustyfiles stáhněte sami z jeho stránky."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub teď stažení neumožňuje: dostal příliš mnoho požadavků, nebo tam něco nefunguje. Zkuste to znovu za hodinu, nebo si rustyfiles stáhněte sami z jeho stránky.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Pro náhled musí RustyTree nejdřív stáhnout oficiální přenosný rustyfiles z GitHubu: asi {size}, po rozbalení asi {disk} na disku. Dostane vlastní složku a používá se jen pro náhled. Nic se neinstaluje.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Pokud máte rustyfiles, není třeba nic stahovat: aktualizujte ho na verzi 1.3.3 nebo novější, nebo spusťte RustyTree z něj."
 }

@@ -20,8 +20,9 @@ use std::time::Duration;
 use windows_sys::Win32::Networking::WinHttp::*;
 use windows_sys::Win32::Security::Cryptography::{BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_SHA256_ALGORITHM, BCryptCloseAlgorithmProvider, BCryptCreateHash, BCryptDestroyHash, BCryptFinishHash, BCryptHashData, BCryptOpenAlgorithmProvider};
 
-/// About so much is fetched: said in the question, before anything is asked of the network.
-pub const ABOUT: u64 = 46 << 20;
+/// About so much is fetched, and so much it takes on the disk: said in the question, before anything is asked of the network.
+pub const ABOUT: u64 = 45 << 20;
+pub const UNPACKED: u64 = 109 << 20;
 /// No release was ever near it: whatever is larger is not what was meant.
 const MOST: u64 = 300 << 20;
 const NEWEST: &str = "https://api.github.com/repos/gelenmedya/rustyfiles/releases/latest";

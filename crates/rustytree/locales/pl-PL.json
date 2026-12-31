@@ -222,7 +222,6 @@
  "Connecting…": "Łączenie…",
  "Downloading rustyfiles {v}": "Pobieranie rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Archiwum jest uszkodzone albo pobrane tylko częściowo; spróbuj pobrać je ponownie. (Szczegóły: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Albo RustyTree pobierze oficjalną przenośną wersję rustyfiles z GitHuba (około {size}) do własnego folderu i użyje jej tylko do podglądu. Nic nie zostanie zainstalowane.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Podgląd używa kopii rustyfiles pobranej specjalnie do niego. Aby ją usunąć, zamknij RustyTree i skasuj ten folder:",
  "Remove from the list": "Usuń z listy",
  "Drag things here to collect them for the Recycle Bin": "Przeciągnij tu rzeczy, aby zebrać je do Kosza",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Do Kosza trafi cały Twój folder Windows „{name}”: {items}.",
  "Releases page": "Strona wydań",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree nie może połączyć się z GitHubem. Sprawdź połączenie z internetem i spróbuj później albo pobierz rustyfiles samodzielnie z jego strony.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub nie udostępnia teraz pobierania: dostał za dużo zapytań albo coś tam nie działa. Spróbuj ponownie za godzinę albo pobierz rustyfiles samodzielnie z jego strony."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub nie udostępnia teraz pobierania: dostał za dużo zapytań albo coś tam nie działa. Spróbuj ponownie za godzinę albo pobierz rustyfiles samodzielnie z jego strony.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Do podglądu RustyTree musi najpierw pobrać z GitHuba oficjalną przenośną wersję rustyfiles: około {size}, a po rozpakowaniu około {disk} na dysku. Dostanie własny folder i posłuży tylko do podglądu. Nic nie zostanie zainstalowane.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Jeśli masz rustyfiles, pobieranie nie jest potrzebne: zaktualizuj go do wersji 1.3.3 lub nowszej albo uruchom RustyTree z niego."
 }

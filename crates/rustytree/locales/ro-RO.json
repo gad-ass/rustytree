@@ -222,7 +222,6 @@
  "Connecting…": "Se conectează…",
  "Downloading rustyfiles {v}": "Se descarcă rustyfiles {v}",
  "The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})": "Arhiva este deteriorată sau descărcată doar parțial; încercați să o descărcați din nou. (Detalii: {what})",
- "Or RustyTree downloads the official portable rustyfiles from GitHub (about {size}) into a folder of its own and uses it only for the preview. Nothing is installed.": "Sau RustyTree descarcă versiunea portabilă oficială rustyfiles de pe GitHub (aproximativ {size}) într-un folder propriu și o folosește doar pentru previzualizare. Nu se instalează nimic.",
  "The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:": "Previzualizarea folosește o copie rustyfiles descărcată pentru ea. Pentru a o elimina, închideți RustyTree și ștergeți acest folder:",
  "Remove from the list": "Scoate din listă",
  "Drag things here to collect them for the Recycle Bin": "Trageți elemente aici pentru a le aduna pentru Coșul de reciclare",
@@ -249,5 +248,7 @@
  "Your whole Windows folder “{name}” would go: {items}.": "Ar dispărea întregul dvs. dosar Windows „{name}”: {items}.",
  "Releases page": "Pagina de versiuni",
  "RustyTree could not reach GitHub. Check your internet connection and try again later, or download rustyfiles yourself from its page.": "RustyTree nu s-a putut conecta la GitHub. Verificați conexiunea la internet și încercați mai târziu sau descărcați singur rustyfiles de pe pagina sa.",
- "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub nu oferă descărcarea în acest moment: a primit prea multe cereri sau există o problemă acolo. Încercați din nou peste o oră sau descărcați singur rustyfiles de pe pagina sa."
+ "GitHub is not giving out the download right now: it has had too many requests, or something is wrong there. Try again in an hour, or download rustyfiles yourself from its page.": "GitHub nu oferă descărcarea în acest moment: a primit prea multe cereri sau există o problemă acolo. Încercați din nou peste o oră sau descărcați singur rustyfiles de pe pagina sa.",
+ "For the preview, RustyTree first has to download the official portable rustyfiles from GitHub: about {size}, and about {disk} on the disk once unpacked. It gets a folder of its own and is used only for the preview. Nothing is installed.": "Pentru previzualizare, RustyTree trebuie mai întâi să descarce versiunea portabilă oficială rustyfiles de pe GitHub: aproximativ {size}, iar după dezarhivare aproximativ {disk} pe disc. Primește un dosar propriu și este folosită doar pentru previzualizare. Nu se instalează nimic.",
+ "If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.": "Dacă aveți rustyfiles, nu este nevoie de descărcare: actualizați-l la versiunea 1.3.3 sau mai nouă sau porniți RustyTree din el."
 }
