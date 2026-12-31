@@ -249,5 +249,9 @@
  "Mark all but the newest": "Նշել բոլորը, բացի ամենանորից",
  "Mark all but the oldest": "Նշել բոլորը, բացի ամենահնից",
  "This folder is empty": "Այս պանակը դատարկ է",
- "Your whole Windows folder “{name}” would go: {items}.": "Կգնա Windows-ի ձեր ամբողջ «{name}» պանակը՝ {items}։"
+ "Your whole Windows folder “{name}” would go: {items}.": "Կգնա Windows-ի ձեր ամբողջ «{name}» պանակը՝ {items}։",
+ "Used space": "Զբաղված տարածք",
+ "Fast scan": "Արագ սկանավորում",
+ "Almost full": "Գրեթե լի է",
+ "Drives by size": "Սկավառակներն ըստ չափի"
 }

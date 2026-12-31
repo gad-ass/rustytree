@@ -249,5 +249,9 @@
  "Mark all but the newest": "Επιλογή όλων εκτός από το νεότερο",
  "Mark all but the oldest": "Επιλογή όλων εκτός από το παλαιότερο",
  "This folder is empty": "Αυτός ο φάκελος είναι κενός",
- "Your whole Windows folder “{name}” would go: {items}.": "Θα φύγει ολόκληρος ο φάκελός σας των Windows «{name}»: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Θα φύγει ολόκληρος ο φάκελός σας των Windows «{name}»: {items}.",
+ "Used space": "Χρησιμοποιημένος χώρος",
+ "Fast scan": "Γρήγορη σάρωση",
+ "Almost full": "Σχεδόν πλήρης",
+ "Drives by size": "Μονάδες κατά μέγεθος"
 }

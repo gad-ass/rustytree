@@ -249,5 +249,9 @@
  "Mark all but the newest": "최신 항목만 빼고 모두 표시",
  "Mark all but the oldest": "가장 오래된 항목만 빼고 모두 표시",
  "This folder is empty": "이 폴더는 비어 있습니다.",
- "Your whole Windows folder “{name}” would go: {items}.": "Windows 폴더 “{name}” 전체가 이동됩니다: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Windows 폴더 “{name}” 전체가 이동됩니다: {items}.",
+ "Used space": "사용한 공간",
+ "Fast scan": "빠른 검사",
+ "Almost full": "거의 가득 참",
+ "Drives by size": "크기별 드라이브"
 }

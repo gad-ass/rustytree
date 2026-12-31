@@ -249,5 +249,9 @@
  "Mark all but the newest": "Označit vše kromě nejnovějšího",
  "Mark all but the oldest": "Označit vše kromě nejstaršího",
  "This folder is empty": "Tato složka je prázdná",
- "Your whole Windows folder “{name}” would go: {items}.": "Zmizí celá vaše složka Windows „{name}“: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Zmizí celá vaše složka Windows „{name}“: {items}.",
+ "Used space": "Využité místo",
+ "Fast scan": "Rychlé skenování",
+ "Almost full": "Téměř plný",
+ "Drives by size": "Disky podle velikosti"
 }

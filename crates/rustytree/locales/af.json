@@ -249,5 +249,9 @@
  "Mark all but the newest": "Merk almal behalwe die nuutste",
  "Mark all but the oldest": "Merk almal behalwe die oudste",
  "This folder is empty": "Hierdie omslag is leeg",
- "Your whole Windows folder “{name}” would go: {items}.": "Jou hele Windows-vouer “{name}” sal gaan: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Jou hele Windows-vouer “{name}” sal gaan: {items}.",
+ "Used space": "Gebruikte spasie",
+ "Fast scan": "Vinnige skandering",
+ "Almost full": "Amper vol",
+ "Drives by size": "Skywe volgens grootte"
 }

@@ -249,5 +249,9 @@
  "Mark all but the newest": "最新以外をすべてマーク",
  "Mark all but the oldest": "最古以外をすべてマーク",
  "This folder is empty": "このフォルダーは空です",
- "Your whole Windows folder “{name}” would go: {items}.": "Windows のフォルダー「{name}」が丸ごと移動します: {items}。"
+ "Your whole Windows folder “{name}” would go: {items}.": "Windows のフォルダー「{name}」が丸ごと移動します: {items}。",
+ "Used space": "使用済み領域",
+ "Fast scan": "高速スキャン",
+ "Almost full": "空き容量わずか",
+ "Drives by size": "サイズ別のドライブ"
 }

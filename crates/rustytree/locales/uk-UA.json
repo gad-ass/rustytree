@@ -249,5 +249,9 @@
  "Mark all but the newest": "Позначити всі, крім найновішого",
  "Mark all but the oldest": "Позначити всі, крім найстарішого",
  "This folder is empty": "Ця тека порожня",
- "Your whole Windows folder “{name}” would go: {items}.": "Зникне вся ваша папка Windows «{name}»: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Зникне вся ваша папка Windows «{name}»: {items}.",
+ "Used space": "Зайнято",
+ "Fast scan": "Швидке сканування",
+ "Almost full": "Майже заповнений",
+ "Drives by size": "Диски за розміром"
 }

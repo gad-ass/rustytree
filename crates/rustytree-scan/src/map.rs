@@ -328,7 +328,7 @@ impl Layout<'_> {
 
 /// Gives every weight (largest first) its rectangle in `area`, areas in proportion, shapes near squares. The rectangles fill the area,
 /// with their edges on whole pixels (0: wherever they fall).
-fn squarify(items: &[(u64, NodeId)], area: Rect, pixel: f32, mut out: impl FnMut(usize, Rect)) {
+pub fn squarify(items: &[(u64, NodeId)], area: Rect, pixel: f32, mut out: impl FnMut(usize, Rect)) {
     let sum: f64 = items.iter().map(|i| i.0 as f64).sum();
     if sum <= 0. || area.w <= 0. || area.h <= 0. {
         return;

@@ -249,5 +249,9 @@
  "Mark all but the newest": "សម្គាល់ទាំងអស់លើកលែងតែថ្មីបំផុត",
  "Mark all but the oldest": "សម្គាល់ទាំងអស់លើកលែងតែចាស់បំផុត",
  "This folder is empty": "ថតនេះទទេ",
- "Your whole Windows folder “{name}” would go: {items}.": "ថត Windows ទាំងមូលរបស់អ្នក “{name}” នឹងត្រូវផ្លាស់ទី៖ {items}។"
+ "Your whole Windows folder “{name}” would go: {items}.": "ថត Windows ទាំងមូលរបស់អ្នក “{name}” នឹងត្រូវផ្លាស់ទី៖ {items}។",
+ "Used space": "ទំហំដែលបានប្រើ",
+ "Fast scan": "ស្កេនរហ័ស",
+ "Almost full": "ជិតពេញ",
+ "Drives by size": "ដ្រាយតាមទំហំ"
 }

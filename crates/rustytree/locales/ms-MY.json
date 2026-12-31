@@ -249,5 +249,9 @@
  "Mark all but the newest": "Tanda semua kecuali yang terbaharu",
  "Mark all but the oldest": "Tanda semua kecuali yang terlama",
  "This folder is empty": "Folder ini kosong",
- "Your whole Windows folder “{name}” would go: {items}.": "Seluruh folder Windows anda “{name}” akan hilang: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Seluruh folder Windows anda “{name}” akan hilang: {items}.",
+ "Used space": "Ruang digunakan",
+ "Fast scan": "Imbasan pantas",
+ "Almost full": "Hampir penuh",
+ "Drives by size": "Pemacu mengikut saiz"
 }

@@ -249,5 +249,9 @@
  "Mark all but the newest": "Zaznacz wszystkie oprócz najnowszej",
  "Mark all but the oldest": "Zaznacz wszystkie oprócz najstarszej",
  "This folder is empty": "Ten folder jest pusty",
- "Your whole Windows folder “{name}” would go: {items}.": "Do Kosza trafi cały Twój folder Windows „{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Do Kosza trafi cały Twój folder Windows „{name}”: {items}.",
+ "Used space": "Zajęte miejsce",
+ "Fast scan": "Szybki skan",
+ "Almost full": "Prawie pełny",
+ "Drives by size": "Dyski według rozmiaru"
 }

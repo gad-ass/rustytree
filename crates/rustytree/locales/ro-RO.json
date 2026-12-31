@@ -249,5 +249,9 @@
  "Mark all but the newest": "Marchează tot în afară de cel mai nou",
  "Mark all but the oldest": "Marchează tot în afară de cel mai vechi",
  "This folder is empty": "Acest folder este gol",
- "Your whole Windows folder “{name}” would go: {items}.": "Ar dispărea întregul dvs. dosar Windows „{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Ar dispărea întregul dvs. dosar Windows „{name}”: {items}.",
+ "Used space": "Spațiu utilizat",
+ "Fast scan": "Scanare rapidă",
+ "Almost full": "Aproape plin",
+ "Drives by size": "Unități după dimensiune"
 }

@@ -249,5 +249,9 @@
  "Mark all but the newest": "Označi sve osim najnovije",
  "Mark all but the oldest": "Označi sve osim najstarije",
  "This folder is empty": "Ova je mapa prazna",
- "Your whole Windows folder “{name}” would go: {items}.": "Nestala bi cijela vaša mapa sustava Windows „{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Nestala bi cijela vaša mapa sustava Windows „{name}”: {items}.",
+ "Used space": "Zauzet prostor",
+ "Fast scan": "Brzo skeniranje",
+ "Almost full": "Gotovo pun",
+ "Drives by size": "Pogoni prema veličini"
 }

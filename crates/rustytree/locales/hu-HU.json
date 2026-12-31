@@ -249,5 +249,9 @@
  "Mark all but the newest": "Mind megjelölése a legújabb kivételével",
  "Mark all but the oldest": "Mind megjelölése a legrégebbi kivételével",
  "This folder is empty": "Ez a mappa üres",
- "Your whole Windows folder “{name}” would go: {items}.": "A teljes „{name}” Windows-mappája eltűnne: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "A teljes „{name}” Windows-mappája eltűnne: {items}.",
+ "Used space": "Használt terület",
+ "Fast scan": "Gyors vizsgálat",
+ "Almost full": "Majdnem megtelt",
+ "Drives by size": "Meghajtók méret szerint"
 }

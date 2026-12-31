@@ -249,5 +249,9 @@
  "Mark all but the newest": "Alle außer der neuesten markieren",
  "Mark all but the oldest": "Alle außer der ältesten markieren",
  "This folder is empty": "Dieser Ordner ist leer",
- "Your whole Windows folder “{name}” would go: {items}.": "Ihr ganzer Windows-Ordner „{name}“ würde verschwinden: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Ihr ganzer Windows-Ordner „{name}“ würde verschwinden: {items}.",
+ "Used space": "Belegter Speicher",
+ "Fast scan": "Schneller Scan",
+ "Almost full": "Fast voll",
+ "Drives by size": "Laufwerke nach Größe"
 }

@@ -249,5 +249,9 @@
  "Mark all but the newest": "Segna tutti tranne il più recente",
  "Mark all but the oldest": "Segna tutti tranne il più vecchio",
  "This folder is empty": "Questa cartella è vuota",
- "Your whole Windows folder “{name}” would go: {items}.": "Verrebbe spostata tutta la tua cartella di Windows “{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Verrebbe spostata tutta la tua cartella di Windows “{name}”: {items}.",
+ "Used space": "Spazio utilizzato",
+ "Fast scan": "Scansione rapida",
+ "Almost full": "Quasi pieno",
+ "Drives by size": "Unità per dimensione"
 }

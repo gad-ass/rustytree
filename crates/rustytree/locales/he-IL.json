@@ -249,5 +249,9 @@
  "Mark all but the newest": "סימון הכול מלבד החדש ביותר",
  "Mark all but the oldest": "סימון הכול מלבד הישן ביותר",
  "This folder is empty": "התיקייה ריקה",
- "Your whole Windows folder “{name}” would go: {items}.": "כל תיקיית Windows שלך “{name}” תעבור: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "כל תיקיית Windows שלך “{name}” תעבור: {items}.",
+ "Used space": "מקום בשימוש",
+ "Fast scan": "סריקה מהירה",
+ "Almost full": "כמעט מלא",
+ "Drives by size": "כוננים לפי גודל"
 }

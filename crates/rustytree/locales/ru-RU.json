@@ -249,5 +249,9 @@
  "Mark all but the newest": "Отметить все, кроме самого нового",
  "Mark all but the oldest": "Отметить все, кроме самого старого",
  "This folder is empty": "Эта папка пуста",
- "Your whole Windows folder “{name}” would go: {items}.": "Исчезнет вся ваша папка Windows «{name}»: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Исчезнет вся ваша папка Windows «{name}»: {items}.",
+ "Used space": "Занято",
+ "Fast scan": "Быстрое сканирование",
+ "Almost full": "Почти заполнен",
+ "Drives by size": "Диски по размеру"
 }

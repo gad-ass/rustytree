@@ -249,5 +249,9 @@
  "Mark all but the newest": "標記最新以外的全部",
  "Mark all but the oldest": "標記最舊以外的全部",
  "This folder is empty": "此資料夾是空的",
- "Your whole Windows folder “{name}” would go: {items}.": "您的整個 Windows 資料夾「{name}」都會被移走：{items}。"
+ "Your whole Windows folder “{name}” would go: {items}.": "您的整個 Windows 資料夾「{name}」都會被移走：{items}。",
+ "Used space": "已用空間",
+ "Fast scan": "快速掃描",
+ "Almost full": "即將已滿",
+ "Drives by size": "依大小顯示磁碟機"
 }

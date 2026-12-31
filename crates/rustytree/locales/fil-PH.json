@@ -249,5 +249,9 @@
  "Mark all but the newest": "Markahan lahat maliban sa pinakabago",
  "Mark all but the oldest": "Markahan lahat maliban sa pinakaluma",
  "This folder is empty": "Walang laman ang folder na ito",
- "Your whole Windows folder “{name}” would go: {items}.": "Mawawala ang buong Windows folder mo na “{name}”: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Mawawala ang buong Windows folder mo na “{name}”: {items}.",
+ "Used space": "Ginamit na espasyo",
+ "Fast scan": "Mabilis na pag-scan",
+ "Almost full": "Halos puno na",
+ "Drives by size": "Mga drive ayon sa laki"
 }

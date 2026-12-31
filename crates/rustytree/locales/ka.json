@@ -249,5 +249,9 @@
  "Mark all but the newest": "ყველას მონიშვნა უახლესის გარდა",
  "Mark all but the oldest": "ყველას მონიშვნა უძველესის გარდა",
  "This folder is empty": "ეს საქაღალდე ცარიელია",
- "Your whole Windows folder “{name}” would go: {items}.": "წავა Windows-ის თქვენი მთელი საქაღალდე „{name}“: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "წავა Windows-ის თქვენი მთელი საქაღალდე „{name}“: {items}.",
+ "Used space": "დაკავებული სივრცე",
+ "Fast scan": "სწრაფი სკანირება",
+ "Almost full": "თითქმის სავსეა",
+ "Drives by size": "დისკები ზომის მიხედვით"
 }

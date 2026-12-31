@@ -249,5 +249,9 @@
  "Mark all but the newest": "Đánh dấu tất cả trừ bản mới nhất",
  "Mark all but the oldest": "Đánh dấu tất cả trừ bản cũ nhất",
  "This folder is empty": "Thư mục này trống",
- "Your whole Windows folder “{name}” would go: {items}.": "Toàn bộ thư mục Windows “{name}” của bạn sẽ bị chuyển đi: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Toàn bộ thư mục Windows “{name}” của bạn sẽ bị chuyển đi: {items}.",
+ "Used space": "Dung lượng đã dùng",
+ "Fast scan": "Quét nhanh",
+ "Almost full": "Gần đầy",
+ "Drives by size": "Ổ đĩa theo dung lượng"
 }

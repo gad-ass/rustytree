@@ -249,5 +249,9 @@
  "Mark all but the newest": "Mark all but the newest",
  "Mark all but the oldest": "Mark all but the oldest",
  "This folder is empty": "This folder is empty",
- "Your whole Windows folder “{name}” would go: {items}.": "Your whole Windows folder “{name}” would go: {items}."
+ "Your whole Windows folder “{name}” would go: {items}.": "Your whole Windows folder “{name}” would go: {items}.",
+ "Used space": "Used space",
+ "Fast scan": "Fast scan",
+ "Almost full": "Almost full",
+ "Drives by size": "Drives by size"
 }
