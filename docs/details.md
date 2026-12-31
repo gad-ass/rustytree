@@ -113,8 +113,9 @@ shown go. A single file of the set can be moved alone.
 ## Preview
 
 Space shows what is under the pointer, without a click: pictures, films, PDFs, texts, what is inside an archive. It works in the tree, on the map
-and in the lists. Hold Space and move, and the preview follows. The arrows go on to the next entry of the list it was opened from. Space or Esc
-closes it, and so does letting go of a Space that was held for 0.4 seconds, unless that is switched off in the DirectLook settings of that
+and in the lists. Hold Space and move, and the preview follows. While the pointer goes towards the preview or is in it, nothing changes, so that you can
+reach the timeline of a film; it follows again when the pointer stands still on something else or goes elsewhere. The arrows go on to the next entry of the list it was
+opened from. Space or Esc closes it, and so does letting go of a Space that was held for 0.4 seconds, unless that is switched off in the DirectLook settings of that
 rustyfiles. Delete in the preview only leads to the question of RustyTree, and the preview closes when a question opens.
 
 From the tree the preview opens over the middle of the map. From the map it opens over the tree and the edge of the map, in the same place for every
@@ -240,6 +241,12 @@ More lists can be sent off in the meantime. They go one after another, and each 
 taken out. Only what is on its way is locked: it has a small clock in the place of its box, and it never counts as the version or the copy that stays. Stop
 leaves the rest where it is, and what was not moved is marked again. When a list is through, the line says what was moved; "Why?" gives the reason for each
 thing that was not.
+
+Files go together, up to 50 in one step (up to 200 frames of a sequence), because Windows takes most of the time to get ready for one. Every file is still
+looked at by itself, once before the step and again right before its turn, and so is the copy or version that stays (for a sequence before each step). The
+first one that cannot go ends the step; the others are looked at anew and go on. A folder, and a file that is open in another program, goes alone. In a
+trial with an ordinary folder in the place of the bin 400 small files took 2.5 seconds; one at a time, each took about 0.09 seconds. How long the real
+bin takes was not measured.
 
 Closing the window while a list is on its way asks whether to finish in the background or to stop. A tab of rustyfiles closes without that
 question, and what had not been moved by then stays where it is.

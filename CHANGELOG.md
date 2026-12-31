@@ -27,7 +27,7 @@ Changed
 - Older versions in a folder that is synced with a cloud stand under "Check first", and no button marks copies in such a folder.
 - The preview has a steady place: from the tree over the map, from the map over the tree. Where you move it, the next ones open too, until RustyTree is closed.
 - Duplicates are found sooner on an SSD, and so are older versions and changes in a large scan.
-- A long list goes to the Recycle Bin faster.
+- A long list goes to the Recycle Bin much faster: up to 50 files go in one step, and each is still looked at right before its turn. In a trial with an ordinary folder in the place of the bin, 400 small files took 2.5 seconds; before, each file took about 0.09 seconds.
 - The map moves with less work when it has thousands of tiles.
 - In a small window the lists of "Clean up" come before the map: where it would leave less than five lines, the list is there alone.
 - In a narrow tree the column "Duplicates" goes first, and the names have its room.
@@ -39,6 +39,7 @@ Fixed
 - Without rustyfiles, an open window follows at once when Windows changes between light and dark.
 - Without rustyfiles, "Scan with RustyTree" in the menu of folders went on opening the old version after a newer one was started. Now the newer one takes the entry over.
 - With Space held, the preview missed some of the files pointed at. Now it goes to every one.
+- With Space held, the preview changed to whatever the pointer passed on its way to it. Now it stays while the pointer goes towards it or is in it, so you can reach the timeline of a film.
 - The small tiles of the map flickered while a large drive was read.
 - "Show in folder" on a folder opened it. Now it is selected in the folder around it, as a file is.
 
