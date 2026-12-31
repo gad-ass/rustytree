@@ -156,6 +156,20 @@ pub struct Map {
     pub flow: Option<Rc<Flow>>,
     /// `None`: nothing is, and the map is the usual one.
     pub marked: Option<Marked>,
+    /// The colours say what changed since an earlier scan.
+    pub changes: bool,
+}
+
+/// More than before, less than before, and as it was.
+pub fn change_color(look: &Look, more: Option<bool>) -> Hsla {
+    match (more, look.dark) {
+        (Some(true), true) => gpui::rgb(0xB23A2C).into(),
+        (Some(true), false) => gpui::rgb(0xD9503F).into(),
+        (Some(false), true) => gpui::rgb(0x2F8A57).into(),
+        (Some(false), false) => gpui::rgb(0x3F9F6A).into(),
+        (None, true) => mix(ground(look), hsla(0., 0., 1., 1.), 0.13),
+        (None, false) => mix(ground(look), hsla(0., 0., 0., 1.), 0.14),
+    }
 }
 
 struct Pen<'a> {
@@ -210,17 +224,21 @@ impl Map {
     fn color(&self, t: &Tile, largest: u64) -> Hsla {
         let (look, s) = (&self.look, &self.settings);
         let white = hsla(0., 0., if look.dark { 1. } else { 0. }, 1.);
+        if self.changes && !matches!(t.what, What::Folder { .. }) {
+            return change_color(look, self.model.changed.as_ref().and_then(|c| c.tiles.get(&t.key()).copied()));
+        }
+        let paint = if self.changes { Paint::Kind } else { s.paint };
         match t.what {
             // (a folder's frame has the colour of its level, darker than what lies in it; its small files are a calm tile among the others)
-            What::Folder { .. } if s.paint == Paint::Level => mix(ground(look), self.level(t), 0.5),
-            What::Rest { .. } if s.paint == Paint::Level => mix(ground(look), self.level(t), 0.8),
-            _ if s.paint == Paint::Level => self.level(t),
+            What::Folder { .. } if paint == Paint::Level => mix(ground(look), self.level(t), 0.5),
+            What::Rest { .. } if paint == Paint::Level => mix(ground(look), self.level(t), 0.8),
+            _ if paint == Paint::Level => self.level(t),
             // (as strong as the largest of them)
-            What::Rest { largest, .. } if matches!(s.paint, Paint::Size | Paint::Share) => mix(ground(look), self.color(&Tile { node: largest, what: What::Leaf, ..*t }, 0), 0.75),
+            What::Rest { largest, .. } if matches!(paint, Paint::Size | Paint::Share) => mix(ground(look), self.color(&Tile { node: largest, what: What::Leaf, ..*t }, 0), 0.75),
             What::Rest { .. } => mix(ground(look), white, 0.14),
-            What::Folder { .. } if s.paint == Paint::Share => mix(ground(look), heat_on(look, self.share(t)), 0.34),
-            What::Leaf if s.paint == Paint::Share => heat_on(look, self.share(t)),
-            What::Leaf if s.paint == Paint::Size => heat_on(look, self.model.scale.at(self.size(t))),
+            What::Folder { .. } if paint == Paint::Share => mix(ground(look), heat_on(look, self.share(t)), 0.34),
+            What::Leaf if paint == Paint::Share => heat_on(look, self.share(t)),
+            What::Leaf if paint == Paint::Size => heat_on(look, self.model.scale.at(self.size(t))),
             What::Folder { .. } if !look.dark => mix(ground(look), white, 0.035 + 0.012 * t.depth.min(6) as f32),
             What::Folder { .. } => mix(ground(look), white, 0.05 + 0.022 * t.depth.min(6) as f32),
             What::Leaf => {
@@ -237,7 +255,7 @@ impl Map {
 
     /// (With marks on the map a frame says that, and not the size.)
     fn is_framed(&self, t: &Tile) -> bool {
-        self.marked.is_none() && is_framed(t, &self.tree, &self.model, &self.settings)
+        self.marked.is_none() && !self.changes && is_framed(t, &self.tree, &self.model, &self.settings)
     }
 
     /// (A folder too small to open is as strong as the largest file in it.)
@@ -257,7 +275,7 @@ impl Map {
 
     /// The line around a folder, where the colours say something of folders too.
     fn folder_line(&self, t: &Tile, hair: f32) -> Option<(f32, Hsla)> {
-        if !matches!(t.what, What::Folder { .. }) || t.rect.w < 9. || t.rect.h < 9. {
+        if self.changes || !matches!(t.what, What::Folder { .. }) || t.rect.w < 9. || t.rect.h < 9. {
             return None;
         }
         let c = match self.settings.paint {
@@ -278,7 +296,7 @@ impl Map {
             (Some(a), Some(b)) => a.is_same(b),
             (a, b) => a.is_none() && b.is_none(),
         };
-        marked && Rc::ptr_eq(&self.model, &o.model) && std::sync::Arc::ptr_eq(&self.tree, &o.tree) && self.settings == o.settings && self.look == o.look && self.font == o.font
+        marked && self.changes == o.changes && Rc::ptr_eq(&self.model, &o.model) && std::sync::Arc::ptr_eq(&self.tree, &o.tree) && self.settings == o.settings && self.look == o.look && self.font == o.font
     }
 
     pub fn paint(&self, area: Bounds<Pixels>, window: &mut Window, cx: &mut App) {

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{ERROR_SUCCESS, FILETIME, SYSTEMTIME};
-use windows_sys::Win32::Globalization::{DATE_SHORTDATE, GetDateFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName};
+use windows_sys::Win32::Globalization::{DATE_SHORTDATE, GetDateFormatEx, GetTimeFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName, TIME_NOSECONDS};
 use windows_sys::Win32::Storage::FileSystem::{FileTimeToLocalFileTime, LocalFileTimeToFileTime, GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
 use windows_sys::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegSetValueExW, RRF_RT_REG_SZ};
 use windows_sys::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime};
@@ -90,6 +90,13 @@ pub fn short_date(t: u32) -> String {
     let (day, mut buf) = (local_day(t), [0u16; 80]);
     let n = unsafe { GetDateFormatEx(null(), DATE_SHORTDATE, &day, null(), buf.as_mut_ptr(), buf.len() as i32, null()) };
     if n > 1 { text(&buf) } else { format!("{}-{:02}-{:02}", day.wYear, day.wMonth, day.wDay) }
+}
+
+/// The local time of day, hours and minutes, written as Windows' settings say.
+pub fn short_time(t: u32) -> String {
+    let (day, mut buf) = (local_day(t), [0u16; 80]);
+    let n = unsafe { GetTimeFormatEx(null(), TIME_NOSECONDS, &day, null(), buf.as_mut_ptr(), buf.len() as i32) };
+    if n > 1 { text(&buf) } else { format!("{}:{:02}", day.wHour, day.wMinute) }
 }
 
 /// Whether the user left Windows' animations on.

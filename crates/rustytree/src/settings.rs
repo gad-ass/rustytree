@@ -126,6 +126,8 @@ pub struct Settings {
     pub copies_last: bool,
     /// By rustyfiles' code; empty: as rustyfiles has it, else as Windows.
     pub language: String,
+    /// Finished scans are kept for a while, to be compared with later ones.
+    pub remember: bool,
     pub recent: Vec<PathBuf>,
     pub window: Option<[f32; 4]>,
     /// The question about the menu of folders was answered: it comes once.
@@ -174,6 +176,7 @@ impl Default for Settings {
             keep_newest: 2,
             copies_last: false,
             language: String::new(),
+            remember: true,
             recent: Vec::new(),
             window: None,
             menu_asked: false,

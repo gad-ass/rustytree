@@ -14,10 +14,12 @@ use rf_ui::input::{Input, InputEvent, InputState};
 use rf_ui::scrollbar::{Scrollbar, ScrollbarMode};
 use rf_ui::title_bar::{Labels, Surface, TitleBar};
 use rf_ui::{Icon, IconName as I, h_flex, v_flex};
+use rustytree_scan::changes::How;
 use rustytree_scan::dupes::Step;
 use rustytree_scan::map::{self, Loose, What};
 use rustytree_scan::piles::{Numbered, Pile};
 use rustytree_scan::same::Same;
+use rustytree_scan::saved::Head;
 use rustytree_scan::watch::Watch;
 use rustytree_scan::{Filter, Kind, Method, NodeId, Options, Outcome, Scan, State, Tree};
 
@@ -26,6 +28,7 @@ use crate::ask::{self, Card, List, Said, Tone};
 use crate::basket::{self, Basket};
 use crate::copies::{self, Copies, Line, Moving};
 use crate::fetch::{self, Bad, Fetch};
+use crate::kept::{self, Compare, Kept};
 use crate::flow::{Drawn, Flow};
 use crate::lang::{self, LANGS, say};
 use crate::look::{self, Look, opaque};
@@ -54,6 +57,10 @@ fn needed() -> &'static str {
 const COLUMNS: [(Column, f32); 6] = [(Column::Share, 118.), (Column::Size, 76.), (Column::Disk, 76.), (Column::Files, 78.), (Column::Folders, 70.), (Column::Date, 88.)];
 /// The column of the duplicates, which is there only beside them.
 const COPIES: f32 = 88.;
+/// The column of what changed, which is there only beside an earlier scan.
+const CHANGE: f32 = 84.;
+/// A line of the list of what changed: two lines of text.
+const CHANGED_ROW: f32 = 44.;
 /// More colours for the types than the ones they start with.
 const SWATCHES: [&str; 14] = ["#B02839", "#E0533D", "#C67B02", "#C9B22C", "#6FAF7A", "#2E8B57", "#1FA39A", "#00A1D9", "#3B7DD8", "#5665F9", "#9E50AB", "#D65C9E", "#8A6D5A", "#65656D"];
 
@@ -142,6 +149,10 @@ enum Over {
     Bin,
     /// Whether the bin of a drive, or of all, is emptied; `true`: asked again, because something else is in it now.
     EmptyBin(Option<PathBuf>, recycle::Held, bool),
+    /// The earlier scans of this folder, to choose one.
+    Earlier(Point<Pixels>),
+    /// Whether the remembered scans are taken away: how many, and how much they take.
+    Forget(u64, u64),
     /// What changed in the last versions.
     News,
     /// Asked once, at the first start: whether to add the entry to the menu of folders.
@@ -152,12 +163,12 @@ impl Over {
     /// Enter closes it: "OK" under a message, and "Cancel" under a question before the bin, never what the question is about.
     fn enter_closes(&self) -> bool {
         matches!(self, Over::Problem(_) | Over::Check(..) | Over::Delete(..) | Over::DeleteNumbered(_) | Over::Hidden(..) | Over::DeleteCopies(..) | Over::CheckOlder | Over::DeleteOlder(_)
-            | Over::CheckBasket | Over::DeleteBasket(_) | Over::EmptyBin(..))
+            | Over::CheckBasket | Over::DeleteBasket(_) | Over::EmptyBin(..) | Over::Forget(..))
     }
 
     /// It has a list of its own, whose rows can be looked at and have a menu: the questions, the messages and what was collected.
     fn has_rows(&self) -> bool {
-        !matches!(self, Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Bin | Over::News)
+        !matches!(self, Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Bin | Over::Earlier(_) | Over::News)
     }
 
     /// How many rows there are of which one can be left out.
@@ -478,6 +489,18 @@ pub struct View {
     history: Vec<Place>,
     open: HashSet<NodeId>,
     open_files: HashSet<NodeId>,
+    /// The scans of this folder that were made before the one shown, the newest first.
+    earlier: Vec<Kept>,
+    /// The one it is compared with, and which one was asked for by hand.
+    compare: Option<Arc<Compare>>,
+    chosen_earlier: Option<u64>,
+    /// It is being read: that one.
+    reading: Option<u64>,
+    /// The tree is in the order of what changed: the largest growth first (`true`).
+    by_change: Option<bool>,
+    changes_list: UniformListScrollHandle,
+    /// All remembered scans: how many, and how much they take.
+    kept: (u64, u64),
     /// The numbered files found in this scan so far.
     numbered: Arc<std::sync::Mutex<Numbered>>,
     selected: Option<NodeId>,
@@ -681,6 +704,13 @@ impl View {
             history: Vec::new(),
             open: HashSet::new(),
             open_files: HashSet::new(),
+            earlier: Vec::new(),
+            compare: None,
+            chosen_earlier: None,
+            reading: None,
+            by_change: None,
+            changes_list: UniformListScrollHandle::new(),
+            kept: (0, 0),
             numbered: Arc::default(),
             alone: false,
             hover_alone: false,
@@ -776,6 +806,7 @@ impl View {
         }
         if a.settings {
             v.over = Some(Over::Settings);
+            v.read_kept(cx);
         }
         if v.settings.version != env!("CARGO_PKG_VERSION") {
             // (before this was written down: whoever was asked about the menu has used it before)
@@ -1012,6 +1043,15 @@ impl View {
         if self.tab == Tab::Copies && self.root.as_ref() != Some(&folder) {
             self.tab = tidy_tab(Tab::Map, self.settings.copies_last, false);
         }
+        if self.root.as_ref() != Some(&folder) {
+            (self.chosen_earlier, self.by_change) = (None, None);
+            if self.tab == Tab::Changes {
+                self.tab = Tab::Map;
+            }
+        }
+        (self.compare, self.reading) = (None, None);
+        self.earlier.clear();
+        let when = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         self.settings.remember(&folder);
         self.save(cx);
         self.tree = Some(scan.tree.clone());
@@ -1063,6 +1103,7 @@ impl View {
                         let _ = this.update(cx, |v, cx| {
                             if v.number == number {
                                 v.outcome = Some(r.map(|r| r.1).map_err(|e| e.to_string()));
+                                v.look_back(when, cx);
                                 v.find_older(cx);
                                 v.copies_come_back(cx);
                                 if let (Some(noted), Some(t)) = (v.basket_before.take(), &v.tree) {
@@ -1126,6 +1167,236 @@ impl View {
         }).detach();
     }
 
+    // ---- earlier scans
+
+    /// After a scan: which earlier ones of the folder there are, and this one is remembered for the next time. (Not one that was made
+    /// again by itself because something changed: that would soon push out all that is worth comparing with.)
+    fn look_back(&mut self, when: u64, cx: &mut Context<Self>) {
+        let whole = matches!(&self.outcome, Some(Ok(o)) if !o.cancelled);
+        let Some(tree) = self.tree.clone().filter(|t| whole && !self.admin && !t.is_full()) else { return self.leave_changes(cx) };
+        let (number, keep) = (self.number, self.settings.remember && !tree.is_empty());
+        cx.spawn(async move |this, cx| {
+            let t = tree.clone();
+            let list = cx.background_spawn(async move { kept::folder().map(|d| kept::earlier(&d, &Head::of(&t, when))).unwrap_or_default() }).await;
+            let _ = this.update(cx, |v, cx| if v.number == number {
+                v.earlier = list;
+                if v.earlier.is_empty() {
+                    v.leave_changes(cx);
+                } else if v.tab == Tab::Changes {
+                    v.compare_with(None, cx);
+                }
+                cx.notify();
+            });
+            if keep {
+                // (that it could not be kept is nothing to interrupt anybody for)
+                cx.background_spawn(async move { kept::folder().map(|d| kept::keep(&d, &tree, when)) }).await;
+                let _ = this.update(cx, |v, cx| v.read_kept(cx));
+            }
+        }).detach();
+    }
+
+    fn read_kept(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let held = cx.background_spawn(async { kept::folder().map(|d| kept::held(&d)).unwrap_or_default() }).await;
+            let _ = this.update(cx, |v, cx| if v.kept != held {
+                v.kept = held;
+                cx.notify();
+            });
+        }).detach();
+    }
+
+    /// Reads an earlier scan and holds this one against it: the one made then, else the one chosen before, else the last.
+    fn compare_with(&mut self, when: Option<u64>, cx: &mut Context<Self>) {
+        self.chosen_earlier = when.or(self.chosen_earlier);
+        let k = self.earlier.iter().find(|k| Some(k.head.when) == self.chosen_earlier).or(self.earlier.first()).cloned();
+        let (Some(k), Some(tree)) = (k, self.tree.clone()) else { return };
+        let (number, when) = (self.number, k.head.when);
+        self.reading = Some(when);
+        self.changes_list.scroll_to_item(0, ScrollStrategy::Top);
+        cx.spawn(async move |this, cx| {
+            let file = k.clone();
+            let r = cx.background_spawn(async move { Compare::read(&file, &tree) }).await;
+            let _ = this.update(cx, |v, cx| {
+                // (another folder, or another one was chosen meanwhile)
+                if v.number != number || v.reading != Some(when) {
+                    return;
+                }
+                v.reading = None;
+                match r {
+                    // (the scan was made anew meanwhile)
+                    Ok(c) if !v.tree.as_ref().is_some_and(|t| c.is_of(t)) => v.compare_with(None, cx),
+                    Ok(c) => {
+                        v.compare = Some(Arc::new(c));
+                        v.ask(cx);
+                    }
+                    Err(_) => {
+                        v.earlier.retain(|e| e.head.when != when);
+                        v.over = Some(Over::Problem(Said::new(Tone::Error, say("Earlier scans"), say("This saved scan cannot be read."))));
+                        // (with nothing held against it there is nothing to show in the tab; a click on it takes the next one)
+                        if v.earlier.is_empty() || v.compare.is_none() {
+                            v.leave_changes(cx);
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        }).detach();
+        cx.notify();
+    }
+
+    /// The window shows one scan again.
+    fn leave_changes(&mut self, cx: &mut Context<Self>) {
+        (self.compare, self.reading, self.chosen_earlier, self.by_change) = (None, None, None, None);
+        if self.tab == Tab::Changes {
+            self.tab = Tab::Map;
+        }
+        self.ask(cx);
+        cx.notify();
+    }
+
+    fn forget_scans(&mut self, cx: &mut Context<Self>) {
+        self.over = None;
+        self.earlier.clear();
+        self.leave_changes(cx);
+        cx.spawn(async move |this, cx| {
+            let r = cx.background_spawn(async { kept::folder().map_or(Ok(()), |d| kept::forget(&d)) }).await;
+            let _ = this.update(cx, |v, cx| {
+                if let Err(e) = r {
+                    v.over = Some(Over::Problem(Said::new(Tone::Error, say("Error"), e.to_string())));
+                }
+                v.read_kept(cx);
+                cx.notify();
+            });
+        }).detach();
+    }
+
+    /// How much more the scanned folder has than at the last scan, and when that was. Known without reading that scan: from what it says
+    /// about itself. (Not where the two could not read the same folders: that would be no growth.)
+    fn since_last(&self) -> Option<(i64, u64)> {
+        let (k, t) = (self.earlier.first()?, self.model.root);
+        if self.filter.is_some() || self.scan.is_some() || k.head.unread != t.unread {
+            return None;
+        }
+        let (now, was) = match self.settings.by {
+            By::Size => (t.size, k.head.size),
+            By::OnDisk => (t.alloc, k.head.alloc),
+            By::Files => (t.files as u64, k.head.files as u64),
+        };
+        Some((now as i64 - was as i64, k.head.when))
+    }
+
+    /// The colour of growth, and that of what became less.
+    fn change_ink(&self, v: i64) -> Hsla {
+        match v {
+            0 => self.look.ink3,
+            1.. => gpui::rgb(if self.look.dark { 0xFF8A75 } else { 0xB3261E }).into(),
+            _ => gpui::rgb(if self.look.dark { 0x7FD49B } else { 0x1B7A43 }).into(),
+        }
+    }
+
+    fn changes_tab(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let l = &self.look;
+        let dot = |more: Option<bool>, s: &'static str| h_flex().gap(px(6.)).child(div().size(px(10.)).flex_shrink_0().rounded(px(3.)).bg(paint::change_color(l, more))).child(s);
+        let legend = h_flex().flex_shrink_0().flex_wrap().min_h(self.px(34.)).py(px(6.)).px(px(12.)).gap_x(px(16.)).gap_y(px(2.)).whitespace_nowrap().text_color(l.ink2)
+            .child(dot(Some(true), say("New or larger"))).child(dot(Some(false), say("Smaller"))).child(dot(None, say("Unchanged")));
+        let list = self.changes_of(cx);
+        self.beside_map(legend, list, window, cx)
+    }
+
+    /// The list of what changed: how much in all and since when, and then the largest changes first.
+    fn changes_of(&self, cx: &mut Context<Self>) -> Div {
+        let l = &self.look;
+        let files = self.settings.by == By::Files;
+        let since = self.reading.or(self.compare.as_ref().map(|c| c.head.when));
+        let which = h_flex().gap(px(6.))
+            .child(self.button("earlier", None, since.map(text::moment).unwrap_or_default(), true).when(!matches!(self.over, Some(Over::Earlier(_))), |b| b.tooltip(Self::tip(say("Earlier scans")))).min_w_0().border_1().border_color(l.border).child(Icon::new(I::ChevronDown).size(px(13.)).text_color(l.ink3))
+                .on_click(cx.listener(|v, e: &ClickEvent, _, cx| {
+                    v.over = Some(Over::Earlier(e.position()));
+                    cx.notify();
+                })))
+            .child(div().flex_1()).child(self.button("changes-close", Some(I::X), "", true).tooltip(Self::tip(say("Close"))).on_click(cx.listener(|v, _, _, cx| v.leave_changes(cx))));
+        let head = v_flex().flex_shrink_0().px(px(14.)).pt(px(6.)).pb(px(8.)).gap(px(6.)).border_b_1().border_color(l.divider);
+        let whole = v_flex().flex_1().min_h_0();
+        let Some(m) = self.model.changed.as_ref().filter(|_| self.reading.is_none()) else {
+            return whole.child(head.child(which)).child(v_flex().flex_1().min_h_0().items_center().justify_center().text_color(l.ink3).child("…"));
+        };
+        // (the number has a colour of its own, and where it stands in the sentence depends on the language)
+        let words = say("{size} since {date}").replace("{date}", &text::day_or_time(m.since));
+        let (before, after) = words.split_once("{size}").unwrap_or(("", &words));
+        let part = |s: &str| div().child(s.trim().to_string());
+        let title = h_flex().flex_wrap().gap_x(px(5.)).text_size(self.px(15.)).font_weight(FontWeight::SEMIBOLD).when(!before.trim().is_empty(), |d| d.child(part(before)))
+            .child(div().text_color(self.change_ink(m.diff)).child(text::change(m.diff, files))).when(!after.trim().is_empty(), |d| d.child(part(after)));
+        let note = |s: String| div().text_color(l.ink3).text_size(self.px(12.)).child(s);
+        let moved = m.lines.iter().any(|c| c.what.how == How::Gone) && m.lines.iter().any(|c| c.what.how == How::New);
+        let head = head.child(title).when(!self.is_low(), |d| d.child(which)
+            .when(moved, |d| d.child(note(say("A renamed or moved folder is listed twice: as gone and as new.").into()))))
+            .when(m.unread > 0, |d| d.child(note(say("Left out, because only one of the two scans could read them: {n}").replace("{n}", &text::count(m.unread as u64)))));
+        if m.lines.is_empty() {
+            return whole.child(head).child(v_flex().flex_1().min_h_0().items_center().justify_center().px(px(24.)).text_color(l.ink3).child(say("Nothing here became larger or smaller.")));
+        }
+        let list = uniform_list("changes", m.lines.len(), cx.processor(|v, range: std::ops::Range<usize>, _, cx| {
+            let lit = v.lit_lines();
+            range.filter_map(|i| v.change_line(i, &lit, cx)).collect::<Vec<_>>()
+        })).size_full().px(px(4.)).track_scroll(&self.changes_list);
+        let more = m.all > m.lines.len();
+        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("changes-bar", &self.changes_list, ScrollbarMode::Scrolling)))
+            // (a list that was cut is not called whole)
+            .when(more, |d| d.child(div().flex_shrink_0().px(px(14.)).py(px(6.)).border_t_1().border_color(l.divider).text_color(l.ink3).text_size(self.px(12.))
+                .child(text::part_of(&text::count(m.lines.len() as u64), &text::count(m.all as u64)))))
+    }
+
+    fn change_line(&self, i: usize, lit: &[NodeId], cx: &Context<Self>) -> Option<Stateful<Div>> {
+        let (l, m, tree) = (&self.look, self.model.clone(), self.tree.as_ref()?);
+        let c = m.changed.as_ref()?.lines.get(i)?;
+        let files = self.settings.by == By::Files;
+        let gone = c.what.how == How::Gone;
+        let (n, around, d) = (c.what.node, c.around, c.what.diff());
+        let amount = |v: u64| if files { text::files(v) } else { text::size(v) };
+        let how = match c.what.how {
+            How::New => say("New").to_string(),
+            How::Gone => say("Gone").to_string(),
+            How::Grown | How::Shrunk => say("Before: {size}").replace("{size}", &amount(c.what.before)),
+        };
+        let clean = |s: &str| s.replace(char::is_control, " ");
+        let folder = clean(&c.folder);
+        let icon = match () { _ if c.what.pile > 0 => I::Files, _ if c.dir => I::Folder, _ => I::File };
+        let cut = || div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap();
+        let second = [how, if c.what.pile > 0 { text::files(c.what.pile as u64) } else { String::new() }, folder.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        let tip = if folder.is_empty() { clean(&c.name) } else { format!("{folder}\\{}", clean(&c.name)) };
+        let row = h_flex().id(("change", i)).w_full().h(self.px(CHANGED_ROW)).px(px(10.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+            .when(!gone && self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).when(!gone && self.selected == Some(n), |d| d.bg(l.selection))
+            .child(Icon::new(icon).size(self.px(16.)).text_color(if c.dir && !gone { folder_ink(l) } else { l.ink2 }))
+            .child(v_flex().flex_1().min_w_0().child(cut().text_color(if gone { l.ink2 } else { l.ink }).child(clean(&c.name))).child(cut().text_size(self.px(12.)).text_color(l.ink3).child(second)))
+            .child(div().flex_shrink_0().whitespace_nowrap().text_color(self.change_ink(d)).child(text::change(d, files)))
+            .tooltip(Self::tip(tip));
+        if gone {
+            // (it is nowhere: a click shows where it was. Nothing can be done with it, and it has no menu.)
+            return Some(row.on_click(cx.listener(move |v, _, _, cx| v.pick(around, false, cx))));
+        }
+        let row = row.on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, false, *on, cx))).on_click(cx.listener(move |v, _, _, cx| v.pick(n, false, cx)))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| {
+                v.open_menu(n, false, e.position, true, cx);
+                v.in_list = true;
+            }));
+        Some(self.carries(row, n, false, true, cx))
+    }
+
+    /// The earlier scans of this folder, to choose the one to compare with.
+    fn earlier_menu(&self, cx: &Context<Self>) -> Div {
+        let l = &self.look;
+        let now = self.reading.or(self.compare.as_ref().map(|c| c.head.when));
+        self.panel().p(px(5.)).w(self.px(300.)).child(div().px(px(10.)).pt(px(5.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Earlier scans")))
+            .children(self.earlier.iter().map(|k| {
+                let when = k.head.when;
+                h_flex().id(("scan", when)).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover)).when(now == Some(when), |d| d.bg(l.selection))
+                    .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(text::moment(when))).child(div().text_color(l.ink3).child(text::size(k.head.size)))
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        v.over = None;
+                        v.compare_with(Some(when), cx);
+                    }))
+            }))
+    }
+
     fn pick_folder(&mut self, cx: &mut Context<Self>) {
         self.over = None;
         let picked = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: None });
@@ -1185,7 +1456,7 @@ impl View {
         let text = self.look.text;
         let look = map::Look { header: 20. * text, deepest: s.depth, gaps: s.gaps, pixel: 1. / self.scale, join: if self.tab == Tab::Map { s.small_files.join() * text } else { 0. }, ..Default::default() };
         let area = (f32::from(self.area.size.width), f32::from(self.area.size.height));
-        let ask = Ask { tree, view: self.view, open: self.open.clone(), open_files: self.open_files.clone(), sort: s.sort, descending: s.descending, metric: s.by.metric(), flat: s.files_alone(), loose: self.loose_now().map(|x| x.0), area, look, tab: self.tab, filter: self.filter.clone(), as_one: s.numbered, numbered: self.numbered.clone() };
+        let ask = Ask { tree, view: self.view, open: self.open.clone(), open_files: self.open_files.clone(), sort: s.sort, descending: s.descending, metric: s.by.metric(), flat: s.files_alone(), loose: self.loose_now().map(|x| x.0), area, look, tab: self.tab, filter: self.filter.clone(), as_one: s.numbered, numbered: self.numbered.clone(), compare: self.compare.clone(), by_change: self.by_change };
         Some((ask, area))
     }
 
@@ -1348,6 +1619,7 @@ impl View {
                     drop(same);
                     ask.tree = new.clone();
                     ask.numbered = Arc::default();
+                    ask.compare = ask.compare.map(|c| Arc::new(c.with(&new)));
                     let m = ask.answer();
                     (ask, m, history, drawn, new, old)
                 }).await;
@@ -1375,6 +1647,7 @@ impl View {
                     v.seek = None;
                     (v.view, v.open, v.open_files, v.history, v.numbered) = (ask.view, ask.open, ask.open_files, history, ask.numbered);
                     v.tree = Some(new);
+                    v.compare = ask.compare;
                     v.copies.forget_what_was_read();
                     v.older.fold_all();
                     v.age.place();
@@ -1880,6 +2153,7 @@ impl View {
                 self.copies.lines.iter().enumerate().filter_map(|(i, l)| Some((i, node(l)?, true))).collect()
             }
             Tab::Older => self.older.lines.iter().enumerate().filter(|x| matches!(x.1, older::Line::Version(..) | older::Line::Inside(..))).filter_map(|(i, _)| self.entry_at(i).map(|(n, alone)| (i, n, alone))).collect(),
+            Tab::Changes => self.model.changed.iter().flat_map(|c| c.lines.iter().enumerate()).filter(|x| x.1.what.how != How::Gone).map(|(i, c)| (i, c.what.node, false)).collect(),
             Tab::Map | Tab::Types => Vec::new(),
         }
     }
@@ -1915,7 +2189,7 @@ impl View {
         if let Some(&(line, n, alone, head)) = if on { all[at + 1..].iter().find(other) } else { all[..at].iter().rev().find(other) } {
             self.pick(n, alone, cx);
             self.on_head = head && self.in_list;
-            let list = match self.tab { Tab::Largest => &self.list, Tab::Copies => &self.copies_list, _ => &self.older_list };
+            let list = match self.tab { Tab::Largest => &self.list, Tab::Copies => &self.copies_list, Tab::Changes => &self.changes_list, _ => &self.older_list };
             list.scroll_to_item(line, ScrollStrategy::Nearest);
         }
         true
@@ -3414,6 +3688,7 @@ impl View {
             })
             .child(self.button("settings", Some(I::Settings), "", true).tooltip(Self::tip(say("Settings"))).on_click(cx.listener(|v, _, _, cx| {
                 v.over = if matches!(v.over, Some(Over::Settings)) { None } else { Some(Over::Settings) };
+                v.read_kept(cx);
                 v.look_for_fetched(cx);
                 cx.notify();
             })))
@@ -3508,6 +3783,7 @@ impl View {
         let wide = |c: Column, w: f32| if matches!(c, Column::Size | Column::Disk) { w + more } else { w };
         // (beside the duplicates the tree is narrow, and has their column too)
         let name = if self.tab == Tab::Copies { 180. + if self.shows_copies() { COPIES } else { 0. } } else { 290. };
+        let name = name + if self.compare.is_some() { CHANGE } else { 0. };
         let left = width - name * self.look.text;
         // (the size stays, and the share is the last to go; the rest from the right)
         let mut order = COLUMNS;
@@ -3519,14 +3795,14 @@ impl View {
     fn heads(&self, columns: &[(Column, f32)], cx: &Context<Self>) -> Div {
         let l = &self.look;
         let head = |c: Column, name: &'static str| {
-            let on = self.settings.sort == c;
+            let on = self.settings.sort == c && self.by_change.is_none();
             h_flex().id(("head", c as usize)).h_full().gap(px(3.)).whitespace_nowrap().text_color(if on { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink)).child(div().min_w_0().overflow_hidden().text_ellipsis().child(name))
                 .when(on, |d| d.child(Icon::new(if self.settings.descending { I::ArrowDown } else { I::ArrowUp }).size(px(12.)).text_color(l.ink)))
-                .on_click(cx.listener(move |v, _, _, cx| v.set(|s| {
+                .on_click(cx.listener(move |v, _, _, cx| if v.by_change.take().is_some() && v.settings.sort == c { v.ask(cx) } else { v.set(|s| {
                     // (a new column starts with the largest, the names with A)
                     s.descending = if s.sort == c { !s.descending } else { c != Column::Name };
                     s.sort = c;
-                }, cx)))
+                }, cx) }))
         };
         let name = |c: Column| match c {
             Column::Name => say("Name"),
@@ -3540,6 +3816,13 @@ impl View {
         h_flex().flex_shrink_0().h(self.px(32.)).pl(px(34.)).pr(px(16.)).border_b_1().border_color(l.divider)
             .child(head(Column::Name, name(Column::Name)).flex_1().min_w_0())
             .children(columns.iter().map(|&(c, w)| head(c, name(c)).w(px(w)).pl(px(10.)).flex_shrink_0().justify_end()))
+            .when(self.compare.is_some(), |d| d.child(h_flex().id("head-change").h_full().w(self.px(CHANGE)).pl(px(10.)).gap(px(3.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(if self.by_change.is_some() { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink))
+                .child(div().min_w_0().overflow_hidden().text_ellipsis().child(say("Changes")))
+                .when_some(self.by_change, |d, down| d.child(Icon::new(if down { I::ArrowDown } else { I::ArrowUp }).size(px(12.)).text_color(l.ink)))
+                .on_click(cx.listener(|v, _, _, cx| {
+                    v.by_change = Some(v.by_change != Some(true));
+                    v.ask(cx);
+                }))))
             .when(self.shows_copies(), |d| d.child(h_flex().w(self.px(COPIES)).pl(px(10.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(l.ink2).child(div().min_w_0().overflow_hidden().text_ellipsis().child(say("Duplicates")))))
     }
 
@@ -3591,6 +3874,8 @@ impl View {
             }))
             .when(denied, |d| d.child(Icon::new(I::Lock).size(px(13.)).text_color(l.ink3)))
             .children(columns.iter().map(|&(c, w)| cell(c, w)))
+            .when(self.compare.is_some(), |d| d.child(h_flex().w(self.px(CHANGE)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(self.change_ink(r.change))
+                .when(r.change != 0, |d| d.child(text::change(r.change, self.settings.by == By::Files)))))
             .when(self.shows_copies(), |d| {
                 let size = Some(self.spots(tree)).filter(|_| !r.files).and_then(|s| s.size.get(&r.node).copied());
                 d.child(h_flex().w(self.px(COPIES)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(l.ink2)
@@ -3647,7 +3932,11 @@ impl View {
         let l = &self.look;
         let s = &self.settings;
         let tidy = tidy_tab(self.tab, s.copies_last, self.older.is_empty());
-        let tabs = [(Tab::Map, say("Map")), (Tab::Largest, say("Largest")), (Tab::Types, say("File types")), (tidy, say("Clean up"))];
+        let mut tabs = vec![(Tab::Map, say("Map")), (Tab::Largest, say("Largest")), (Tab::Types, say("File types")), (tidy, say("Clean up"))];
+        // (only where there is something to compare with)
+        if self.tab == Tab::Changes || !self.earlier.is_empty() {
+            tabs.push((Tab::Changes, say("Changes")));
+        }
         let head = h_flex().flex_shrink_0().flex_wrap().min_h(self.px(42.)).py(px(6.)).px(px(10.)).gap(px(8.))
             .child(self.choice("tab", &tabs, self.tab, Self::go_to, cx))
             .when(self.tab == tidy, |d| {
@@ -3666,12 +3955,13 @@ impl View {
         let body = match self.tab {
             t if t != Tab::Copies && self.is_none_found() => v_flex().flex_1().min_h_0().items_center().justify_center().gap(px(10.)).px(px(24.)).child(say("No items match the filter."))
                 .child(self.button("all-none", None, say("Show everything"), true).border_1().border_color(l.border).on_click(cx.listener(|v, _, window, cx| v.show_everything(window, cx)))),
-            _ if self.scan.is_none() && self.tree.as_ref().is_some_and(|t| has_nothing(t, self.view)) => v_flex().flex_1().min_h_0().items_center().justify_center().px(px(24.)).text_color(l.ink3).child(say("This folder is empty")),
+            t if t != Tab::Changes && self.scan.is_none() && self.tree.as_ref().is_some_and(|t| has_nothing(t, self.view)) => v_flex().flex_1().min_h_0().items_center().justify_center().px(px(24.)).text_color(l.ink3).child(say("This folder is empty")),
             Tab::Map => v_flex().flex_1().min_h_0().child(self.map(window, cx)).when(!self.is_bare(), |d| d.child(self.legend())),
             Tab::Largest => self.largest(cx),
             Tab::Types => self.types(cx),
             Tab::Copies => self.copies_tab(window, cx),
             Tab::Older => self.older_versions(window, cx),
+            Tab::Changes => self.changes_tab(window, cx),
         };
         v_flex().size_full().bg(l.content).child(head).child(body)
     }
@@ -3688,6 +3978,9 @@ impl View {
 
     fn go_to(&mut self, t: Tab, cx: &mut Context<Self>) {
         (self.tab, self.hover, self.over_group, self.anchor, self.sweep) = (t, None, None, None, None);
+        if t == Tab::Changes && self.compare.is_none() {
+            self.compare_with(None, cx);
+        }
         self.ask(cx);
         cx.notify();
     }
@@ -3724,7 +4017,7 @@ impl View {
             }
             _ => None,
         };
-        let map = Rc::new(Map { model: self.model.clone(), tree: tree.clone(), settings: self.settings.clone(), look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked });
+        let map = Rc::new(Map { model: self.model.clone(), tree: tree.clone(), settings: self.settings.clone(), look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked, changes: self.tab == Tab::Changes });
         let tiles = if self.flow.is_some() {
             let map = map.clone();
             canvas(|_, _, _| {}, move |b, _, window, cx| map.paint(b, window, cx)).absolute().size_full().into_any_element()
@@ -3926,7 +4219,7 @@ impl View {
 
     /// Whether something is marked in the list beside the map.
     fn has_marks_here(&self) -> bool {
-        match self.tab { Tab::Older => self.older.has_marks(), Tab::Copies => self.copies.marked().0 > 0, _ => false }
+        match self.tab { Tab::Older => self.older.has_marks(), Tab::Copies => self.copies.marked().0 > 0, Tab::Changes => true, _ => false }
     }
 
     fn legend(&self) -> Div {
@@ -4580,14 +4873,21 @@ impl View {
             None => None,
         };
         let drive = self.root.as_ref().and_then(|r| self.drives.iter().find(|d| r.starts_with(&d.root)));
+        let roomy = self.wide >= ROOMY * l.text;
         row.child(h_flex().flex_1().min_w_0().overflow_hidden().child(left))
             .when(m.root.unread > 0 && self.scan.is_none(), |d| d.child(h_flex().gap(px(5.)).child(Icon::new(I::Lock).size(px(12.)).text_color(l.ink3)).child(if m.root.unread == 1 { say("1 folder could not be read").to_string() } else { say("{n} folders could not be read").replace("{n}", &text::count(m.root.unread as u64)) })))
-            .when(self.admin, |d| d.child(h_flex().gap(px(5.)).child(Icon::new(I::ShieldCheck).size(px(12.)).text_color(l.ink3)).child(say("Administrator rights"))))
+            .when(self.admin, |d| d.child(h_flex().gap(px(5.)).child(Icon::new(I::ShieldCheck).size(px(12.)).text_color(l.ink3)).child(say("Administrator rights"))
+                .when(self.settings.remember, |d| d.child("·").child(say("This scan is not remembered")))))
             .when(self.stale && self.scan.is_none(), |d| d.child(h_flex().id("stale").gap(px(5.)).px(px(6.)).rounded(px(5.)).text_color(l.accent).hover(|s| s.bg(l.hover))
                 .child(Icon::new(I::RefreshCw).size(px(12.)).text_color(l.accent)).child(say("It has changed since the scan. Scan again."))
                 .when_some(self.stale_by.as_ref(), |d, p| d.tooltip(Self::tip(say("Changed first: {path}").replace("{path}", &p.to_string_lossy().replace(char::is_control, " ")))))
                 .on_click(cx.listener(|v, _, _, cx| v.scan_again(cx)))))
             .children(took)
+            // (in a narrow window these two are the first to go)
+            .when_some(self.since_last().filter(|_| roomy), |d, (diff, since)| d.child(h_flex().id("since").gap(px(4.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+                .child(say("{size} since {date}").replace("{size}", &text::change(diff, self.settings.by == By::Files)).replace("{date}", &text::day_or_time(since)))
+                .on_click(cx.listener(|v, _, _, cx| v.go_to(Tab::Changes, cx)))))
+            .children(drive.filter(|_| roomy).map(|d| format!("{}: {}", say("Used space"), text::size(d.all.saturating_sub(d.free)))))
             .children(drive.map(free_words))
     }
 
@@ -4935,6 +5235,13 @@ impl View {
             .when_some(self.picking, |d, k| d.child(h_flex().pt(px(8.)).gap(px(5.)).flex_wrap().children(SWATCHES.iter().chain([&COLORS[k as usize]]).enumerate().take(14).map(|(i, c)| {
                 div().id(("swatch", i)).size(px(20.)).rounded(px(5.)).bg(look::color(c).unwrap_or_default()).when(s.colors[k as usize] == **c, |d| d.border_2().border_color(l.ink)).on_click(cx.listener(move |v, _, _, cx| v.set(|s| s.colors[k as usize] = c.to_string(), cx)))
             }))))
+            .when(!self.admin, |d| d.child(title(say("Earlier scans")))
+                .child(self.switch("s-remember", say("Remember scans to see what changed"), s.remember, cx, |s| s.remember = !s.remember))
+                .child(h_flex().h(self.px(34.)).justify_between().gap(px(10.)).child(div().text_color(l.ink2).child(format!("{} · {}", text::count(self.kept.0), text::size(self.kept.1))))
+                    .child(self.button("forget-scans", None, say("Forget the remembered scans"), self.kept.0 > 0).border_1().border_color(l.border).on_click(cx.listener(|v, _, _, cx| if v.kept.0 > 0 {
+                        v.over = Some(Over::Forget(v.kept.0, v.kept.1));
+                        cx.notify();
+                    })))))
             .child(title(say("Language"))).child(languages)
             .when(!self.admin, |d| d.child(title(say("Context menu")))
                 .child(self.switch_row("menu", say("Scan with RustyTree"), self.menu).on_click(cx.listener(|v, _, _, cx| v.change_menu(cx)))))
@@ -5113,6 +5420,10 @@ impl View {
                 let last = vec![say("Everything in the bin will be deleted permanently. This cannot be undone.").to_string()];
                 Card { sum, list: Some(List::of(Arc::new(list))), after: last, main: Some((say("Empty Recycle Bin"), true)), ..Card::new(Tone::Warning, say("Empty the Recycle Bin?"), cancel) }.with_caution(changed(*again).into_iter().collect())
             }
+            Over::Forget(n, size) => {
+                let what = say("Your files stay as they are.");
+                Card { sum: format!("{} · {}", text::count(*n), text::size(*size)), text: vec![what.into()], main: Some((say("Clear"), true)), ..Card::new(Tone::Warning, say("Forget the remembered scans"), cancel) }
+            }
             Over::Hidden(n, files, size) => {
                 let name = self.tree.as_ref()?.name(*n).into_owned().replace(char::is_control, " ");
                 let what = say("“{name}” also holds {items} ({size}) that the filter hides. They would go with it. Show everything first, then delete.")
@@ -5131,7 +5442,7 @@ impl View {
                 let text = if p.text.is_empty() { Vec::new() } else { vec![p.text.clone()] };
                 Card { text, list: (!p.rows.is_empty()).then(|| List::of(p.rows.clone())), ..Card::new(p.tone, p.title.clone(), "OK") }
             }
-            Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Basket | Over::Bin | Over::News => return None,
+            Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Basket | Over::Bin | Over::Earlier(_) | Over::News => return None,
         };
         let after = card.after.iter().cloned().chain(self.ask_note.clone()).collect();
         Some(Card { enter_closes: over.enter_closes(), after, ..card })
@@ -5153,6 +5464,7 @@ impl View {
                 self.over = None;
                 self.show_everything(window, cx);
             }
+            Some(Over::Forget(..)) => self.forget_scans(cx),
             Some(Over::First) => {
                 self.close_over(cx);
                 self.do_menu(cx, |label| win::answer_menu(true, label));
@@ -5312,6 +5624,10 @@ impl View {
                 let size = window.viewport_size();
                 whole.child(held(div().absolute().left(at.x.min(size.width - self.px(282.)).max(px(4.))).top(at.y.min(size.height - self.px(232.)).max(px(4.)))).child(self.group_menu(group, cx)))
             }
+            Over::Earlier(at) => {
+                let size = window.viewport_size();
+                whole.child(held(div().absolute().left(at.x.min(size.width - self.px(312.)).max(px(4.))).top(at.y.min(size.height - self.px(40. + 32. * self.earlier.len() as f32)).max(px(4.)))).child(self.earlier_menu(cx)))
+            }
             Over::Bin => whole.child(held(at_end(div().absolute(), px(12.)).bottom(self.px(76.))).child(self.bin(cx))),
             Over::Basket => whole.child(held(at_end(div().absolute(), px(12.)).bottom(self.px(76.))).child(self.collected(cx))).children(menu),
             Over::News => shaded(whole).child(held(div().size_full().flex().items_center().justify_center()).child(self.news(cx))),
@@ -5460,6 +5776,9 @@ impl Render for View {
         all.child(self.top(cx)).child(self.progress()).child(body).when(recycle::DELETING, |d| d.child(self.strip(cx))).child(self.foot(cx)).children(self.overlay(window, cx)).children(self.going_question(window))
     }
 }
+
+/// From this width on the last line also says how much of the drive is used, and how much came since the last scan.
+const ROOMY: f32 = 1100.;
 
 /// The least height of the map over a list of "Clean up", and of that list with all that stands over and under its lines.
 const MAP_LEAST: f32 = 110.;

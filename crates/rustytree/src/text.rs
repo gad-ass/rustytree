@@ -158,6 +158,29 @@ pub fn date(t: u32) -> String {
     if t == 0 { String::new() } else { crate::win::short_date(t) }
 }
 
+/// The day and the time of day.
+pub fn moment(t: u64) -> String {
+    let t = t.min(u32::MAX as u64) as u32;
+    format!("{} {}", date(t), crate::win::short_time(t))
+}
+
+/// The day; of today the time of day.
+pub fn day_or_time(t: u64) -> String {
+    let t = t.min(u32::MAX as u64) as u32;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as u32);
+    if date(t) == date(now) { crate::win::short_time(t) } else { date(t) }
+}
+
+/// More or less than before, with its sign: "+1.2 GB", "−3 files" as "−3".
+pub fn change(v: i64, files: bool) -> String {
+    let words = if files { count(v.unsigned_abs()) } else { size(v.unsigned_abs()) };
+    match v {
+        0 => words,
+        1.. => format!("+{words}"),
+        _ => format!("\u{2212}{words}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -169,6 +192,7 @@ mod tests {
         assert_eq!((size(102_349_000_000), size((99.97 * 1024.) as u64)), ("95.3 GB".into(), "100 KB".into()));
         assert_eq!((count(7), count(1234), count(1234567), files(1), files(2)), ("7".into(), "1,234".into(), "1,234,567".into(), "1 file".into(), "2 files".into()));
         assert_eq!((percent(1, 3), percent(1, 1 << 20), percent(0, 5), percent(1, 0)), ("33.3%".into(), "<0.1%".into(), "0.0%".into(), String::new()));
+        assert_eq!((change(1536, false), change(-1234, true), change(0, false), change(i64::MIN, true).len()), ("+1.5 KB".into(), "\u{2212}1,234".into(), "0 B".into(), 28));
         set("pl-PL");
         assert_eq!((size(1536), count(1234), count(12345), percent(1, 1 << 20)), ("1,5 KB".into(), "1234".into(), "12\u{a0}345".into(), "<0,1%".into()));
         assert_eq!([1, 2, 5, 12, 22, 112].map(|n| files(n).split(' ').last().unwrap().to_string()), ["plik", "pliki", "plików", "plików", "pliki", "plików"]);

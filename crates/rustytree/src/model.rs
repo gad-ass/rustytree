@@ -2,18 +2,20 @@
 //! while the scan runs: with millions of files even a sort is too long for a frame.
 
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use rustytree_scan::changes::{self, Change, Changes, How};
 use rustytree_scan::map::{self, Look, Loose, Rect, Tile, What};
 use rustytree_scan::piles::{Numbered, Pile};
 use rustytree_scan::stats::{self, Sum};
 use rustytree_scan::{Filter, Kind, Metric, NodeId, Total, Totals, Tree};
 
+use crate::kept::Compare;
 use crate::settings::Column;
 
-/// So many of the largest files are listed.
+/// So many of the largest files are listed, and so many of the largest changes.
 pub const LARGEST: usize = 500;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -25,6 +27,8 @@ pub enum Tab {
     Copies,
     /// Older versions (older.rs), over a map that shows where they are.
     Older,
+    /// What came, went, grew and shrank since an earlier scan, over a map that shows where.
+    Changes,
 }
 
 #[derive(Clone)]
@@ -50,6 +54,10 @@ pub struct Ask {
     /// Numbered files that belong together are shown as one; those of this tree found so far.
     pub as_one: bool,
     pub numbered: Arc<Mutex<Numbered>>,
+    /// The earlier scan this one is held against.
+    pub compare: Option<Arc<Compare>>,
+    /// The rows are in the order of what changed: the largest growth first, or last.
+    pub by_change: Option<bool>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -66,6 +74,19 @@ pub struct Row {
     /// By what is measured, and the same of the folder it lies in.
     pub weight: u64,
     pub of: u64,
+    /// How much more or less than in the earlier scan, by what is measured.
+    pub change: i64,
+}
+
+/// A line of what changed, with its words: what is gone is in no tree that the window shows.
+pub struct Changed {
+    pub what: Change,
+    pub name: String,
+    /// The folder it is or was in, from the scanned one on.
+    pub folder: String,
+    pub dir: bool,
+    /// The nearest folder around something that is gone.
+    pub around: NodeId,
 }
 
 #[derive(Default)]
@@ -82,6 +103,21 @@ pub struct Model {
     pub levels: u8,
     pub largest: Vec<(NodeId, u64)>,
     pub types: Vec<(Kind, Sum, Vec<(String, Sum)>)>,
+    /// What changed since the earlier scan, while there is one beside this.
+    pub changed: Option<Since>,
+}
+
+pub struct Since {
+    /// When the earlier scan was made.
+    pub since: u64,
+    pub lines: Vec<Changed>,
+    /// How many changes there are in all.
+    pub all: usize,
+    pub diff: i64,
+    /// Folders that only one of the scans could read.
+    pub unread: usize,
+    /// Of the map's tiles, those with more in them than before (`true`) and those with less.
+    pub tiles: HashMap<map::Key, bool>,
 }
 
 impl Model {
@@ -112,17 +148,21 @@ impl Ask {
             Column::Folders => r.total.dirs as u64,
             Column::Date => r.total.mtime as u64,
         };
+        if let Some(down) = self.by_change {
+            let o = a.change.cmp(&b.change);
+            return if down { o.reverse() } else { o }.then(key(b).cmp(&key(a))).then(a.node.cmp(&b.node));
+        }
         let o = key(a).cmp(&key(b));
         // (equal ones keep one order, or the rows would jump while the scan runs)
         if self.descending { o.reverse() } else { o }.then(a.node.cmp(&b.node))
     }
 
-    fn rows(&self, totals: &Totals, node: NodeId, depth: u16, out: &mut Vec<Row>) {
+    fn rows(&self, totals: &Totals, ch: Option<&Changes>, node: NodeId, depth: u16, out: &mut Vec<Row>) {
         let whole = self.metric.of(&self.tree.total(node, totals));
         let (mut list, mut files) = (Vec::new(), Vec::new());
         for id in self.tree.children(node).filter(|&id| !self.tree.is_gone(id) && totals.shows(&self.tree, id) && !totals.piles().hides(id)) {
             let total = totals.seen(&self.tree, id);
-            let r = Row { node: id, depth, files: false, links: 0, pile: totals.pile(id).is_some(), total, weight: self.metric.of(&total), of: whole };
+            let r = Row { node: id, depth, files: false, links: 0, pile: totals.pile(id).is_some(), total, weight: self.metric.of(&total), of: whole, change: self.change(totals, ch, id) };
             if self.tree.is_dir(id) { list.push(r) } else { files.push(r) }
         }
         let one_by_one = files.len() < 2 || list.is_empty() || self.open_files.contains(&node);
@@ -134,8 +174,9 @@ impl Ask {
                 t.files += f.total.files;
                 t.mtime = t.mtime.max(f.total.mtime);
             }
+            let change = files.iter().map(|f| f.change).sum();
             let links = files.iter().filter(|f| !f.pile && (self.tree.is_link(f.node) || self.tree.is_extra_name(f.node))).count() as u32;
-            Row { node, depth, files: true, links, pile: false, total: t, weight: self.metric.of(&t), of: whole }
+            Row { node, depth, files: true, links, pile: false, total: t, weight: self.metric.of(&t), of: whole, change }
         });
         match group {
             Some(g) => list.push(g),
@@ -149,29 +190,34 @@ impl Ask {
                 for f in files.drain(..) {
                     let f = Row { depth: depth + 1, ..f };
                     out.push(f);
-                    self.numbers(totals, &f, out);
+                    self.numbers(totals, ch, &f, out);
                 }
             } else if r.pile {
-                self.numbers(totals, &r, out);
+                self.numbers(totals, ch, &r, out);
             } else if !r.files && self.open.contains(&r.node) {
-                self.rows(totals, r.node, depth + 1, out);
+                self.rows(totals, ch, r.node, depth + 1, out);
             }
         }
     }
 
+    /// How much more an entry has than in the earlier scan; of a file that stands for a pile, all of the pile.
+    fn change(&self, totals: &Totals, ch: Option<&Changes>, id: NodeId) -> i64 {
+        ch.map_or(0, |c| totals.pile(id).map_or_else(|| c.of(id).of(self.metric), |p| p.files.iter().map(|&f| c.of(f).of(self.metric)).sum()))
+    }
+
     /// The files of a pile that is open, by number whatever the order of the rest: so a gap is seen. (Nor is it the order of the letters
     /// in "1, 2, 10".)
-    fn numbers(&self, totals: &Totals, pile: &Row, out: &mut Vec<Row>) {
+    fn numbers(&self, totals: &Totals, ch: Option<&Changes>, pile: &Row, out: &mut Vec<Row>) {
         let Some(p) = totals.pile(pile.node).filter(|_| pile.pile && self.open.contains(&pile.node)) else { return };
         let list = p.files.iter().map(|&f| {
             let total = self.tree.total(f, totals);
-            Row { node: f, depth: pile.depth + 1, files: false, links: 0, pile: false, total, weight: self.metric.of(&total), of: pile.of }
+            Row { node: f, depth: pile.depth + 1, files: false, links: 0, pile: false, total, weight: self.metric.of(&total), of: pile.of, change: ch.map_or(0, |c| c.of(f).of(self.metric)) }
         });
         if self.sort == Column::Name && self.descending { out.extend(list.rev()) } else { out.extend(list) }
     }
 
     fn sorted(&self, list: &mut [Row]) {
-        if self.sort != Column::Name {
+        if self.sort != Column::Name || self.by_change.is_some() {
             return list.sort_unstable_by(|a, b| self.order(a, b));
         }
         list.sort_by_cached_key(|r| (r.files, if r.files { String::new() } else { self.tree.name(r.node).to_lowercase() }));
@@ -191,15 +237,19 @@ impl Ask {
         }
         let shown = t.total(self.view, &totals);
         let w = self.metric.of(&shown);
-        let mut m = Model { root: totals.root(), shown, whole, rows: vec![Row { node: self.view, depth: 0, files: false, links: 0, pile: false, total: shown, weight: w, of: w }], ..Default::default() };
+        // (the pairs of another scan than this one say nothing of it)
+        let compare = self.compare.as_ref().filter(|c| c.is_of(&self.tree));
+        let old_totals = compare.map(|c| c.totals(self.filter.as_deref(), self.as_one));
+        let ch = compare.zip(old_totals.as_ref()).map(|(c, old)| Changes::new(&c.old, old, t, &totals, &c.pairs));
+        let mut m = Model { root: totals.root(), shown, whole, rows: vec![Row { node: self.view, depth: 0, files: false, links: 0, pile: false, total: shown, weight: w, of: w, change: self.change(&totals, ch.as_ref(), self.view) }], ..Default::default() };
         if self.open.contains(&self.view) {
-            self.rows(&totals, self.view, 1, &mut m.rows);
+            self.rows(&totals, ch.as_ref(), self.view, 1, &mut m.rows);
         }
         let area = Rect::new(0., 0., self.area.0, self.area.1);
         match self.tab {
             Tab::Map if self.flat => m.tiles = map::layout_files(t, &totals, self.view, area, self.metric, &self.look),
             Tab::Map if let Some(loose) = self.loose => m.tiles = map::layout_loose(t, &totals, self.view, loose, area, self.metric, &self.look),
-            Tab::Map | Tab::Copies | Tab::Older => m.tiles = map::layout(t, &totals, self.view, area, self.metric, &self.look),
+            Tab::Map | Tab::Copies | Tab::Older | Tab::Changes => m.tiles = map::layout(t, &totals, self.view, area, self.metric, &self.look),
             Tab::Largest => m.largest = stats::largest(t, &totals, self.view, LARGEST, if self.metric == Metric::OnDisk { Metric::OnDisk } else { Metric::Size }),
             Tab::Types => {
                 for (ext, kind, sum) in stats::extensions(t, &totals, self.view) {
@@ -220,8 +270,56 @@ impl Ask {
         let sizes = m.tiles.iter().filter(|x| x.what == What::Leaf).map(|x| totals.pile(x.node).map_or_else(|| t.total(x.node, &totals).largest, |p| p.total.size));
         m.scale = Scale::of(sizes.collect());
         m.levels = m.tiles.iter().map(|x| x.depth).max().unwrap_or(1);
+        if let Some(((c, ch), old)) = compare.zip(ch.as_ref()).zip(old_totals.as_ref()) {
+            m.changed = Some(self.changed(c, ch, &totals, old, &m.tiles));
+        }
+        drop(ch);
         m.totals = totals;
         m
+    }
+}
+
+impl Ask {
+    fn changed(&self, c: &Compare, ch: &Changes, totals: &Totals, old_totals: &Totals, tiles: &[Tile]) -> Since {
+        let t = &*self.tree;
+        // (the list is made only where it is looked at)
+        let said = if self.tab == Tab::Changes { ch.list(self.view, self.metric, LARGEST) } else { changes::Said { diff: ch.of(self.view).of(self.metric), ..Default::default() } };
+        let lines = said.list.into_iter().map(|what| {
+            let gone = what.how == How::Gone;
+            let (tree, all): (&Tree, _) = if gone { (&c.old, old_totals) } else { (t, totals) };
+            let n = what.node;
+            let up = tree.parent(n).map(|p| tree.path(p)).unwrap_or_default();
+            let folder = up.strip_prefix(tree.root()).unwrap_or(&up).to_path_buf();
+            // (of the numbered files that are gone the first may be another one than the first of all)
+            let pile = if what.pile == 0 { None } else if gone { all.piles().around(tree, n).or(Some(n)).and_then(|f| all.pile(f)) } else { all.pile(n) };
+            let name = pile.map_or_else(|| tree.name(n).into_owned(), |p| p.name.clone());
+            let around = if gone { std::iter::successors(Some(folder.as_path()), |p| p.parent()).find_map(|p| t.find(&t.root().join(p)).filter(|&k| t.is_dir(k) && !t.is_gone(k))).unwrap_or(0) } else { n };
+            Changed { dir: tree.is_dir(n), what, name, folder: folder.to_string_lossy().into_owned(), around }
+        }).collect();
+        // what a tile stands for: an entry with all in it, or what is too small in a folder to have a tile of its own
+        let mut inside: HashMap<NodeId, i64> = HashMap::new();
+        for x in tiles.iter().filter(|x| !matches!(x.what, What::Rest { .. })) {
+            if let Some(p) = t.parent(x.node) {
+                *inside.entry(p).or_default() += self.change(totals, Some(ch), x.node);
+            }
+        }
+        let mut signs = HashMap::new();
+        if self.tab == Tab::Changes {
+            for x in tiles {
+                let d = match x.what {
+                    What::Folder { .. } => 0,
+                    What::Leaf => self.change(totals, Some(ch), x.node),
+                    What::Rest { .. } => {
+                        let all: i64 = t.children(x.node).filter(|&k| !t.is_gone(k)).map(|k| ch.of(k).of(self.metric)).sum();
+                        all - inside.get(&x.node).copied().unwrap_or(0)
+                    }
+                };
+                if d != 0 {
+                    signs.insert(x.key(), d > 0);
+                }
+            }
+        }
+        Since { since: c.head.when, lines, all: said.all, diff: said.diff, unread: said.unread, tiles: signs }
     }
 }
 
@@ -288,7 +386,7 @@ mod tests {
 
     fn ask(dir: &std::path::Path) -> Ask {
         let (tree, _) = Scan::start(dir, Options::default()).wait().unwrap();
-        Ask { tree, view: 0, open: HashSet::from([0]), open_files: HashSet::new(), sort: Column::Size, descending: true, metric: Metric::Size, flat: false, loose: None, area: (600., 400.), look: Look::default(), tab: Tab::Map, filter: None, as_one: true, numbered: Default::default() }
+        Ask { tree, view: 0, open: HashSet::from([0]), open_files: HashSet::new(), sort: Column::Size, descending: true, metric: Metric::Size, flat: false, loose: None, area: (600., 400.), look: Look::default(), tab: Tab::Map, filter: None, as_one: true, numbered: Default::default(), compare: None, by_change: None }
     }
 
     #[test]
@@ -379,8 +477,49 @@ mod tests {
     }
 
     #[test]
+    fn beside_an_earlier_scan_the_rows_the_list_and_the_map_say_what_changed() {
+        let d = std::env::temp_dir().join(format!("rustytree-since-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let put = |p: &str, n: usize| {
+            let p = d.join("in").join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, vec![0; n]).unwrap();
+        };
+        [("Films/a.mp4", 9000), ("Films/b.mp4", 5000), ("Old/x.bin", 3000), ("Same/s.txt", 4000), ("t.txt", 10), ("u.txt", 10)].iter().for_each(|x| put(x.0, x.1));
+        let mut a = ask(&d.join("in"));
+        crate::kept::keep(&d.join("scans"), &a.tree, 1000).unwrap();
+        std::fs::remove_dir_all(d.join("in/Old")).unwrap();
+        [("Films/a.mp4", 16_000), ("Films/b.mp4", 4000), ("New/n.bin", 2000), ("u.txt", 15)].iter().for_each(|x| put(x.0, x.1));
+        a.tree = Scan::start(d.join("in"), Options::default()).wait().unwrap().0;
+        assert!(a.answer().changed.is_none());
+        let kept = crate::kept::earlier(&d.join("scans"), &rustytree_scan::saved::Head::of(&a.tree, 2000));
+        a.compare = Some(Arc::new(Compare::read(&kept[0], &a.tree).unwrap()));
+        a.tab = Tab::Changes;
+        a.open_files.insert(0);
+        a.by_change = Some(true);
+        let m = a.answer();
+        let rows: Vec<_> = m.rows.iter().skip(1).map(|r| (if r.files { "files".into() } else { a.tree.name(r.node).into_owned() }, r.change)).collect();
+        assert_eq!(rows, [("Films".into(), 6000), ("New".into(), 2000), ("files".into(), 5), ("u.txt".into(), 5), ("t.txt".into(), 0), ("Same".into(), 0)].map(|x: (String, i64)| x));
+        assert_eq!(m.rows[0].change, 5005);
+        let c = m.changed.as_ref().unwrap();
+        assert_eq!((c.since, c.diff, c.all, c.unread), (1000, 5005, 5, 0));
+        assert_eq!(c.lines.iter().map(|l| (l.name.as_str(), l.folder.as_str(), l.what.how, l.what.diff(), l.dir)).collect::<Vec<_>>(), [
+            ("a.mp4", "Films", How::Grown, 7000, false), ("Old", "", How::Gone, -3000, true), ("New", "", How::New, 2000, true), ("b.mp4", "Films", How::Shrunk, -1000, false), ("u.txt", "", How::Grown, 5, false),
+        ]);
+        assert_eq!(c.lines[1].around, 0);
+        let on = |p: &str| c.tiles.get(&(a.tree.find(&d.join("in").join(p)).unwrap(), false)).copied();
+        assert_eq!((on("Films/a.mp4"), on("Films/b.mp4"), on("Same/s.txt"), on("Films")), (Some(true), Some(false), None, None));
+        // on another tab only the sum and the rows, and beside another scan nothing at all
+        a.tab = Tab::Map;
+        assert_eq!(a.answer().changed.map(|c| (c.lines.len(), c.diff)), Some((0, 5005)));
+        a.tree = Scan::start(d.join("in"), Options::default()).wait().unwrap().0;
+        assert!(a.answer().changed.is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn the_arrows_go_both_ways() {
-        let rows: Vec<Row> = [false, false, true, false, true].into_iter().enumerate().map(|(i, files)| Row { node: i as NodeId, depth: 1, files, links: 0, pile: false, total: Total::default(), weight: 0, of: 0 }).collect();
+        let rows: Vec<Row> = [false, false, true, false, true].into_iter().enumerate().map(|(i, files)| Row { node: i as NodeId, depth: 1, files, links: 0, pile: false, total: Total::default(), weight: 0, of: 0, change: 0 }).collect();
         let go = |at, down, first| step(&rows, at, down, first);
         assert_eq!([go(Some(0), true, 0), go(Some(1), true, 0), go(Some(3), true, 0)], [Some(1), Some(3), Some(3)]);
         assert_eq!([go(Some(3), false, 0), go(Some(1), false, 0), go(Some(0), false, 0)], [Some(1), Some(0), Some(0)]);
