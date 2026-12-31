@@ -190,12 +190,24 @@ fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
 
-fn file() -> Option<PathBuf> {
+pub fn file() -> Option<PathBuf> {
     let dir = match std::env::var_os("RUSTYTREE_CONFIG_DIR") {
         Some(d) => PathBuf::from(d),
         None => PathBuf::from(std::env::var_os("APPDATA")?).join("rustytree"),
     };
     Some(dir.join("settings.json"))
+}
+
+/// Whole or not at all: beside the old one, on the disk, and only then in its place.
+pub fn write_whole(f: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    f.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+    let new = f.with_extension("new");
+    let mut file = std::fs::File::create(&new)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&new, f)
 }
 
 impl Settings {
@@ -244,21 +256,12 @@ impl Settings {
 
     /// One at a time, over all windows of the program, and never over what was chosen later.
     fn write(&self, f: &Path) -> std::io::Result<()> {
-        use std::io::Write;
         let Some(_turn) = crate::win::Turn::take(30_000) else { return Err(std::io::ErrorKind::TimedOut.into()) };
         // (a time that is still to come is a clock that was set back: that would hold for ever)
         if Settings::read(f).is_some_and(|there| there.at > self.at && there.at <= now()) {
             return Ok(());
         }
-        let text = serde_json::to_string_pretty(self)?;
-        f.parent().map_or(Ok(()), std::fs::create_dir_all)?;
-        // (whole or not at all: beside the old one, on the disk, and only then in its place)
-        let new = f.with_extension("new");
-        let mut file = std::fs::File::create(&new)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&new, f)
+        write_whole(f, &serde_json::to_string_pretty(self)?)
     }
 
     pub fn color(&self, k: Kind) -> gpui::Hsla {

@@ -212,7 +212,7 @@ impl View {
 
     fn do_stop(&mut self, s: Stop, cx: &mut Context<Self>) {
         match s {
-            Stop::Drive(p) | Stop::Recent(p) => self.start(p, cx),
+            Stop::Drive(p) | Stop::Recent(p) => self.scan_folder(p, cx),
             Stop::Fast(p) => self.scan_fast(p, cx),
             Stop::Folder => self.pick_folder(cx),
             Stop::Settings => self.settings_or_not(cx),
@@ -307,7 +307,7 @@ impl View {
                 .child(self.button("first-again", Some(I::RefreshCw), say("Scan again"), true).on_click(cx.listener(|v, _, _, cx| v.scan_again(cx))))
         });
         // (reckoned: what is over and under the list and the map)
-        let bars = if crate::page::embedded() { 0. } else { rf_ui_bar() } + (46. + 44. + 28.) * l.text + 2. + if problem.is_some() { 47. * l.text } else { 0. };
+        let bars = if crate::page::embedded() { 0. } else { rf_ui_bar() } + (46. + 44. + 28.) * l.text + 2. + self.lines_over() + if problem.is_some() { 47. * l.text } else { 0. };
         let high = (high - bars).max(1.);
         let body = if wide / l.text >= BESIDE {
             let split = self.split();
@@ -327,13 +327,13 @@ impl View {
                     .child(div().flex_1().min_h_0().child(self.first_map(wide, map - 1., cx)))
             }
         };
-        let busy = self.copies.moving.is_some() || self.fetching.is_some();
+        let busy = self.fetching.is_some();
         let strip = if busy { self.strip(cx) } else {
             h_flex().flex_shrink_0().h(self.px(44.)).px(px(12.)).border_t_1().border_color(l.divider).bg(l.content).child(div().flex_1()).child(self.bin_button(cx))
         };
         // (what the last line says of a scan is no news of one that failed)
         let foot = if self.tree.is_none() { self.foot(cx) } else { div().flex_shrink_0().h(self.px(28.)).border_t_1().border_color(l.divider) };
-        v_flex().flex_1().min_h_0().child(bar).child(div().flex_shrink_0().h(px(2.)).w_full().bg(l.divider)).children(problem)
+        v_flex().flex_1().min_h_0().child(bar).child(div().flex_shrink_0().h(px(2.)).w_full().bg(l.divider)).children(self.moving_lines(cx)).children(problem)
             .child(body).when(recycle::DELETING, |d| d.child(strip)).child(foot)
     }
 

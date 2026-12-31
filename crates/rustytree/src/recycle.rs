@@ -12,6 +12,7 @@ use std::path::{Component, Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use rustytree_scan::{FileId, NodeId, Totals, Tree};
 use windows::Win32::Foundation::ERROR_CANCELLED;
@@ -180,6 +181,18 @@ pub struct Checked {
     pub main: Vec<String>,
 }
 
+impl Checked {
+    /// What it takes in the bin.
+    pub fn room(&self) -> u64 {
+        self.room
+    }
+
+    #[cfg(test)]
+    pub fn for_tests(path: PathBuf, id: FileId, size: u64) -> Checked {
+        Checked { path, id, dir: false, size, files: 1, room: size, newest: 0, main: Vec::new() }
+    }
+}
+
 /// What the scan knew of an entry: the user decided by that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Was {
@@ -253,6 +266,10 @@ pub struct Held {
 
 /// `None`, for all drives together, or a drive's root. Not on the interface thread.
 pub fn held(root: Option<&Path>) -> Option<Held> {
+    #[cfg(feature = "trial_bin")]
+    if true {
+        return Some(trial::held());
+    }
     let w = root.map(wide);
     let mut i = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, i64Size: 0, i64NumItems: 0 };
     let ok = unsafe { SHQueryRecycleBinW(w.as_ref().map_or(null(), |w| w.as_ptr()), &mut i) } == 0;
@@ -271,7 +288,7 @@ pub enum Full {
 /// Empties the bin of a drive, or all of them, when there is still in it what the question said. It cannot be taken back. Not on the
 /// interface thread.
 pub fn empty(root: Option<&Path>, asked: Held) -> Result<(), Full> {
-    empty_by(crate::win::is_admin(), asked, || held(root), || {
+    empty_by(crate::win::is_admin() || cfg!(feature = "trial_bin"), asked, || held(root), || {
         let w = root.map(wide);
         unsafe { SHEmptyRecycleBinW(null_mut(), w.as_ref().map_or(null(), |w| w.as_ptr()), SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND) }
     })
@@ -603,8 +620,12 @@ fn read_own() -> Result<Vec<Own>, No> {
     Ok(own)
 }
 
-/// Reads what the bin of a drive (`C:\`) is set to and holds. Nothing is written.
+/// Reads what the bin of a drive (`C:\`) is set to, not what is in it (`used` is 0). Nothing is written.
 fn read_bin(root: &str) -> Result<Bin, No> {
+    #[cfg(feature = "trial_bin")]
+    if let Some(max) = trial::limit() {
+        return Ok(Bin { off: false, max, used: 0 });
+    }
     let r = wide(root);
     if unsafe { GetDriveTypeW(r.as_ptr()) } != 3 {
         return Err(No::NoBin);
@@ -634,12 +655,116 @@ fn read_bin(root: &str) -> Result<Bin, No> {
     if number(HKEY_CURRENT_USER, &key, "NukeOnDelete")?.is_some_and(|v| v != 0) {
         return Ok(Bin { off: true, max: 0, used: 0 });
     }
-    let max = limit(number(HKEY_CURRENT_USER, &key, "MaxCapacity")?.map(|mb| (mb as u64) << 20), policy, all);
-    let mut q = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, i64Size: 0, i64NumItems: 0 };
-    if unsafe { SHQueryRecycleBinW(r.as_ptr(), &mut q) } != 0 {
-        return Err(No::BinUnknown);
+    Ok(Bin { off: false, max: limit(number(HKEY_CURRENT_USER, &key, "MaxCapacity")?.map(|mb| (mb as u64) << 20), policy, all), used: 0 })
+}
+
+/// How much lies in the bin of a drive now. Windows looks at every single thing in it for that: about 0.08 ms for each, so 180 ms with
+/// 2,300 things in it (measured).
+fn read_used(root: &str) -> Result<u64, No> {
+    #[cfg(feature = "trial_bin")]
+    return {
+        let _ = root;
+        Ok(trial::used())
+    };
+    #[cfg(not(feature = "trial_bin"))]
+    {
+        let r = wide(root);
+        let mut q = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, i64Size: 0, i64NumItems: 0 };
+        if unsafe { SHQueryRecycleBinW(r.as_ptr(), &mut q) } != 0 {
+            return Err(No::BinUnknown);
+        }
+        u64::try_from(q.i64Size).map_err(|_| No::BinUnknown)
     }
-    Ok(Bin { off: false, max, used: u64::try_from(q.i64Size).map_err(|_| No::BinUnknown)? })
+}
+
+/// How much is in the bin of a drive while many things go there. Asked before each of them, thousands took longer and longer: every one
+/// that went made the next question slower. So what went is added here, and Windows is asked anew after some seconds, for others use the
+/// bin too, and before every move once there is little room left.
+#[derive(Debug, Clone, Copy)]
+struct Fill {
+    /// What Windows said, when, and how long it took.
+    used: u64,
+    at: Instant,
+    took: Duration,
+    /// What was sent there since, also what may not have arrived.
+    ours: u64,
+}
+
+impl Fill {
+    /// What it holds, when `size` more can go there without a new question.
+    fn still(&self, max: u64, size: u64, now: Instant) -> Option<u64> {
+        // (a tenth of the time at most goes into the questions)
+        let good = (self.took * 10).clamp(Duration::from_secs(2), Duration::from_secs(15));
+        let used = self.used.saturating_add(self.ours);
+        // (what the bin takes ends a twentieth before its limit; from another twentieth before that on nothing is reckoned any more)
+        (now.saturating_duration_since(self.at) < good && used.saturating_add(size) <= max - max / 10).then_some(used)
+    }
+}
+
+/// Many moves, one after another: everything is looked at anew before each, only how much is in the bin is not asked for every time.
+#[derive(Default)]
+pub struct Run {
+    fills: Vec<(String, Fill)>,
+}
+
+impl Run {
+    fn used(&mut self, root: &str, max: u64, size: u64) -> Result<u64, No> {
+        self.used_by(root, max, size, read_used)
+    }
+
+    fn used_by(&mut self, root: &str, max: u64, size: u64, ask: impl FnOnce(&str) -> Result<u64, No>) -> Result<u64, No> {
+        let there = self.fills.iter().position(|f| f.0 == root);
+        let at = Instant::now();
+        if let Some(used) = there.and_then(|i| self.fills[i].1.still(max, size, at)) {
+            return Ok(used);
+        }
+        // (also when the question fails: what was known before does not hold any longer)
+        there.map(|i| self.fills.swap_remove(i));
+        let used = ask(root)?;
+        self.fills.push((root.to_string(), Fill { used, at: Instant::now(), took: at.elapsed(), ours: 0 }));
+        Ok(used)
+    }
+
+    /// So much was handed to Windows' engine, whatever came of it.
+    fn sent(&mut self, p: &Path, size: u64) {
+        let p = low(p);
+        self.fills.iter_mut().filter(|f| p.starts_with(&f.0.to_lowercase())).for_each(|f| f.1.ours = f.1.ours.saturating_add(size));
+    }
+
+    /// Moves it to the Recycle Bin when it is still what the question showed. Not on the interface thread.
+    pub fn recycle(&mut self, asked: &Checked) -> Result<(), No> {
+        self.recycle_if(DELETING, crate::win::is_admin(), asked)
+    }
+
+    fn recycle_if(&mut self, on: bool, admin: bool, asked: &Checked) -> Result<(), No> {
+        may(on, admin)?;
+        let now = check_by(&Asked { path: asked.path.clone(), id: Some(asked.id), dir: asked.dir, was: None }, &mut None, Some(self))?;
+        if now != *asked {
+            return Err(No::Grown(Box::new(now)));
+        }
+        self.sent(&asked.path, asked.room);
+        send(asked)
+    }
+
+    /// Moves a single file that nobody asked about by itself, such as one of many copies: it has to have this id and size.
+    pub fn recycle_file(&mut self, p: &Path, known: Option<FileId>, id: FileId, size: u64) -> Result<(), No> {
+        may(DELETING, crate::win::is_admin())?;
+        let now = check_by(&Asked { path: p.into(), id: known, dir: false, was: None }, &mut None, Some(self))?;
+        if (now.id, now.size) != (id, size) {
+            return Err(No::Changed);
+        }
+        self.sent(&now.path, now.room);
+        send(&now)
+    }
+
+    /// [`check_all`], a moment before they are moved.
+    pub fn check_all(&mut self, files: &[Asked]) -> Result<Vec<Checked>, (usize, No)> {
+        check_all_by(files, &[], Some(self))
+    }
+}
+
+fn may(on: bool, admin: bool) -> Result<(), No> {
+    if !on { Err(No::Off) } else if admin { Err(No::Admin) } else { Ok(()) }
 }
 
 // ---- what lies there
@@ -783,20 +908,21 @@ fn count(seen: &Seen) -> Result<(u64, u64, u64, u32), No> {
 }
 
 /// Whether this very entry can go to the Recycle Bin now, whatever is in it by now. Reads only. Not on the interface thread.
+#[cfg(test)]
 pub fn check(p: &Path, known: Option<FileId>, dir: bool) -> Result<Checked, No> {
-    check_by(&Asked { path: p.into(), id: known, dir, was: None }, &mut None)
+    check_by(&Asked { path: p.into(), id: known, dir, was: None }, &mut None, None)
 }
 
 /// The same for an entry of the scan, which has to be as the scan saw it.
 pub fn check_asked(a: &Asked) -> Result<Checked, No> {
-    check_by(a, &mut None)
+    check_by(a, &mut None, None)
 }
 
 /// What a drive's bin takes, and the limits of the user's own folders: asked for once in a question about many files. (Before each move
-/// it is read anew.)
+/// the settings are read anew, and [`Run`] says how much is in it.)
 type Bins = Option<(String, Bin, Vec<Own>)>;
 
-fn check_by(asked: &Asked, bins: &mut Bins) -> Result<Checked, No> {
+fn check_by(asked: &Asked, bins: &mut Bins, mut run: Option<&mut Run>) -> Result<Checked, No> {
     let (p, known, dir) = (asked.path.as_path(), asked.id, asked.dir);
     if odd_name(p) {
         return Err(No::Name);
@@ -840,7 +966,8 @@ fn check_by(asked: &Asked, bins: &mut Bins) -> Result<Checked, No> {
     if bins.as_ref().is_none_or(|b| b.0 != root) {
         let bin = read_bin(root)?;
         bin.takes(0)?;
-        *bins = Some((root.to_string(), bin, read_own()?));
+        let used = if run.is_none() { read_used(root)? } else { 0 };
+        *bins = Some((root.to_string(), Bin { used, ..bin }, read_own()?));
     }
     let Some((_, bin, own)) = bins else { return Err(No::BinUnknown) };
     own_takes(own, &seen.path, 0)?;
@@ -852,7 +979,8 @@ fn check_by(asked: &Asked, bins: &mut Bins) -> Result<Checked, No> {
     if !seen.names && asked.was.is_some_and(|w| !w.is(files, size, newest)) {
         return Err(No::Changed);
     }
-    bin.takes(room)?;
+    let used = run.as_mut().map_or(Ok(bin.used), |r| r.used(root, bin.max, room))?;
+    Bin { used, ..*bin }.takes(room)?;
     own_takes(own, &seen.path, room)?;
     let main = if dir { main_folders_in(&seen.path) } else { Vec::new() };
     Ok(Checked { path: seen.path, id: seen.id, dir, size, files, room, newest, main })
@@ -860,11 +988,46 @@ fn check_by(asked: &Asked, bins: &mut Bins) -> Result<Checked, No> {
 
 /// [`check_asked`] for each of several entries, and whether the bin has room for all of them together: else the last ones would push
 /// out the first. All or none: with the first that cannot go, its place in the list and why.
-pub fn check_all(files: &[Asked]) -> Result<Vec<Checked>, (usize, No)> {
+/// `before`: what still goes there before them, with what it takes, on whatever drive: that has its room first.
+pub fn check_all(files: &[Asked], before: &[(PathBuf, u64)]) -> Result<Vec<Checked>, (usize, No)> {
+    check_all_by(files, before, None)
+}
+
+/// Whether the drive's letter is the same.
+fn is_on(p: &Path, root: &str) -> bool {
+    p.to_str().and_then(|p| p.get(..3)).is_some_and(|d| d.eq_ignore_ascii_case(root))
+}
+
+/// Whether the bins still have room for all of these together. Only that: whatever else speaks against one of them is found right before
+/// it is moved. Not on the interface thread.
+pub fn fits(list: &[(&Path, u64)]) -> Result<(), No> {
+    let mut roots: Vec<String> = Vec::new();
+    for (p, _) in list {
+        if let Some(root) = p.to_str().and_then(|p| p.get(..3)).filter(|d| d.ends_with(r":\") && !roots.iter().any(|r| r.eq_ignore_ascii_case(d))) {
+            roots.push(root.to_string());
+        }
+    }
+    let Ok(own) = read_own() else { return Ok(()) };
+    for root in roots {
+        let Ok(bin) = read_bin(&root).and_then(|b| Ok(Bin { used: read_used(&root)?, ..b })) else { continue };
+        let there: Vec<_> = list.iter().filter(|x| is_on(x.0, &root)).copied().collect();
+        match all_take(&bin, &own, &there) {
+            Err(no @ No::Together { .. }) => return Err(no),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn check_all_by(files: &[Asked], before: &[(PathBuf, u64)], mut run: Option<&mut Run>) -> Result<Vec<Checked>, (usize, No)> {
     let mut bins = None;
-    let list = files.iter().enumerate().map(|(i, a)| check_by(a, &mut bins).map_err(|no| (i, no))).collect::<Result<Vec<_>, _>>()?;
-    if let Some((_, bin, own)) = &bins {
-        all_take(bin, own, &list.iter().map(|c| (c.path.as_path(), c.room)).collect::<Vec<_>>()).map_err(|no| (0, no))?;
+    let list = files.iter().enumerate().map(|(i, a)| check_by(a, &mut bins, run.as_deref_mut()).map_err(|no| (i, no))).collect::<Result<Vec<_>, _>>()?;
+    if let Some((root, bin, own)) = &bins {
+        let before = before.iter().filter(|b| is_on(&b.0, root)).map(|b| (b.0.as_path(), b.1));
+        let list: Vec<_> = list.iter().map(|c| (c.path.as_path(), c.room)).chain(before).collect();
+        let all = list.iter().fold(0u64, |a, x| a.saturating_add(x.1));
+        let used = run.map_or(Ok(bin.used), |r| r.used(root, bin.max, all)).map_err(|no| (0, no))?;
+        all_take(&Bin { used, ..*bin }, own, &list).map_err(|no| (0, no))?;
     }
     Ok(list)
 }
@@ -876,25 +1039,6 @@ pub fn is_there(a: &Asked) -> bool {
         return seen.size > 0 && (seen.names || a.was.is_none_or(|w| w.is(1, seen.size, seen.written)));
     }
     inside(&seen.path).is_ok_and(|(files, size, newest)| size > 0 && a.was.is_none_or(|w| w.is(files, size, newest)))
-}
-
-/// Moves it to the Recycle Bin when it is still what the question showed. Not on the interface thread.
-pub fn recycle(asked: &Checked) -> Result<(), No> {
-    recycle_if(DELETING, crate::win::is_admin(), asked)
-}
-
-fn recycle_if(on: bool, admin: bool, asked: &Checked) -> Result<(), No> {
-    if !on {
-        return Err(No::Off);
-    }
-    if admin {
-        return Err(No::Admin);
-    }
-    let now = check(&asked.path, Some(asked.id), asked.dir)?;
-    if now != *asked {
-        return Err(No::Grown(Box::new(now)));
-    }
-    send(asked)
 }
 
 // ---- the engine
@@ -1042,6 +1186,17 @@ fn send(asked: &Checked) -> Result<(), No> {
 
 /// The engine, on a thread of its own (the shell wants one it can set up its way): what it said, and its error or 0.
 fn engine(asked: &Checked, how: u32) -> (Heard, i32) {
+    #[cfg(feature = "trial_bin")]
+    return {
+        let _ = how;
+        (trial::engine(asked), 0)
+    };
+    #[cfg(not(feature = "trial_bin"))]
+    windows_engine(asked, how)
+}
+
+#[cfg_attr(feature = "trial_bin", allow(dead_code))]
+fn windows_engine(asked: &Checked, how: u32) -> (Heard, i32) {
     let heard = Arc::new(Mutex::new(Heard::default()));
     let (h, asked) = (heard.clone(), asked.clone());
     let ran = std::thread::spawn(move || {
@@ -1064,6 +1219,55 @@ fn engine(asked: &Checked, how: u32) -> (Heard, i32) {
     }).join();
     let h = std::mem::take(&mut *heard.lock().unwrap_or_else(|e| e.into_inner()));
     (h, ran.unwrap_or(0x8000_4005u32 as i32))
+}
+
+// ---- for trials
+
+/// A folder stands for the bin (`RUSTYTREE_TRIAL_BIN`, on the drive of what is moved): built with it, the program has no way to the real
+/// one. Without that folder nothing is moved. `RUSTYTREE_TRIAL_DELAY` is how long Windows takes for one thing, in ms,
+/// `RUSTYTREE_TRIAL_ROOM` the bin's limit in MB, and `RUSTYTREE_TRIAL_ITEMS` how many things are said to be in it from the start.
+#[cfg(feature = "trial_bin")]
+mod trial {
+    use super::*;
+    use std::sync::atomic::AtomicU64;
+
+    static ITEMS: AtomicU64 = AtomicU64::new(0);
+    static BYTES: AtomicU64 = AtomicU64::new(0);
+
+    fn number(name: &str) -> Option<u64> {
+        std::env::var(name).ok()?.trim().parse().ok()
+    }
+
+    pub fn limit() -> Option<u64> {
+        Some(number("RUSTYTREE_TRIAL_ROOM").unwrap_or(100 << 10) << 20)
+    }
+
+    /// As long as Windows takes for it.
+    pub fn used() -> u64 {
+        std::thread::sleep(Duration::from_micros(80 * held().items));
+        BYTES.load(SeqCst)
+    }
+
+    pub fn held() -> Held {
+        Held { items: ITEMS.load(SeqCst) + number("RUSTYTREE_TRIAL_ITEMS").unwrap_or(0), size: BYTES.load(SeqCst) }
+    }
+
+    pub fn engine(asked: &Checked) -> Heard {
+        let failed = |code: u32| Heard { failed: Some(code as i32), ..Default::default() };
+        std::thread::sleep(Duration::from_millis(number("RUSTYTREE_TRIAL_DELAY").unwrap_or(80)));
+        let Some(bin) = std::env::var_os("RUSTYTREE_TRIAL_BIN").map(PathBuf::from).filter(|b| b.is_dir()) else { return failed(0x8007_0005) };
+        if !is_same(&asked.path, asked) {
+            return Heard { changed: true, ..Default::default() };
+        }
+        let n = ITEMS.fetch_add(1, SeqCst);
+        let to = bin.join(format!("{}-{n:06} {}", std::process::id(), asked.path.file_name().unwrap_or_default().to_string_lossy()));
+        if let Err(e) = std::fs::rename(literal(&asked.path), literal(&to)) {
+            ITEMS.fetch_sub(1, SeqCst);
+            return failed(0x8007_0000 | e.raw_os_error().unwrap_or(5) as u32);
+        }
+        BYTES.fetch_add(asked.room, SeqCst);
+        Heard { moved: true, kept: is_same(&to, asked), codes: vec![0], ..Default::default() }
+    }
 }
 
 #[cfg(test)]
@@ -1123,6 +1327,125 @@ mod tests {
         // an old setting of the drive does not lift what a policy says, nor the other way round
         assert_eq!((limit(Some(50 * GB), Some(20 * GB), 1000 * GB), limit(Some(5 * GB), Some(20 * GB), 1000 * GB)), (20 * GB, 5 * GB));
         assert_eq!((limit(None, Some(GB), 40 * GB), limit(None, None, 40 * GB)), (GB, 4 * GB));
+    }
+
+    #[test]
+    fn the_bin_is_asked_seldom_while_many_go_and_always_near_its_limit() {
+        let (mut run, asked) = (Run::default(), std::cell::Cell::new(0));
+        let ask = |used: u64| { let asked = &asked; move |_: &str| { asked.set(asked.get() + 1); Ok(used) } };
+        let max = 1000;
+        assert_eq!((run.used_by(r"D:\", max, 10, ask(100)), asked.get()), (Ok(100), 1));
+        // what went is added, not asked for; what goes to another drive counts there
+        run.sent(Path::new(r"D:\a"), 10);
+        run.sent(Path::new(r"C:\a"), 500);
+        assert_eq!((run.used_by(r"D:\", max, 10, ask(0)), asked.get()), (Ok(110), 1));
+        assert_eq!((run.used_by(r"C:\", max, 10, ask(7)), asked.get()), (Ok(7), 2));
+        assert_eq!((run.used_by(r"D:\", max, 10, ask(0)), asked.get()), (Ok(110), 2));
+        // one that would come near the limit, by what is reckoned here, is asked about first, each time
+        assert_eq!((run.used_by(r"D:\", max, 800, ask(110)), asked.get()), (Ok(110), 3));
+        run.sent(Path::new(r"d:\b"), 791);
+        assert_eq!((run.used_by(r"D:\", max, 1, ask(901)), run.used_by(r"D:\", max, 1, ask(901)), asked.get()), (Ok(901), Ok(901), 5));
+        // after some seconds Windows is asked in any case: another program may have filled it
+        let (now, sec) = (Instant::now(), Duration::from_secs);
+        let f = Fill { used: 100, at: now, took: Duration::ZERO, ours: 50 };
+        assert_eq!([0, 1, 2].map(|s| f.still(max, 1, now + sec(s))), [Some(150), Some(150), None]);
+        // a question that takes long is asked less often, but never less than every 15 seconds
+        let slow = |ms| Fill { took: Duration::from_millis(ms), ..f };
+        assert_eq!([slow(400).still(max, 1, now + sec(3)), slow(400).still(max, 1, now + sec(4)), slow(9000).still(max, 1, now + sec(15))], [Some(150), None, None]);
+        // no answer: nothing is known any more, and nothing goes
+        assert_eq!((run.used_by(r"C:\", max, 990, |_| Err(No::BinUnknown)), run.fills.iter().any(|f| f.0 == r"C:\")), (Err(No::BinUnknown), false));
+    }
+
+    /// Where the time of a move goes. Nothing goes to the bin: the engine is given everything and never told to begin, and what it does
+    /// perform is a move from one of the test's folders to another.
+    #[test]
+    #[ignore = "measures, for a person to read"]
+    fn how_long_the_parts_of_a_move_take() {
+        let t = Temp::new("parts");
+        let files: Vec<PathBuf> = (0..200).map(|i| t.file(&format!("f{i:03}.bin"), "some text")).collect();
+        let to = t.0.join("to");
+        fs::create_dir_all(&to).unwrap();
+        let root = files[0].to_string_lossy()[..3].to_string();
+        let _ = (kept(&files[0]), main_folders_in(&files[0]));
+        let time = |name: &str, n: usize, f: &mut dyn FnMut(usize)| {
+            let at = Instant::now();
+            (0..n).for_each(|i| f(i));
+            println!("{name:<60} {:>8.2} ms", at.elapsed().as_secs_f64() * 1000. / n as f64);
+        };
+        println!("each, on {root} with {:?} in the bin", held(Some(Path::new(&root))));
+        time("how much is in the bin", 10, &mut |_| { read_used(&root).unwrap(); });
+        time("the bin's settings (registry)", 200, &mut |_| { read_bin(&root).unwrap(); });
+        time("the settings of the user's own folders (registry)", 200, &mut |_| { read_own().unwrap(); });
+        time("which file it is (see)", 200, &mut |i| { see(&files[i]).unwrap(); });
+        time("which file it is, and its size (see, count)", 200, &mut |i| { count(&see(&files[i]).unwrap()).unwrap(); });
+        time("the version that stays (is_there)", 200, &mut |i| { is_there(&Asked { path: files[i].clone(), id: None, dir: false, was: None }); });
+        let id = |p: &Path| Some(see(p).unwrap().id);
+        let mut run = Run::default();
+        time("a whole check, the bin asked every time", 10, &mut |i| { check(&files[i], id(&files[i]), false).unwrap(); });
+        time("a whole check, the bin remembered", 200, &mut |i| { check_by(&Asked { path: files[i].clone(), id: id(&files[i]), dir: false, was: None }, &mut None, Some(&mut run)).unwrap(); });
+        let on_a_thread = |f: &(dyn Fn(&IFileOperation) -> windows_core::Result<()> + Sync), n: usize| std::thread::scope(|s| s.spawn(|| unsafe {
+            let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+            for _ in 0..n {
+                let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL).unwrap();
+                op.SetOperationFlags(FILEOPERATION_FLAGS(HOW & !FOFX_RECYCLEONDELETE.0)).unwrap();
+                f(&op).unwrap();
+            }
+            if com.is_ok() { CoUninitialize() }
+        }).join().unwrap());
+        let item = |p: &Path| -> windows_core::Result<IShellItem> { let w = wide(p); unsafe { SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None) } };
+        time("a thread with COM, nothing else", 50, &mut |_| on_a_thread(&|_| Ok(()), 0));
+        time("a thread with COM and the engine made", 50, &mut |_| on_a_thread(&|_| Ok(()), 1));
+        time("  and the file named to it", 50, &mut |i| on_a_thread(&|_| item(&files[i]).map(|_| ()), 1));
+        time("the engine made, on a thread that stays", 1, &mut |_| on_a_thread(&|_| Ok(()), 100));
+        println!("  (that is for 100)");
+        let folder = item(&to);
+        drop(folder);
+        time("a thread, the engine, and one file moved to another folder", 50, &mut |i| on_a_thread(&|op| unsafe { op.MoveItem(&item(&files[i])?, &item(&to)?, None, None)?; op.PerformOperations() }, 1));
+        let (stays, done) = (AtomicUsize::new(100), AtomicUsize::new(0));
+        let one = |op: &IFileOperation, i: usize| unsafe { op.MoveItem(&item(&files[i])?, &item(&to)?, None, None)?; op.PerformOperations() };
+        time("a thread that stays, an engine for each of 50 (all 50)", 1, &mut |_| on_a_thread(&|op| one(op, stays.fetch_add(1, SeqCst)), 50));
+        std::thread::scope(|s| {
+            // (COM is up on another thread meanwhile: what the engine has loaded stays loaded)
+            s.spawn(|| unsafe {
+                let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+                while done.load(SeqCst) == 0 { std::thread::sleep(Duration::from_millis(5)) }
+                if com.is_ok() { CoUninitialize() }
+            });
+            time("a thread for each, COM up on another one meanwhile", 50, &mut |i| on_a_thread(&|op| one(op, 150 + i), 1));
+            done.store(1, SeqCst);
+        });
+        time("one engine for 50 files (all 50)", 1, &mut |_| on_a_thread(&|op| unsafe {
+            let to = item(&to)?;
+            files[50..100].iter().try_for_each(|f| op.MoveItem(&item(f)?, &to, None, None))?;
+            op.PerformOperations()
+        }, 1));
+        assert_eq!(fs::read_dir(&to).unwrap().count(), 200);
+    }
+
+    /// The same list on the bin that stands in for Windows' one, asked before every file as it was once, and as it is now.
+    #[cfg(feature = "trial_bin")]
+    #[test]
+    #[ignore = "measures, for a person to read"]
+    fn a_long_list_before_and_now() {
+        let t = Temp::new("pace");
+        let bin = t.0.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        // (only this test runs, by its name)
+        unsafe { std::env::set_var("RUSTYTREE_TRIAL_BIN", &bin) };
+        let move_all = |name: &str, once: bool| {
+            let files: Vec<PathBuf> = (0..200).map(|i| t.file(&format!("{name}{i:03}.bin"), "some text")).collect();
+            let list: Vec<Checked> = files.iter().map(|f| check(f, Some(see(f).unwrap().id), false).unwrap()).collect();
+            let (at, mut run) = (Instant::now(), Run::default());
+            for c in &list {
+                if !once {
+                    run = Run::default();
+                }
+                run.recycle(c).unwrap();
+            }
+            println!("{name:<8} {:>6.1} ms each, {:>5.2} a second, {} in the bin at the end", at.elapsed().as_secs_f64() * 5., 200. / at.elapsed().as_secs_f64(), trial::held().items);
+        };
+        move_all("before", false);
+        move_all("now", true);
     }
 
     #[test]
@@ -1339,6 +1662,7 @@ mod tests {
         assert_eq!(check(&f, None, false), Err(No::Unknown));
         // it grew after the question
         fs::write(d.join("more.txt"), "22").unwrap();
+        let recycle_if = |on, admin, c: &Checked| Run::default().recycle_if(on, admin, c);
         match recycle_if(true, false, &folder) {
             Err(No::Grown(now)) => assert_eq!((now.size, now.files, now.id), (3, 2, folder.id)),
             r => panic!("{r:?}"),
@@ -1532,7 +1856,7 @@ mod tests {
         // the folder itself, and a file whose way leads through it by now
         assert_eq!((check(&d, did, true), check(&d.join("in.txt"), fid, false)), (Err(No::Changed), Err(No::Changed)));
         // exchanged after the question, and after the last look before the engine
-        assert_eq!((recycle_if(true, false, &before), send(&before)), (Err(No::Changed), Err(No::Changed)));
+        assert_eq!((Run::default().recycle_if(true, false, &before), send(&before)), (Err(No::Changed), Err(No::Changed)));
         let (h, _) = engine(&before, HOW);
         assert!(h.changed && !h.moved && !h.kept, "{h:?}");
         // scanned as the link it is by now, it is called one

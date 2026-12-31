@@ -27,5 +27,9 @@ windows-sys = { version = "0.61", features = [
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell"] }
 windows-core = "0.62"
 
+[features]
+# For trials only: nothing goes to the real Recycle Bin, a folder stands for it (see `trial` in src/recycle.rs).
+trial_bin = []
+
 [build-dependencies]
 embed-resource = "3"
