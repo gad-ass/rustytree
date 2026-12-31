@@ -9,7 +9,8 @@ publish.workspace = true
 [dependencies]
 rustytree-scan = { path = "../rustytree-scan" }
 gpui = { version = "=0.3.0", default-features = false }
-gpui_platform = { version = "=0.3.0", default-features = false, features = ["image"] }
+# without "image": its readers of PNG, JPEG, TIFF, EXR and the like were a seventh of the program, which shows no picture but its own sign
+gpui_platform = { version = "=0.3.0", default-features = false }
 # rustyfiles' own controls, icons and window frame, so the window is one of its family
 rf-ui = { git = "https://github.com/gelenmedya/rustyfiles", rev = "4954e13e36f225ff53e177824320cee0c21837e3" }
 # HyperGlass, when it is the material rustyfiles uses

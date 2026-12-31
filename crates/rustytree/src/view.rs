@@ -5280,11 +5280,16 @@ fn keep_example(keep: u32) -> String {
 }
 
 /// The program's sign, in the size the screen shows it in: one made smaller by the graphics card would be a blur.
+/// (bare pixels, blue green red alpha, made of the `mark-*.png` beside them: the program has no reader of PNG in it, and with the SVG
+/// drawn instead it held 16 MB more)
 fn mark(scale: f32) -> gpui::Img {
-    static SIZES: std::sync::LazyLock<[(f32, Arc<gpui::Image>); 5]> = std::sync::LazyLock::new(|| {
-        let png = |b: &[u8]| Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::PNG, b.to_vec()));
-        [(16., png(include_bytes!("../assets/mark-16.png"))), (20., png(include_bytes!("../assets/mark-20.png"))), (24., png(include_bytes!("../assets/mark-24.png"))),
-            (32., png(include_bytes!("../assets/mark-32.png"))), (48., png(include_bytes!("../assets/mark-48.png")))]
+    static SIZES: std::sync::LazyLock<[(f32, Arc<gpui::RenderImage>); 5]> = std::sync::LazyLock::new(|| {
+        let bgra = |side: u32, b: &[u8]| {
+            let frame = gpui::ImageFrame::from_bgra(side, side, b.to_vec(), Duration::ZERO).expect("four bytes for each pixel");
+            (side as f32, Arc::new(gpui::RenderImage::from_frames([frame])))
+        };
+        [bgra(16, include_bytes!("../assets/mark-16.bgra")), bgra(20, include_bytes!("../assets/mark-20.bgra")), bgra(24, include_bytes!("../assets/mark-24.bgra")),
+            bgra(32, include_bytes!("../assets/mark-32.bgra")), bgra(48, include_bytes!("../assets/mark-48.bgra"))]
     });
     let fits = SIZES.iter().find(|s| s.0 >= 16. * scale - 0.5).unwrap_or(&SIZES[4]);
     gpui::img(fits.1.clone()).size(px(16.))
@@ -5293,6 +5298,13 @@ fn mark(scale: f32) -> gpui::Img {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sign_has_its_pixels_in_every_size() {
+        for scale in [1., 1.25, 1.5, 2., 3., 4.] {
+            mark(scale);
+        }
+    }
 
     #[test]
     fn an_edge_leaves_room_on_both_sides() {
