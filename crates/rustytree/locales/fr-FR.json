@@ -1,4 +1,5 @@
 {
+ "Show disk usage in a RustyTree tab": "Afficher l’utilisation du disque dans un onglet RustyTree",
  "Framed: files that take {n}% of the whole or more": "Encadrés : les fichiers qui occupent au moins {n} % du total",
  "Free space": "Espace libre",
  "Scan with RustyTree": "Analyser avec RustyTree",

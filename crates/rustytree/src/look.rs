@@ -92,6 +92,10 @@ impl Look {
     }
 
     pub fn parse(text: &str) -> Option<Look> {
+        Self::parse_for_surface(text, crate::page::embedded())
+    }
+
+    fn parse_for_surface(text: &str, embedded: bool) -> Option<Look> {
         let v: serde_json::Value = serde_json::from_str(text).ok()?;
         let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("");
         let theme = s("theme");
@@ -104,6 +108,9 @@ impl Look {
         l.text = v.get("text_percent").and_then(|x| x.as_f64()).map_or(1., |p| (p as f32 / 100.).clamp(0.7, 1.6));
         // (Acrylic is also what rustyfiles falls back to where the glass cannot be drawn)
         l.material = match (theme, s("material")) {
+            // The page has no backdrop of its own. Use the same solid ground
+            // as an opaque window, both here and when the host changes theme.
+            _ if embedded => WindowBackgroundAppearance::Opaque,
             ("black", _) => WindowBackgroundAppearance::Opaque,
             (_, "mica") => WindowBackgroundAppearance::MicaBackdrop,
             (_, "mica_alt") => WindowBackgroundAppearance::MicaAltBackdrop,
@@ -164,6 +171,33 @@ pub fn changed(file: &PathBuf) -> Option<SystemTime> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_colours_use_the_matching_solid_ground_without_changing_standalone_windows() {
+        for (theme, window, content) in [
+            ("dark", "#20202066", "#14141473"),
+            ("light", "#F3F3F366", "#FFFFFF73"),
+            ("black", "#00000066", "#00000073"),
+        ] {
+            let file = |material| serde_json::json!({
+                "theme": theme, "material": material, "accent": "#9EABAE",
+                "colors": { "window": window, "content": content }
+            }).to_string();
+            let solid = Look::parse_for_surface(&file("solid"), false).unwrap();
+            for material in ["mica", "mica_alt", "acrylic", "glass", "solid"] {
+                let page = Look::parse_for_surface(&file(material), true).unwrap();
+                assert!(page == solid && page.glass.is_none());
+                assert_eq!((page.window.a, page.content.a), (1., 1.));
+                assert_eq!(hex(page.window), &window[..7]);
+                assert_eq!(hex(page.accent), "#9EABAE");
+                if theme != "black" && material != "solid" {
+                    let standalone = Look::parse_for_surface(&file(material), false).unwrap();
+                    assert!(standalone.window.a < 1. && standalone.content.a < 1.);
+                    assert_eq!(standalone.glass.is_some(), material == "glass");
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_file_is_read_and_what_is_missing_keeps_its_colour() {

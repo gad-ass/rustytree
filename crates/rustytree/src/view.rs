@@ -192,7 +192,7 @@ fn away_words() -> &'static str {
     say("This file is only in the cloud. A preview would download it.")
 }
 
-fn hwnd(window: &Window) -> isize {
+pub(crate) fn hwnd(window: &Window) -> isize {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     match HasWindowHandle::window_handle(window).map(|h| h.as_raw()) {
         Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
@@ -202,6 +202,7 @@ fn hwnd(window: &Window) -> isize {
 
 /// Puts what the look names behind the window: Windows' material, or HyperGlass. True when the glass was started.
 fn lay_material(l: &Look, window: &Window) -> bool {
+    if crate::page::embedded() { return false }
     let h = hwnd(window);
     let glass = l.glass.is_some_and(|[frost, tint, refraction, saturation]| {
         // (a value the file does not name is not a number, which the glass takes as its default)
@@ -378,6 +379,7 @@ pub struct View {
     admin: bool,
     /// The entry in the menu of folders is there.
     menu: bool,
+    home_usage: Option<bool>,
     look: Look,
     /// HyperGlass lies behind the window.
     glass: bool,
@@ -583,6 +585,7 @@ impl View {
         let mut v = View {
             admin: win::is_admin(),
             menu: false,
+            home_usage: None,
             look,
             glass,
             look_time: look::file().and_then(|f| look::changed(&f)),
@@ -724,7 +727,7 @@ impl View {
                     // (what is on its way to the bin is finished first, one file at most)
                     // (a single one that was said yes to goes, also when the window is closed at once)
                     v.copies.moving.iter().filter(|m| m.name.is_none()).for_each(|m| m.stop());
-                    if v.admin {
+                    if v.admin || crate::page::embedded() {
                         return;
                     }
                     v.settings.window = Some([b.origin.x, b.origin.y, b.size.width, b.size.height].map(f32::from));
@@ -798,12 +801,14 @@ impl View {
             let on = cx.background_spawn(async move {
                 // (the first question about a path asks Windows for its folders: done here, before a menu needs it)
                 let _ = recycle::kept(Path::new("C:\\"));
-                win::menu_is_on(label)
+                (win::menu_is_on(label), crate::page::state())
             }).await;
             let _ = this.update(cx, |v, cx| {
+                let (on, home_usage) = on;
+                v.home_usage = home_usage;
                 v.menu = on;
                 // (there already: nothing to ask. Something else is open: at the next start)
-                if !v.admin && !v.settings.menu_asked {
+                if !v.admin && !v.settings.menu_asked && !crate::page::embedded() {
                     if on {
                         v.menu_answered(cx);
                     } else if v.over.is_none() {
@@ -3185,6 +3190,18 @@ impl View {
 
     // ---- the bar
 
+    fn settings_button(&self, labelled: bool, cx: &Context<Self>) -> Stateful<Div> {
+        let label = say("Settings");
+        self.button("settings", Some(I::Settings), if labelled { label } else { "" }, true)
+            .when(labelled, |d| d.bg(self.look.card).border_1().border_color(self.look.border))
+            .when(!labelled, |d| d.tooltip(Self::tip(label)))
+            .on_click(cx.listener(|v, _, _, cx| {
+                v.over = if matches!(v.over, Some(Over::Settings)) { None } else { Some(Over::Settings) };
+                v.look_for_fetched(cx);
+                cx.notify();
+            }))
+    }
+
     fn top(&self, cx: &Context<Self>) -> Div {
         let l = &self.look;
         let s = &self.settings;
@@ -3236,11 +3253,7 @@ impl View {
                 // (in a narrow window the word goes first)
                 self.button("again", Some(I::RefreshCw), if room >= 1000. { say("Scan again") } else { "" }, true).when(room < 1000., |d| d.tooltip(Self::tip(say("Scan again")))).on_click(cx.listener(|v, _, _, cx| v.scan_again(cx)))
             })
-            .child(self.button("settings", Some(I::Settings), "", true).tooltip(Self::tip(say("Settings"))).on_click(cx.listener(|v, _, _, cx| {
-                v.over = if matches!(v.over, Some(Over::Settings)) { None } else { Some(Over::Settings) };
-                v.look_for_fetched(cx);
-                cx.notify();
-            })))
+            .child(self.settings_button(false, cx))
             .child(self.choice("by", &[(By::Size, say("Size")), (By::OnDisk, say("On disk")), (By::Files, say("Files"))], s.by, |v, x, cx| {
                 // (what is small by its size is not small by its number of files)
                 v.loose = v.loose.filter(|_| v.settings.by == x);
@@ -4739,6 +4752,21 @@ impl View {
         }))).when(self.naming, |d| d.child(h_flex().flex_wrap().child(line(LANGS.len(), say("Automatic"), own.is_none(), ""))
             .children(LANGS.iter().enumerate().map(|(i, l)| line(i, l.name, own.is_some_and(|o| o.code == l.code), l.code)))));
         let all = v_flex().flex_none().px(px(16.)).pb(px(14.))
+            .when_some(self.home_usage.filter(|_| !self.admin), |d, on| d
+                .child(title("rustyfiles"))
+                .child(self.switch_row("home-usage", say("Show disk usage in a RustyTree tab"), on)
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.spawn(async move |this, cx| {
+                            let result = cx.background_spawn(async move { crate::page::enable(!on) }).await;
+                            let _ = this.update(cx, |v, cx| {
+                                match result {
+                                    Ok(()) => v.home_usage = Some(!on),
+                                    Err(e) => v.over = Some(Over::Problem(Said::new(Tone::Error, say("Error"), e.to_string()))),
+                                }
+                                cx.notify();
+                            });
+                        }).detach();
+                    }))))
             .child(title(say("Layout"))).child(side)
             .child(self.switch("s-numbered", say("Show numbered files as one"), s.numbered, cx, |s| s.numbered = !s.numbered))
             .child(title(say("Shown on the map")))
@@ -5184,11 +5212,12 @@ impl Render for View {
             }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|v, _, _, cx| v.back(cx)))
             // (first: it hears a press before every list)
-            .child(crate::wheel_pan::in_window(window, cx)).child(title);
+            .child(crate::wheel_pan::in_window(window, cx)).when(!crate::page::embedded(), |d| d.child(title));
         self.follow_question(window);
         let failed = matches!(&self.outcome, Some(Err(_)));
         if self.tree.is_none() || failed {
             let problem = if let Some(Err(e)) = &self.outcome { Some(e.clone()) } else { None };
+            all = all.child(h_flex().flex_shrink_0().h(self.px(44.)).px(px(12.)).justify_end().child(self.settings_button(true, cx)));
             all = all.child(div().flex_1().min_h_0().flex().items_center().justify_center().child(v_flex().w(self.px(480.)).gap(px(14.))
                 .when_some(problem, |d, e| d.child(div().text_color(l.danger).child(format!("{}: {e}", self.root.as_deref().unwrap_or(Path::new("")).display()))))
                 .child(div().rounded(px(10.)).bg(l.content).border_1().border_color(l.border).child(self.places(cx)))));

@@ -1,4 +1,5 @@
 {
+ "Show disk usage in a RustyTree tab": "Disk kullanımını RustyTree sekmesinde göster",
  "Framed: files that take {n}% of the whole or more": "Çerçeveli: toplamın en az %{n} kadarını kaplayan dosyalar",
  "Free space": "Boş alan",
  "Scan with RustyTree": "RustyTree ile tara",

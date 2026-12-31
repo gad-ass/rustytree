@@ -1,4 +1,5 @@
 {
+ "Show disk usage in a RustyTree tab": "在 RustyTree 分頁中顯示磁碟使用情況",
  "Framed: files that take {n}% of the whole or more": "有外框：佔總量 {n}% 以上的檔案",
  "Free space": "可用空間",
  "Scan with RustyTree": "用 RustyTree 掃描",

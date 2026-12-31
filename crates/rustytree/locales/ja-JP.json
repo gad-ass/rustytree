@@ -1,4 +1,5 @@
 {
+ "Show disk usage in a RustyTree tab": "RustyTree タブにディスク使用量を表示",
  "Framed: files that take {n}% of the whole or more": "枠付き: 全体の {n}% 以上を占めるファイル",
  "Free space": "空き領域",
  "Scan with RustyTree": "RustyTree でスキャン",
