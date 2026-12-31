@@ -3780,6 +3780,11 @@ impl View {
     // ---- the tree
 
     /// The columns there is room for beside a name that can be read.
+    /// The column of what changed is there. (Not where the names would have no room beside it: the list of the tab says it too.)
+    fn has_change(&self, width: f32) -> bool {
+        self.compare.is_some() && width >= (CHANGE + 250.) * self.look.text
+    }
+
     fn columns(&self, width: f32) -> Vec<(Column, f32)> {
         let s = &self.settings;
         let wanted = |c: Column| match c {
@@ -3796,7 +3801,7 @@ impl View {
         let wide = |c: Column, w: f32| if matches!(c, Column::Size | Column::Disk) { w + more } else { w };
         // (beside the duplicates the tree is narrow, and has their column too)
         let name = if self.tab == Tab::Copies { 180. + if self.shows_copies() { COPIES } else { 0. } } else { 290. };
-        let name = name + if self.compare.is_some() { CHANGE } else { 0. };
+        let name = name + if self.has_change(width) { CHANGE } else { 0. };
         let left = width - name * self.look.text;
         // (the size stays, and the share is the last to go; the rest from the right)
         let mut order = COLUMNS;
@@ -3805,7 +3810,7 @@ impl View {
         COLUMNS.into_iter().filter(|c| kept.contains(&c.0)).map(|c| (c.0, wide(c.0, c.1) * self.look.text)).collect()
     }
 
-    fn heads(&self, columns: &[(Column, f32)], cx: &Context<Self>) -> Div {
+    fn heads(&self, columns: &[(Column, f32)], change: bool, cx: &Context<Self>) -> Div {
         let l = &self.look;
         let head = |c: Column, name: &'static str| {
             let on = self.settings.sort == c && self.by_change.is_none();
@@ -3829,7 +3834,7 @@ impl View {
         h_flex().flex_shrink_0().h(self.px(32.)).pl(px(34.)).pr(px(16.)).border_b_1().border_color(l.divider)
             .child(head(Column::Name, name(Column::Name)).flex_1().min_w_0())
             .children(columns.iter().map(|&(c, w)| head(c, name(c)).w(px(w)).pl(px(10.)).flex_shrink_0().justify_end()))
-            .when(self.compare.is_some(), |d| d.child(h_flex().id("head-change").h_full().w(self.px(CHANGE)).pl(px(10.)).gap(px(3.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(if self.by_change.is_some() { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink))
+            .when(change, |d| d.child(h_flex().id("head-change").h_full().w(self.px(CHANGE)).pl(px(10.)).gap(px(3.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(if self.by_change.is_some() { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink))
                 .child(div().min_w_0().overflow_hidden().text_ellipsis().child(say("Changes")))
                 .when_some(self.by_change, |d, down| d.child(Icon::new(if down { I::ArrowDown } else { I::ArrowUp }).size(px(12.)).text_color(l.ink)))
                 .on_click(cx.listener(|v, _, _, cx| {
@@ -3839,7 +3844,7 @@ impl View {
             .when(self.shows_copies(), |d| d.child(h_flex().w(self.px(COPIES)).pl(px(10.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(l.ink2).child(div().min_w_0().overflow_hidden().text_ellipsis().child(say("Duplicates")))))
     }
 
-    fn row(&self, i: usize, r: Row, columns: &[(Column, f32)], lit: Option<NodeId>, cx: &Context<Self>) -> Stateful<Div> {
+    fn row(&self, i: usize, r: Row, columns: &[(Column, f32)], change: bool, lit: Option<NodeId>, cx: &Context<Self>) -> Stateful<Div> {
         let l = &self.look;
         let Some(tree) = &self.tree else { return div().id(i) };
         let dir = !r.files && tree.is_dir(r.node);
@@ -3887,7 +3892,7 @@ impl View {
             }))
             .when(denied, |d| d.child(Icon::new(I::Lock).size(px(13.)).text_color(l.ink3)))
             .children(columns.iter().map(|&(c, w)| cell(c, w)))
-            .when(self.compare.is_some(), |d| d.child(h_flex().w(self.px(CHANGE)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(self.change_ink(r.change))
+            .when(change, |d| d.child(h_flex().w(self.px(CHANGE)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(self.change_ink(r.change))
                 .when(r.change != 0, |d| d.child(text::change(r.change, self.settings.by == By::Files)))))
             .when(self.shows_copies(), |d| {
                 let size = Some(self.spots(tree)).filter(|_| !r.files).and_then(|s| s.size.get(&r.node).copied());
@@ -3926,15 +3931,15 @@ impl View {
     }
 
     fn tree(&self, width: f32, cx: &mut Context<Self>) -> Div {
-        let columns = Rc::new(self.columns(width));
+        let (columns, change) = (Rc::new(self.columns(width)), self.has_change(width));
         let list = uniform_list("rows", self.model.rows.len(), cx.processor({
             let columns = columns.clone();
             move |v, range: std::ops::Range<usize>, _, cx| {
                 let (m, lit) = (v.model.clone(), v.lit_row());
-                range.filter_map(|i| m.rows.get(i).map(|r| v.row(i, *r, &columns, lit, cx))).collect::<Vec<_>>()
+                range.filter_map(|i| m.rows.get(i).map(|r| v.row(i, *r, &columns, change, lit, cx))).collect::<Vec<_>>()
             }
         })).size_full().px(px(4.)).track_scroll(&self.rows);
-        v_flex().size_full().child(self.heads(&columns, cx))
+        v_flex().size_full().child(self.heads(&columns, change, cx))
             .child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("rows-bar", &self.rows, ScrollbarMode::Scrolling)))
             .children(self.filter_note(cx))
     }
