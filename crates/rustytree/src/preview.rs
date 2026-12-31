@@ -506,6 +506,20 @@ fn listen(tell: UnboundedSender<Told>, shared: Arc<Shared>, data: Option<PathBuf
 
 /// A program's version, as its file says.
 pub fn version(p: &Path) -> Option<[u16; 3]> {
+    version_if(p, |_| true)
+}
+
+/// The version of a RustyTree; `None` for any other program, whatever its file is called.
+pub fn version_of_rustytree(p: &Path) -> Option<[u16; 3]> {
+    version_if(p, |all| unsafe {
+        let (mut at, mut len) = (null_mut(), 0);
+        // (the block that build.rs writes; the length counts the zero at the end)
+        VerQueryValueW(all.as_ptr().cast(), wide(r"\StringFileInfo\040904B0\ProductName").as_ptr(), &mut at, &mut len) != 0
+            && std::slice::from_raw_parts(at as *const u16, len as usize) == wide("RustyTree")
+    })
+}
+
+fn version_if(p: &Path, is_meant: impl Fn(&[u32]) -> bool) -> Option<[u16; 3]> {
     let name = wide(p);
     unsafe {
         let n = GetFileVersionInfoSizeW(name.as_ptr(), null_mut());
@@ -513,6 +527,9 @@ pub fn version(p: &Path) -> Option<[u16; 3]> {
         let mut all = vec![0u32; (n as usize).div_ceil(4)];
         let (mut at, mut len) = (null_mut(), 0);
         if n == 0 || GetFileVersionInfoW(name.as_ptr(), 0, n, all.as_mut_ptr().cast()) == 0 || VerQueryValueW(all.as_ptr().cast(), wide("\\").as_ptr(), &mut at, &mut len) == 0 || (len as usize) < size_of::<VS_FIXEDFILEINFO>() {
+            return None;
+        }
+        if !is_meant(&all) {
             return None;
         }
         let v = &*(at as *const VS_FIXEDFILEINFO);

@@ -425,13 +425,15 @@ fn own_path() -> io::Result<PathBuf> {
 
 /// Whether the entry is to name this program from now on: what it names is gone, or this one is an add-on and it names another RustyTree
 /// (the add-on's version from before, or one of another rustyfiles that is still on the disk). A program started by itself leaves the
-/// entry of an installed one alone.
-fn is_stale(named: Option<&Path>, me: &Path, there: impl Fn(&Path) -> bool) -> bool {
+/// entry of an installed one alone, and takes over only that of an older one that was also started by itself. `version`: that of a
+/// RustyTree, `None` for a file that is not surely one.
+fn is_stale(named: Option<&Path>, me: &Path, there: impl Fn(&Path) -> bool, version: impl Fn(&Path) -> Option<[u16; 3]>) -> bool {
     let Some(named) = named else { return true };
     // (rustyfiles gives each version a folder of its own, beside its `installed.json`; known by that file and not by the folder's name: a
     // portable rustyfiles has its add-ons in a folder called `addons`)
-    let is_addon = || me.parent().and_then(Path::parent).is_some_and(|a| there(&a.join("installed.json")));
-    !named.as_os_str().eq_ignore_ascii_case(me) && (!there(named) || is_addon())
+    let is_addon = |p: &Path| p.parent().and_then(Path::parent).is_some_and(|a| there(&a.join("installed.json")));
+    let is_older = || version(named).zip(version(me)).is_some_and(|(its, mine)| its < mine);
+    !named.as_os_str().eq_ignore_ascii_case(me) && (!there(named) || is_addon(me) || (!is_addon(named) && is_older()))
 }
 
 /// Whether the entry is there; one left behind by an update is set right on the way. Not on the interface thread.
@@ -483,7 +485,7 @@ fn menu_is_on_in(base: &str, label: &str) -> bool {
     if found.iter().all(|f| f.is_none()) {
         return false;
     }
-    let stale = own_path().is_ok_and(|me| found.iter().flatten().any(|c| is_stale(program(c).as_deref(), &me, |p| p.exists())));
+    let stale = own_path().is_ok_and(|me| found.iter().flatten().any(|c| is_stale(program(c).as_deref(), &me, |p| p.exists(), crate::preview::version_of_rustytree)));
     if stale && !is_admin() {
         let _ = set_menu_in(base, true, label);
     }
@@ -734,21 +736,54 @@ mod tests {
         assert_eq!(program("nonsense"), None);
         for (named, me, there, stale) in [(&old, &new, true, true), (&old, &new, false, true), (&new, &new, true, false), (&own, &new, true, true), (&own, &new, false, true), (&new, &own, true, false)] {
             let there = |p: &Path| there && (!p.ends_with("installed.json") || p.starts_with(r"C:\Users"));
-            assert_eq!(is_stale(Some(named), me, there), stale, "{named:?} {me:?}");
+            assert_eq!(is_stale(Some(named), me, there, |_| None), stale, "{named:?} {me:?}");
         }
-        assert!(is_stale(None, &new, |_| true));
+        assert!(is_stale(None, &new, |_| true, |_| None));
         // the add-ons of a portable rustyfiles, and two programs beside each other that are no add-on
         let at = |v: &str| PathBuf::from(format!(r"E:\rustyfiles\data\addons\rustytree\{v}\rustytree.exe"));
-        assert!(is_stale(Some(&at("0.1.0")), &at("0.1.1"), |_| true));
-        assert!(!is_stale(Some(&at("0.1.0")), &at("0.1.1"), |p| !p.ends_with("installed.json")));
+        assert!(is_stale(Some(&at("0.1.0")), &at("0.1.1"), |_| true, |_| None));
+        assert!(!is_stale(Some(&at("0.1.0")), &at("0.1.1"), |p| !p.ends_with("installed.json"), |_| None));
         // through `current` where there is one, and only for an add-on; an entry of an older RustyTree is brought over once
         let (me, lasting) = (at("0.1.1"), at("current"));
         assert_eq!(steady(&me, |_| true), lasting);
         assert_eq!(steady(&lasting, |_| true), lasting);
         assert_eq!(steady(&me, |p| p != lasting), me);
         assert_eq!(steady(&me, |p| !p.ends_with("installed.json")), me);
-        assert!(is_stale(Some(&me), &lasting, |_| true) && !is_stale(Some(&lasting), &lasting, |_| true));
+        assert!(is_stale(Some(&me), &lasting, |_| true, |_| None) && !is_stale(Some(&lasting), &lasting, |_| true, |_| None));
         // what `--uninstall` says: refused is not gone
         assert_eq!([0, 2, 3, 5].map(is_away), [true, true, true, false]);
+    }
+
+    #[test]
+    fn a_newer_program_started_by_itself_takes_the_entry_of_an_older_one() {
+        let own = |v: &str| PathBuf::from(format!(r"D:\tools\RustyTree {v}\rustytree.exe"));
+        let addon = |v: &str| PathBuf::from(format!(r"C:\rf\addons\rustytree\{v}\rustytree.exe"));
+        // (the version stands in the folder's name; "x": a file that is not surely a RustyTree)
+        let version = |p: &Path| {
+            let v = p.parent()?.file_name()?.to_str()?.trim_start_matches("RustyTree ").to_string();
+            let n: Vec<u16> = v.split('.').map_while(|x| x.parse().ok()).collect();
+            <[u16; 3]>::try_from(n).ok()
+        };
+        let stale = |named: &Path, me: &Path| is_stale(Some(named), me, |p| !p.ends_with("installed.json") || p.starts_with(r"C:\rf"), version);
+        assert!(stale(&own("2612.28.5"), &own("2612.30.1")) && stale(&own("2612.30.9"), &own("2612.30.10")) && stale(&own("2612.30.1"), &own("2701.1.1")));
+        // an older one, and the same one in another folder, leave it alone; so does any when one of the two is not known
+        assert!(!stale(&own("2612.30.1"), &own("2612.28.5")) && !stale(&own("2612.30.1"), Path::new(r"E:\RustyTree 2612.30.1\rustytree.exe")));
+        assert!(!stale(&own("x"), &own("2612.30.1")) && !stale(&own("2612.28.5"), &own("x")));
+        // an add-on's entry stays with it, and an add-on takes it from any, as before
+        assert!(!stale(&addon("2612.28.5"), &own("2612.30.1")) && !stale(&addon("current"), &own("2612.30.1")));
+        assert!(stale(&own("2612.30.1"), &addon("2612.28.5")) && stale(&own("x"), &addon("2612.28.5")));
+        // read from real files: a program of Windows is none of ours
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+        assert_eq!(crate::preview::version_of_rustytree(&windows.join("explorer.exe")), None);
+    }
+
+    #[test]
+    fn an_entry_of_something_else_is_not_touched_and_none_is_made() {
+        let k = Key::new("elses");
+        assert!(!menu_is_on_in(&k.0, "Scan") && !k.there(""));
+        let other = command(&PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("explorer.exe"));
+        set(&format!("{}\\{}\\command", k.0, PLACES[0]), None, &other).unwrap();
+        assert!(menu_is_on_in(&k.0, "Scan"));
+        assert_eq!(entries_in(&k.0), [Some(other), None]);
     }
 }
