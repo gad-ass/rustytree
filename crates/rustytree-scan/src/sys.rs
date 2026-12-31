@@ -248,15 +248,15 @@ impl Drop for Sha {
     }
 }
 
-/// Is the drive of this path one with heads that have to move (a hard disk)? False also where it does not say.
-pub fn has_heads(p: &Path) -> bool {
-    let Some(std::path::Component::Prefix(d)) = p.components().next() else { return false };
-    let (std::path::Prefix::Disk(letter) | std::path::Prefix::VerbatimDisk(letter)) = d.kind() else { return false };
+/// Is the drive of this path one with heads that have to move (a hard disk)? `None` where it does not say.
+pub fn has_heads(p: &Path) -> Option<bool> {
+    let Some(std::path::Component::Prefix(d)) = p.components().next() else { return None };
+    let (std::path::Prefix::Disk(letter) | std::path::Prefix::VerbatimDisk(letter)) = d.kind() else { return None };
     let w: Vec<u16> = format!(r"\\.\{}:", letter as char).encode_utf16().chain([0]).collect();
     // (no rights are needed for a question about its kind)
     let h = unsafe { CreateFileW(w.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, null(), OPEN_EXISTING, 0, null_mut()) };
     if h == INVALID_HANDLE_VALUE {
-        return false;
+        return None;
     }
     let h = Handle(h);
     let ask = STORAGE_PROPERTY_QUERY { PropertyId: StorageDeviceSeekPenaltyProperty, QueryType: PropertyStandardQuery, AdditionalParameters: [0] };
@@ -264,7 +264,7 @@ pub fn has_heads(p: &Path) -> bool {
     let ok = unsafe {
         DeviceIoControl(h.0, IOCTL_STORAGE_QUERY_PROPERTY, (&raw const ask).cast(), size_of_val(&ask) as u32, (&raw mut said).cast(), size_of_val(&said) as u32, &mut n, null_mut())
     } != 0;
-    ok && said.IncursSeekPenalty
+    ok.then_some(said.IncursSeekPenalty)
 }
 
 pub fn lower_priority() {

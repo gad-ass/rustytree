@@ -27,6 +27,8 @@ use crate::tree::{FileId, NodeId, Totals, Tree};
 
 /// What the second step reads at each end of a file.
 const EDGE: u64 = 64 << 10;
+/// What all readers together keep in memory, and the most for one. (Of less at a time an SSD gives a large file more slowly.)
+const BUFFERS: u64 = 6 << 20;
 const BUFFER: u64 = 1 << 20;
 
 type Print = [u8; 32];
@@ -267,12 +269,13 @@ struct Search<'a> {
 impl Search<'_> {
     /// Reads on from where the file stands. `None`: stopped, or it ended early.
     fn read(&self, f: &mut File, h: &mut sys::Sha, mut left: u64) -> Option<()> {
-        let mut buffer = vec![0u8; left.min(BUFFER) as usize];
+        let most = BUFFER.min(BUFFERS / rayon::current_num_threads() as u64);
+        let mut buffer = vec![0u8; left.min(most) as usize];
         while left > 0 {
             if self.cancel.load(Relaxed) {
                 return None;
             }
-            let want = left.min(BUFFER) as usize;
+            let want = left.min(most) as usize;
             let n = f.read(&mut buffer[..want]).ok().filter(|&n| n > 0)?;
             h.add(&buffer[..n])?;
             left -= n as u64;
@@ -479,8 +482,13 @@ impl Running {
         let (progress, cancel, result) = (Arc::<Progress>::default(), Arc::<AtomicBool>::default(), Arc::<Mutex<Option<Found>>>::default());
         let (p, c, r) = (progress.clone(), cancel.clone(), result.clone());
         let thread = std::thread::Builder::new().name("rustytree-copies".into()).spawn(move || {
-            // (a disk that turns has one head: more readers would only make it jump)
-            let threads = if sys::has_heads(tree.root()) { 1 } else { 4 };
+            // (A disk that turns has one head: more readers would only make it jump. One without heads answers many at once, and most of a
+            // search is waiting for small reads. A drive that does not say, one in the network say, may be either.)
+            let threads = match sys::has_heads(tree.root()) {
+                Some(true) => 1,
+                Some(false) => std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(4, 16),
+                None => 4,
+            };
             let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("rustytree-copies-{i}")).start_handler(|_| sys::lower_priority()).build();
             if let Ok(pool) = pool {
                 let found = pool.install(|| find(&tree, folder, min, whose, crate::parts::is_part, keep, &c, &p, &memory));
