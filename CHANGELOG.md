@@ -13,6 +13,7 @@ New
 - "Releases page" beside the version in the settings opens the list of newer versions in the browser. RustyTree still never looks for them by itself.
 
 Changed
+- New settings begin with colours by size. Settings saved before stay as they are.
 - The program is about 15% smaller.
 - The question about the download for the preview begins with what is downloaded, and says how much it takes on the disk: about 109 MB.
 - When that download fails because of the network or of GitHub, the message says what happened and what to do, with a button to the page of rustyfiles.

@@ -58,7 +58,7 @@ A bigger file is a bigger tile. Click a tile and the tree opens at that file; do
 tile or a line of a list lights the same thing in the other two. What cannot be seen there is shown by the nearest folder around it; nothing
 is opened or scrolled for it.
 
-Tiles are coloured by depth (at the start), by file type, by size (green to red) or by how much of its folder a file takes. Files of 1% of the
+Tiles are coloured by size (at the start, green to red), by file type, by how much of its folder a file takes or by depth. Files of 1% of the
 scan or more have a frame, which can be switched off. Small files can be drawn one by one or as one tile.
 
 ![The map coloured by file type: videos red, pictures purple](pictures/map.png)

@@ -151,7 +151,7 @@ impl Default for Settings {
             sort: Column::Size,
             descending: true,
             by: By::Size,
-            paint: Paint::Level,
+            paint: Paint::Size,
             small_files: Small::Auto,
             flat: false,
             names: true,
@@ -304,11 +304,19 @@ mod tests {
     #[test]
     fn a_new_window_shows_folders_coloured_by_size_and_a_saved_choice_stays() {
         let s = Settings::default();
-        assert!(s.by == By::Size && s.paint == Paint::Level && !s.flat);
-        assert_eq!(Settings::parse(r#"{"paint":"Size"}"#).unwrap().paint, Paint::Size);
+        assert!(s.by == By::Size && s.paint == Paint::Size && !s.flat);
+        // (somebody who saved nothing about the colours)
+        assert_eq!(Settings::parse(r#"{"depth":7}"#).unwrap().paint, Paint::Size);
+        // (all the choices are written down with the first save: a map that was coloured by depth stays so)
+        assert_eq!(Settings::parse(r#"{"version":"2612.31.1","paint":"Level","depth":7}"#).unwrap().paint, Paint::Level);
+        for p in [Paint::Kind, Paint::Size, Paint::Share, Paint::Level] {
+            let text = serde_json::to_string_pretty(&Settings { paint: p, ..Default::default() }).unwrap();
+            assert!(text.contains("\"paint\""));
+            assert_eq!(Settings::parse(&text).unwrap().paint, p);
+        }
         assert_eq!(Settings::parse(r#"{"paint":"Kind"}"#).unwrap().paint, Paint::Kind);
         let s = Settings::parse(r#"{"paint":"Moon","depth":7}"#).unwrap();
-        assert_eq!((s.paint, s.depth, s.small_files), (Paint::Level, 7, Small::Auto));
+        assert_eq!((s.paint, s.depth, s.small_files), (Paint::Size, 7, Small::Auto));
         // (the corners of a file from before are kept when they are not what they all were)
         assert_eq!([r#"{"round":4}"#, r#"{"round":7}"#, r#"{"round":4,"copies_last":false}"#].map(|t| Settings::parse(t).unwrap().round), [0., 7., 4.]);
     }
