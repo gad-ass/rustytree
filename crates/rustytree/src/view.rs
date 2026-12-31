@@ -24,6 +24,7 @@ use rustytree_scan::watch::Watch;
 use rustytree_scan::{Filter, Kind, Method, NodeId, Options, Outcome, Scan, State, Tree};
 
 use crate::age::Age;
+use crate::aim::{Aim, Means};
 use crate::ask::{self, Card, List, Said, Tone};
 use crate::basket::{self, Basket};
 use crate::beside::{self, Spot};
@@ -2192,23 +2193,21 @@ impl View {
         let since = std::time::Instant::now();
         self.space_hold = Some(since);
         let me = hwnd(window);
-        let mut on = (self.pointed(), since);
+        let mut aim = Aim::new(self.pointed(), since);
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(Duration::from_millis(40)).await;
+                cx.background_executor().timer(Duration::from_millis(20)).await;
                 let goes_on = this.update(cx, |v, cx| {
                     if v.space_hold == Some(since) && win::is_space_up_elsewhere(me) {
                         v.space_let_go(cx);
                     }
-                    // (held, it goes along with the pointer; not to all that a quick move passes over)
-                    let now = v.pointed();
-                    if now != on.0 {
-                        on = (now, std::time::Instant::now());
-                    }
-                    let rests = on.1 > since && on.1.elapsed() >= Duration::from_millis(150);
-                    if v.space_hold == Some(since) && rests && (v.peek || !v.by_keys) && now.is_some() && v.looked_at != now {
-                        v.looked_at = now;
-                        cx.notify();
+                    // (held, it goes along with the pointer; not to all that is passed over, nor on the way into the preview)
+                    match aim.means(std::time::Instant::now(), win::pointer(), v.pointed(), &v.preview.places(), v.scale) {
+                        Means::Show(n) if v.space_hold == Some(since) && (v.peek || !v.by_keys) && v.looked_at != Some(n) => {
+                            v.looked_at = Some(n);
+                            cx.notify();
+                        }
+                        _ => {}
                     }
                     v.space_hold == Some(since)
                 });
