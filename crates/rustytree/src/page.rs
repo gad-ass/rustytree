@@ -17,13 +17,30 @@ fn registration() -> Option<PathBuf> {
     Some(addon.parent()?.join("disk-usage-v1.json"))
 }
 
-fn selected(file: &std::path::Path) -> bool {
-    let Some(value) = std::fs::read(file).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()) else { return false };
-    value["id"] == "rustytree" && value["version"] == VERSION
+fn read(file: &std::path::Path) -> Option<serde_json::Value> {
+    serde_json::from_slice(&std::fs::read(file).ok()?).ok()
 }
 
+fn selected(file: &std::path::Path) -> bool {
+    read(file).is_some_and(|v| v["id"] == "rustytree" && v["version"] == VERSION)
+}
+
+/// Whether the switch is on; `None` where there is none to show. Reads files: not on the window's thread.
 pub fn state() -> Option<bool> {
-    registration().map(|file| selected(&file))
+    let file = registration()?;
+    if let Err(e) = follow_update(&file) {
+        eprintln!("the disk usage tab stays with the version before: {e}");
+    }
+    Some(selected(&file))
+}
+
+/// rustyfiles only takes the exact version the file names, so after an update the choice was gone without a word. The new version
+/// takes it over at its first start. It never makes a choice where there was none, and leaves another add-on's alone.
+fn follow_update(file: &std::path::Path) -> io::Result<()> {
+    let ours = read(file).is_some_and(|v| v["id"] == "rustytree" && v["version"].is_string() && v["version"] != VERSION);
+    // (an old version whose window was still open during the update must not take it back)
+    let installed = file.with_file_name("rustytree").join("installed.json");
+    if ours && read(&installed).is_some_and(|v| v["version"] == VERSION) { change(file, true) } else { Ok(()) }
 }
 
 pub fn enable(on: bool) -> io::Result<()> {
@@ -129,6 +146,31 @@ mod tests {
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
         std::fs::remove_file(file).unwrap();
+    }
+
+    #[test]
+    fn an_update_keeps_the_choice_and_makes_none() {
+        let dir = std::env::temp_dir().join(format!("rustytree-test-update-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("rustytree")).unwrap();
+        let (file, installed) = (dir.join("disk-usage-v1.json"), dir.join("rustytree").join("installed.json"));
+        let version = |v: &str| std::fs::write(&installed, serde_json::json!({"version": v, "exe": "rustytree.exe"}).to_string()).unwrap();
+        version(VERSION);
+        follow_update(&file).unwrap();
+        assert!(!file.exists());
+        for other in [r#"{"id":"other","version":"1"}"#, r#"{"id":"rustytree"}"#, "invalid"] {
+            std::fs::write(&file, other).unwrap();
+            follow_update(&file).unwrap();
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), other);
+        }
+        let before = r#"{"id":"rustytree","version":"0"}"#;
+        std::fs::write(&file, before).unwrap();
+        version("999999.1.1");
+        follow_update(&file).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+        version(VERSION);
+        follow_update(&file).unwrap();
+        assert!(selected(&file));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -78,7 +78,7 @@ In a version of rustyfiles that supports add-on tabs, open the installed RustyTr
 
 ![Settings on the welcome screen with Show disk usage in a RustyTree tab turned on](docs/pictures/disk-usage-tab.png)
 
-Turn the switch off to use the built-in view for new scans. After updating RustyTree, turn it on again for the new version.
+Turn the switch off to use the built-in view for new scans. After an update of RustyTree, rustyfiles shows its built-in view until you have opened the new RustyTree once; the switch stays on.
 
 ## Not checked yet
 
