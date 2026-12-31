@@ -784,15 +784,15 @@ fn move_by(list: &[(Group, HashSet<NodeId>)], m: &Moving, fits: impl Fn(&Copy) -
 /// Moves the marked files to the Recycle Bin. Not on the interface thread.
 pub fn move_marked(tree: &Tree, list: &[(Group, HashSet<NodeId>)], m: &Moving) -> Moved {
     // (a bin with room for a part of a sequence only would take that part: it is asked for all of them first)
+    let run = std::cell::RefCell::new(recycle::Run::default());
     let fits = |c: &Copy| {
         // (the search for copies read them later than the scan: `same` compares them with that)
         let all: Vec<_> = c.frames.iter().map(|f| Asked::by_id(tree, f.node)).collect();
-        recycle::check_all(&all).map(|_| ()).map_err(|(i, no)| (c.frames.get(i).map_or(c.node, |f| f.node), no))
+        run.borrow_mut().check_all(&all).map(|_| ()).map_err(|(i, no)| (c.frames.get(i).map_or(c.node, |f| f.node), no))
     };
     move_by(list, m, fits, |size, c| dupes::is_unchanged(tree, size, c), |size, c| {
         // (the scan's own id, as for a single file: where it has none nothing is deleted)
-        let now = recycle::check(&tree.path(c.node), tree.file_id(c.node), false)?;
-        if (now.id, now.size) != (c.id, size) { Err(No::Changed) } else { recycle::recycle(&now) }
+        run.borrow_mut().recycle_file(&tree.path(c.node), tree.file_id(c.node), c.id, size)
     })
 }
 
@@ -825,7 +825,8 @@ fn each_with(list: &[(NodeId, Checked)], m: &Moving, send: impl Fn(usize, &Check
 
 /// Moves these files to the Recycle Bin. Not on the interface thread.
 pub fn move_each(list: &[(NodeId, Checked)], m: &Moving) -> Moved {
-    each_with(list, m, |_, c| recycle::recycle(c))
+    let run = std::cell::RefCell::new(recycle::Run::default());
+    each_with(list, m, |_, c| run.borrow_mut().recycle(c))
 }
 
 /// What of a group stays when one of its versions goes: of each version all its files, or its folder. Every version that goes has an
@@ -838,8 +839,8 @@ type Seen = std::cell::Cell<Option<(usize, usize)>>;
 /// The same for older versions: `stay` has, for each entry, the versions beside it that are not marked. One of them has to be there, whole
 /// and as it was scanned, or the entry stays too.
 pub fn move_older(list: &[(NodeId, Checked)], stay: &[Stays], m: &Moving) -> Moved {
-    let seen = Seen::default();
-    each_with(list, m, |i, c| older_goes(stay.get(i), c, &seen, recycle::recycle))
+    let (seen, run) = (Seen::default(), std::cell::RefCell::new(recycle::Run::default()));
+    each_with(list, m, |i, c| older_goes(stay.get(i), c, &seen, |c| run.borrow_mut().recycle(c)))
 }
 
 fn older_goes(stay: Option<&Stays>, c: &Checked, seen: &Seen, send: impl Fn(&Checked) -> Result<(), No>) -> Result<(), No> {
