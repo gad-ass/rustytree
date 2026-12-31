@@ -27,7 +27,12 @@ use crate::tree::{FileId, NodeId, Totals, Tree};
 
 /// What the second step reads at each end of a file.
 const EDGE: u64 = 64 << 10;
+/// What all readers together keep in memory, and the most for one. (Of less at a time an SSD gives a large file more slowly.)
+const BUFFERS: u64 = 6 << 20;
 const BUFFER: u64 = 1 << 20;
+/// A larger file is read whole in parts of this size, several of them at once where the drive bears it: Windows' SHA-256 of one stream is
+/// slower than an SSD. (Small in the tests, so that they have files of many parts.)
+const PART: u64 = if cfg!(test) { 96 << 10 } else { 32 << 20 };
 
 type Print = [u8; 32];
 
@@ -267,12 +272,13 @@ struct Search<'a> {
 impl Search<'_> {
     /// Reads on from where the file stands. `None`: stopped, or it ended early.
     fn read(&self, f: &mut File, h: &mut sys::Sha, mut left: u64) -> Option<()> {
-        let mut buffer = vec![0u8; left.min(BUFFER) as usize];
+        let most = BUFFER.min(BUFFERS / rayon::current_num_threads() as u64);
+        let mut buffer = vec![0u8; left.min(most) as usize];
         while left > 0 {
             if self.cancel.load(Relaxed) {
                 return None;
             }
-            let want = left.min(BUFFER) as usize;
+            let want = left.min(most) as usize;
             let n = f.read(&mut buffer[..want]).ok().filter(|&n| n > 0)?;
             h.add(&buffer[..n])?;
             left -= n as u64;
@@ -311,17 +317,33 @@ impl Search<'_> {
         Some(seen)
     }
 
-    /// The whole content's print of a file that is still the one whose edges were read, before this and after it.
+    /// The whole content's print of a file that is still the one whose edges were read, before this and after it. That of a file of
+    /// several parts is the print of all their prints: it says as much, and is only compared with those of files of the same size.
     fn whole(&self, s: &Seen) -> Option<Print> {
         if let Some(p) = self.memory.whole(s) {
             self.progress.bytes.fetch_add(s.size, Relaxed);
             return Some(p);
         }
         let same = |f: &File| sys::known(f).is_some_and(|k| (k.id, k.size, k.written) == (s.copy.id, s.size, s.copy.written));
-        let mut f = sys::open_file(&self.tree.path(s.copy.node), true).filter(same)?;
-        let mut h = sys::Sha::new()?;
-        self.read(&mut f, &mut h, s.size)?;
-        let print = if same(&f) { h.end() } else { None }?;
+        let path = self.tree.path(s.copy.node);
+        let part = |i: u32| {
+            let at = i as u64 * PART;
+            // (opened for each part: two readers of one open file would wait for each other)
+            let mut f = sys::open_file(&path, true).filter(&same)?;
+            f.seek(SeekFrom::Start(at)).ok()?;
+            let mut h = sys::Sha::new()?;
+            self.read(&mut f, &mut h, PART.min(s.size - at))?;
+            if same(&f) { h.end() } else { None }
+        };
+        let print = match u32::try_from(s.size.div_ceil(PART)).ok()? {
+            0 | 1 => part(0)?,
+            n => {
+                let all: Vec<Print> = (0..n).into_par_iter().with_max_len(1).map(part).collect::<Option<_>>()?;
+                let mut h = sys::Sha::new()?;
+                h.add(all.as_flattened())?;
+                h.end()?
+            }
+        };
         self.memory.keep(s, Some(print));
         Some(print)
     }
@@ -479,8 +501,13 @@ impl Running {
         let (progress, cancel, result) = (Arc::<Progress>::default(), Arc::<AtomicBool>::default(), Arc::<Mutex<Option<Found>>>::default());
         let (p, c, r) = (progress.clone(), cancel.clone(), result.clone());
         let thread = std::thread::Builder::new().name("rustytree-copies".into()).spawn(move || {
-            // (a disk that turns has one head: more readers would only make it jump)
-            let threads = if sys::has_heads(tree.root()) { 1 } else { 4 };
+            // (A disk that turns has one head: more readers would only make it jump. One without heads answers many at once, and most of a
+            // search is waiting for small reads. A drive that does not say, one in the network say, may be either.)
+            let threads = match sys::has_heads(tree.root()) {
+                Some(true) => 1,
+                Some(false) => std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(4, 16),
+                None => 4,
+            };
             let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("rustytree-copies-{i}")).start_handler(|_| sys::lower_priority()).build();
             if let Ok(pool) = pool {
                 let found = pool.install(|| find(&tree, folder, min, whose, crate::parts::is_part, keep, &c, &p, &memory));
@@ -665,6 +692,109 @@ mod tests {
         let f = search(&t, 0, 1, |_| false);
         let loose = f.groups.iter().find(|g| g.files.iter().any(|c| t.name(c.node) == "test.vdb")).unwrap();
         assert!(loose.files.len() == 5 && loose.files.iter().all(|c| c.stays() == (t.name(c.node) != "test.vdb")));
+    }
+
+    /// Read in parts, a file has to be the same in each of them, also where one ends and the next begins.
+    #[test]
+    fn one_other_byte_in_any_part_of_a_large_file_is_seen() {
+        let d = Temp::new("parts of a file");
+        let big = noise(5 * PART as usize + 77);
+        d.file("a", &big);
+        d.file("b", &big);
+        let p = PART as usize;
+        for at in [EDGE as usize, p - 1, p, 2 * p, 3 * p + 5, 5 * p - 1, big.len() - EDGE as usize - 1] {
+            let mut other = big.clone();
+            other[at] ^= 0x80;
+            d.file(&format!("other at {at}"), &other);
+        }
+        // the same parts in another order
+        let mut turned = big.clone();
+        (0..p).for_each(|i| turned.swap(p + i, 2 * p + i));
+        d.file("turned", &turned);
+        let t = d.scan();
+        let pr = Progress::default();
+        let f = find(&t, 0, 1, Whose::Own, |_| false, |_| false, &AtomicBool::new(false), &pr, &Memory::default());
+        assert_eq!((names(&t, &f), f.skipped), (vec![vec!["a".to_string(), "b".into()]], 0));
+        // (one differs in its last 64 KB; every byte of the other nine was read, and counted once)
+        assert_eq!((pr.bytes(), pr.files()), ((9 * big.len() as u64, 9 * big.len() as u64), (9, 9)));
+    }
+
+    #[test]
+    fn a_file_written_to_between_the_two_readings_has_no_print() {
+        let d = Temp::new("between");
+        let big = noise(3 * PART as usize);
+        let p = d.file("a", &big);
+        d.file("b", &big);
+        let t = d.scan();
+        let (cancel, progress, memory) = (AtomicBool::new(false), Progress::default(), Memory::default());
+        let s = Search { tree: &t, cancel: &cancel, progress: &progress, memory: &memory, skipped: AtomicU32::new(0), whose: Whose::Own, in_run: HashSet::new() };
+        let seen = s.edges(t.find(&p).unwrap(), big.len() as u64, false).unwrap();
+        assert!(s.whole(&seen).is_some());
+        let other = Memory::default();
+        let s = Search { memory: &other, ..s };
+        let mut now = big.clone();
+        now[big.len() / 2] ^= 1;
+        fs::write(&p, &now).unwrap();
+        fs::File::options().write(true).open(&p).unwrap().set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(5)).unwrap();
+        assert!(s.whole(&seen).is_none());
+        // and one that nobody may read any more, or that is gone
+        fs::remove_file(&p).unwrap();
+        assert!(s.whole(&seen).is_none());
+        cancel.store(true, Relaxed);
+        assert!(s.whole(&s.edges(t.find(&d.0.join("b")).unwrap(), big.len() as u64, false).unwrap_or(seen)).is_none());
+    }
+
+    /// Holes that Windows keeps no bytes for are zeros like any others.
+    #[test]
+    fn a_file_with_holes_is_the_same_as_one_with_zeros() {
+        use std::os::windows::{fs::FileExt, io::AsRawHandle};
+        let d = Temp::new("holes");
+        let (p, size) = (PART as usize, 6 * PART as usize + 9);
+        let (head, tail) = (noise(70_000), noise(80_000));
+        let mut whole = vec![0; size];
+        whole[..head.len()].copy_from_slice(&head);
+        whole[size - tail.len()..].copy_from_slice(&tail);
+        d.file("full", &whole);
+        whole[3 * p + 11] = 1;
+        d.file("one byte in the middle", &whole);
+        let f = fs::File::create(d.0.join("holes")).unwrap();
+        const FSCTL_SET_SPARSE: u32 = 0x900C4;
+        let ok = unsafe { windows_sys::Win32::System::IO::DeviceIoControl(f.as_raw_handle(), FSCTL_SET_SPARSE, std::ptr::null(), 0, std::ptr::null_mut(), 0, &mut 0, std::ptr::null_mut()) };
+        assert!(ok != 0);
+        f.set_len(size as u64).unwrap();
+        f.seek_write(&head, 0).unwrap();
+        f.seek_write(&tail, (size - tail.len()) as u64).unwrap();
+        drop(f);
+        let t = d.scan();
+        let f = search(&t, 0, 1, |_| false);
+        assert_eq!((names(&t, &f), f.skipped), (vec![vec!["full".to_string(), "holes".into()]], 0));
+    }
+
+    #[test]
+    fn copies_at_the_end_of_a_long_path_are_found() {
+        let d = Temp::new("long");
+        let mut far = PathBuf::from(format!(r"\\?\{}", d.0.display()));
+        (0..6).for_each(|i| far.push(format!("{i}{}", "a long name ".repeat(6).trim_end())));
+        fs::create_dir_all(&far).unwrap();
+        assert!(far.as_os_str().len() > 400);
+        let big = noise(2 * PART as usize);
+        fs::write(far.join("one.bin"), &big).unwrap();
+        d.file("two.bin", &big);
+        let t = d.scan();
+        assert_eq!(names(&t, &search(&t, 0, 1, |_| false)), [["one.bin", "two.bin"]]);
+        fs::remove_dir_all(far.ancestors().nth(5).unwrap()).unwrap();
+    }
+
+    /// Somebody else has it open and lets nobody read it.
+    #[test]
+    fn what_may_not_be_read_is_counted_and_no_copy() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = Temp::new("shut");
+        let paths: Vec<_> = ["a", "b", "c"].iter().map(|n| d.file(n, b"the same in all three")).collect();
+        let t = d.scan();
+        let _held = fs::File::options().read(true).write(true).share_mode(0).open(&paths[1]).unwrap();
+        let f = search(&t, 0, 1, |_| false);
+        assert_eq!((names(&t, &f), f.skipped), (vec![vec!["a".to_string(), "c".into()]], 1));
     }
 
     #[test]
