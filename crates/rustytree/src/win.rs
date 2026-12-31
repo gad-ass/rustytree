@@ -1,6 +1,6 @@
 //! What is asked of Windows: the drives, the menu entry, opening things. (The Recycle Bin: recycle.rs.)
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
@@ -344,26 +344,38 @@ fn first_that(started_by: Option<PathBuf>, portable: Option<PathBuf>, installed:
 }
 
 /// What another program is given to show an entry: itself, or the nearest folder around it whose path names nothing else. Windows cuts a
-/// dot or a space at the end of a name, so `Studio Inc.` handed over would open its neighbour `Studio Inc`. The flag: is it a folder?
-fn to_show(p: &Path, dir: bool) -> (&Path, bool) {
+/// dot or a space at the end of a name, so `Studio Inc.` handed over would open its neighbour `Studio Inc`. The flag: is it to be selected in
+/// the folder around it, or is this a folder to open? (A drive lies in none.)
+fn to_show(p: &Path) -> (&Path, bool) {
     let odd = crate::recycle::odd_name;
-    if !odd(p) { (p, dir) } else { (p.ancestors().find(|a| !odd(a)).unwrap_or(p), true) }
+    if !odd(p) { (p, p.parent().is_some()) } else { (p.ancestors().find(|a| !odd(a)).unwrap_or(p), false) }
 }
 
-/// Shows the entry where it lies: in rustyfiles when there is one, else in Explorer.
-pub fn show(p: &Path, dir: bool) {
+/// The same as the one argument rustyfiles takes. (It reads Explorer's `/select,` itself, and hands it to its window that is open.)
+fn for_rustyfiles(p: &Path, select: bool) -> OsString {
+    let mut a = OsString::from(if select { "/select," } else { "" });
+    a.push(p);
+    a
+}
+
+/// And as Explorer's whole command line, where only the path stands in quotes.
+fn for_explorer(p: &Path, select: bool) -> String {
+    format!("{}{}", if select { "/select," } else { "" }, quoted(p))
+}
+
+/// Shows the entry where it lies, selected in the folder around it: in rustyfiles when there is one, else in Explorer.
+pub fn show(p: &Path) {
     // (a program started from here would have this one's rights)
     if is_admin() {
         return;
     }
-    let (p, dir) = to_show(p, dir);
-    let folder = if dir { p } else { p.parent().unwrap_or(p) };
+    let (p, select) = to_show(p);
     match rustyfiles(|_| true) {
-        Some(r) => _ = std::process::Command::new(r).arg(folder).spawn(),
+        Some(r) => _ = std::process::Command::new(r).arg(for_rustyfiles(p, select)).spawn(),
         None => {
             let Some(windows) = std::env::var_os("SystemRoot") else { return };
             let explorer = Path::new(&windows).join("explorer.exe");
-            _ = shell("open", explorer.as_os_str(), &if dir { quoted(p) } else { format!("/select,{}", quoted(p)) });
+            _ = shell("open", explorer.as_os_str(), &for_explorer(p, select));
         }
     }
 }
@@ -608,13 +620,29 @@ mod tests {
 
     #[test]
     fn a_name_with_a_dot_at_its_end_never_opens_its_neighbour() {
-        let at = |p: &'static str, dir| to_show(Path::new(p), dir);
-        assert_eq!(at(r"D:\Work\Studio Inc", true), (Path::new(r"D:\Work\Studio Inc"), true));
-        assert_eq!(at(r"D:\Work\a.txt", false), (Path::new(r"D:\Work\a.txt"), false));
-        for (p, dir) in [(r"D:\Work\Studio Inc.", true), (r"D:\Work\Studio Inc ", true), (r"D:\Work\Studio Inc.\sub\a.txt", false), (r"D:\Work\note.", false)] {
-            assert_eq!(at(p, dir), (Path::new(r"D:\Work"), true), "{p}");
+        let at = |p: &'static str| to_show(Path::new(p));
+        assert_eq!(at(r"D:\Work\Studio Inc"), (Path::new(r"D:\Work\Studio Inc"), true));
+        // (the folder is opened and nothing in it is selected: that would be something else)
+        for p in [r"D:\Work\Studio Inc.", r"D:\Work\Studio Inc ", r"D:\Work\Studio Inc.\sub\a.txt", r"D:\Work\note."] {
+            assert_eq!(at(p), (Path::new(r"D:\Work"), false), "{p}");
         }
-        assert_eq!(at(r"D:\Studio Inc.", true), (Path::new(r"D:\"), true));
+        assert_eq!(at(r"D:\Studio Inc."), (Path::new(r"D:\"), false));
+    }
+
+    #[test]
+    fn an_entry_is_shown_selected_in_its_folder_and_a_drive_opened() {
+        // the command line as Windows gets it, and what a program reads out of it
+        let line = |p: &str| {
+            let (p, select) = to_show(Path::new(p));
+            (for_rustyfiles(p, select).into_string().unwrap(), for_explorer(p, select))
+        };
+        let both = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(line(r"D:\Work\a b, c.txt"), both(r"/select,D:\Work\a b, c.txt", r#"/select,"D:\Work\a b, c.txt""#));
+        assert_eq!(line(r"D:\Zażółć gęślą\jaźń.mov"), both(r"/select,D:\Zażółć gęślą\jaźń.mov", r#"/select,"D:\Zażółć gęślą\jaźń.mov""#));
+        assert_eq!(line(r"D:\Work\a folder"), both(r"/select,D:\Work\a folder", r#"/select,"D:\Work\a folder""#));
+        assert_eq!(line(r"D:\Work"), both(r"/select,D:\Work", r#"/select,"D:\Work""#));
+        assert_eq!(line("D:\\"), both("D:\\", r#""D:\\""#));
+        assert_eq!(line(r"\\nas\films\a b.mov"), both(r"/select,\\nas\films\a b.mov", r#"/select,"\\nas\films\a b.mov""#));
     }
 
     #[test]

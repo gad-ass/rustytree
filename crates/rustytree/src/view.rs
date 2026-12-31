@@ -2130,7 +2130,7 @@ impl View {
                 }
             }
             Told::Open(p) => if self.preview.shown() == Some(&p) {
-                cx.background_spawn(async move { win::show(&p, false) }).detach();
+                cx.background_spawn(async move { win::show(&p) }).detach();
             },
             Told::NoProgram if self.over.is_none() => {
                 self.preview.end();
@@ -5292,7 +5292,7 @@ impl View {
                 d.child(title(say("Preview (Space)"))).child(div().child(say("The preview uses a copy of rustyfiles that was downloaded for it. To remove it, close RustyTree and delete this folder:")))
                     .child(h_flex().gap(px(8.)).child(div().flex_1().min_w_0().text_color(l.ink2).child(shown)).child(self.button("preview-folder", Some(I::FolderOpen), "", true).tooltip(Self::tip(say("Show in folder"))).on_click(cx.listener(move |_, _, _, cx| {
                         let p = p.clone();
-                        cx.background_spawn(async move { win::show(&p, true) }).detach();
+                        cx.background_spawn(async move { win::show(&p) }).detach();
                     }))))
             })
             .child(h_flex().pt(px(8.)).flex_wrap().justify_between()
@@ -5360,7 +5360,7 @@ impl View {
             .when(!self.admin, |d| d.child(line("m-open", I::FolderOpen, say("Show in folder").into()).on_click(cx.listener(move |v, _, _, cx| {
                 v.over = None;
                 let p = p1.clone();
-                cx.background_spawn(async move { win::show(&p, dir) }).detach();
+                cx.background_spawn(async move { win::show(&p) }).detach();
                 cx.notify();
             }))))
             .child(line("m-copy", I::Copy, say("Copy path").into()).on_click(cx.listener(move |v, _, _, cx| {
@@ -5607,7 +5607,7 @@ impl View {
     fn row_menu(&self, i: usize, cx: &Context<Self>) -> Option<Div> {
         let l = &self.look;
         let ((node, alone), tree) = (self.asked_entry(i)?, self.tree.as_ref()?);
-        let (path, dir) = (tree.path(node), tree.is_dir(node));
+        let path = tree.path(node);
         let line = |id: &'static str, icon: I, name: &'static str| h_flex().id(id).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover)).child(Icon::new(icon).size(self.px(16.)).text_color(l.ink2)).child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(name));
         let (p1, p2) = (path.clone(), path);
         Some(self.panel().p(px(5.)).w(self.px(270.))
@@ -5619,7 +5619,7 @@ impl View {
             }))).child(line("r-open", I::FolderOpen, say("Show in folder")).on_click(cx.listener(move |v, _, _, cx| {
                 v.ask_menu = None;
                 let p = p1.clone();
-                cx.background_spawn(async move { win::show(&p, dir) }).detach();
+                cx.background_spawn(async move { win::show(&p) }).detach();
                 cx.notify();
             }))))
             .child(line("r-copy", I::Copy, say("Copy path")).on_click(cx.listener(move |v, _, _, cx| {
