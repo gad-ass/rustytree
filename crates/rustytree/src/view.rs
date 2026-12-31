@@ -4687,7 +4687,7 @@ impl View {
         // (as many as anybody reads; the sum is that of all)
         let rows = self.basket.items.iter().enumerate().take(300).map(|(i, item)| {
             let path = self.tree.as_ref().map(|t| t.path(item.files[0].0)).map(|p| if item.files.len() > 1 { p.with_file_name(&item.name) } else { p }).unwrap_or_default();
-            h_flex().id(("kept", i)).w_full().flex_shrink_0().h(self.px(30.)).pl(px(10.)).pr(px(4.)).gap(px(10.)).rounded(px(5.)).when(self.lit_row() == Some(i), |d| d.bg(l.hover))
+            h_flex().id(("kept", i)).w_full().flex_shrink_0().h(self.px(30.)).pl(px(10.)).pr(px(4.)).gap(px(10.)).rounded(px(5.)).when(self.lit_ask_row() == Some(i), |d| d.bg(l.hover))
                 .on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at_row(i, *on, cx)))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| v.open_row_menu(i, e.position, cx)))
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(item.name.clone()))
@@ -5197,7 +5197,7 @@ impl View {
         let hands = ask::Hands {
             hover: Rc::new(cx.listener(|v, &(i, on): &(usize, bool), _, cx| v.point_at_row(i, on, cx))),
             menu: Rc::new(cx.listener(|v, &(i, at): &(usize, Point<Pixels>), _, cx| v.open_row_menu(i, at, cx))),
-            lit: self.lit_row(),
+            lit: self.lit_ask_row(),
         };
         let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), Some((Box::new(yes), Box::new(no))), Some(hands));
         Some(if self.moves() { card.with_animation("ask-in", ask::enter(), |d, t| d.opacity(t).mt(px(10. * (1. - t)))).into_any_element() } else { card.into_any_element() })
@@ -5229,7 +5229,7 @@ impl View {
     }
 
     /// The row that Space means. (Its ground is not left to the pointer: that one is taken for away after a key, until it moves.)
-    fn lit_row(&self) -> Option<usize> {
+    fn lit_ask_row(&self) -> Option<usize> {
         self.ask_menu.map(|m| m.0).or(self.ask_row)
     }
 
