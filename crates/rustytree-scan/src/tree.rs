@@ -95,7 +95,7 @@ pub enum State {
 }
 
 impl State {
-    fn from_u8(v: u8) -> Option<State> {
+    pub(crate) fn from_u8(v: u8) -> Option<State> {
         [State::Waiting, State::Listed, State::Denied, State::Failed, State::Offline].into_iter().find(|s| *s as u8 == v)
     }
 }
@@ -271,6 +271,27 @@ impl Tree {
         dir.count.store(entries.len() as u32, Relaxed);
         dir.state.store(state as u8, Release);
         Some(First { nodes: first, dirs: next - folders })
+    }
+
+    /// An entry as it was put in, without who it is on the disk.
+    pub(crate) fn entry(&self, id: NodeId) -> Entry {
+        let n = self.nodes.at(id);
+        let sized = !self.is_dir(id);
+        Entry {
+            size: if sized { n.size.load(Relaxed) } else { 0 },
+            alloc: if sized { n.alloc.load(Relaxed) } else { 0 },
+            mtime: n.mtime.load(Relaxed),
+            flags: n.flags.load(Relaxed),
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn node_of_place(&self, place: u32) -> NodeId {
+        self.dirs.at(place).node.load(Relaxed)
+    }
+
+    pub(crate) fn state_of_place(&self, place: u32) -> Option<State> {
+        State::from_u8(self.dirs.at(place).state.load(Acquire))
     }
 
     /// The path of the folder at `place`.
