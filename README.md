@@ -22,17 +22,19 @@ In rustyfiles: Settings → Add-ons → RustyTree → Install.
 
 **Map and tree.** Click a tile and the tree opens at that file. Double-click a folder to see it alone.
 
-**Colours.** At the start the map is coloured by size. File type, share of the folder and depth are the other choices.
+**Colours.** At the start the map is coloured by size. You can also colour it by file type, share of the folder, depth or age: new files are blue, old ones red. "Sleeping folders" shows where no file changed for half a year.
 
 ![The map coloured by file type: videos red, pictures purple, archives orange, documents green, code light blue, programs blue](docs/pictures/map.png)
 
 **Filter.** Type `kind:video`, `size:>1gb`, `*.zip` or part of a name, and only what matches is shown and counted.
 
-**Preview.** Point at a file and press Space. Hold Space and move the pointer to look through several.
+**Preview.** Point at a file and press Space. Hold Space and move the pointer to look through several. The preview stays while you move to it, so you can reach the timeline of a film.
 
 ![Space is held and the pointer moves down a list of pictures and a film: the preview follows it](docs/pictures/preview.gif)
 
-**Clean up.** It lists older versions (`cut_v1`, `cut_v2`, `cut_v3`) and files with the same content. Nothing is marked until you mark it. RustyTree cannot know whether a project still uses an older file, so check before you delete.
+**Clean up.** It lists older versions (`cut_v1`, `cut_v2`, `cut_v3`) and files with the same content. The map shows older versions that could go in orange. Of the copies, the one that stays is blue and the spare ones are red.
+
+You can search the list and mark only what was found. "Never mark in ..." in the right-click menu keeps the mark buttons away from a folder. Nothing is marked until you mark it. RustyTree cannot know whether a project still uses an older file, so check before you delete.
 
 ![Seven versions of one file in the list; the map shows where they are, and the tree is open at the chosen one](docs/pictures/older-versions.png)
 
@@ -55,6 +57,9 @@ rustyfiles also has a Disk usage page of its own. If that is enough for you, you
 ## Deleting and the network
 
 - Files and folders go to the Recycle Bin, after a question. You can also empty the bin from RustyTree, after another question; that cannot be undone.
+- While files move, a line at the top shows how far it is. You can scan another folder and add more to the queue; "Show" leads back to the list.
+- Up to 50 files go in one step, and each is still checked right before its turn. In a trial with an ordinary folder in the place of the bin, 400 small files took 2.5 seconds.
+- If a file is also in OneDrive, Dropbox, Google Drive or another cloud that RustyTree knows, the question says that it is deleted there too. You can add other cloud folders in the settings.
 - RustyTree refuses, and says why, when the bin has no room, on network drives and memory sticks, and for Windows' own folders.
 - In "Clean up" at least one version, or one copy, always stays.
 - It uses the network only to download the preview, after you say yes.
@@ -66,7 +71,8 @@ Where it keeps its settings and how to remove everything: [What it changes on yo
 - Windows 10, and Windows on ARM.
 - Deleting on a real network drive or memory stick.
 - The fast scan of a whole drive, which asks for administrator rights. The usual scan does not need them.
-- Moving older versions or a whole numbered sequence to the real Recycle Bin, and emptying it. This was only tried with a pretended bin; a single file was really moved.
+- Moving a long list to the real Recycle Bin. We started with 50 small files and stopped after 10; all 10 came back unchanged. The author has also moved older versions there.
+- Moving a whole numbered sequence to the real bin, and emptying it. Both were only tried with a pretended bin.
 - The translations. RustyTree has 49 languages, but more than half of the texts were translated by machine and no speaker has read them.
 
 [The full list](docs/not-checked.md). If something looks wrong, please [open an issue](https://github.com/gad-ass/rustytree/issues) and say which Windows you have.
