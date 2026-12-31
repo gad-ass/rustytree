@@ -14,7 +14,7 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::ptr::{null, null_mut};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
@@ -34,6 +34,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, EnumWindows, GetForegroundWindow, GetWindowThreadProcessId, HWND_NOTOPMOST, HWND_TOPMOST, IsIconic, IsWindowVisible, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
 };
 
+use crate::beside::{self, Spot};
 use crate::recycle;
 
 /// The first rustyfiles whose own program is the preview too.
@@ -85,14 +86,18 @@ pub struct Preview {
     opened: bool,
 }
 
-/// What the window and the preview's thread both know.
-struct Shared {
+/// What the window and the preview's threads know.
+pub struct Shared {
     /// Our window.
     me: isize,
     /// The preview's process, 0 for none: nobody else is listened to.
-    pid: AtomicU32,
+    pub pid: AtomicU32,
     /// Its settings say that a Space held for a while closes it when it is let go.
     hold_closes: AtomicBool,
+    /// Where the window that comes next is to lie; `None`: where the preview puts it.
+    pub spot: Mutex<Option<Spot>>,
+    /// Where somebody has put it, until this window is closed.
+    pub own: Mutex<Option<beside::Box>>,
 }
 
 impl Shared {
@@ -146,7 +151,7 @@ impl Preview {
     pub fn new(me: isize) -> (Preview, UnboundedReceiver<Told>) {
         let (ask, asked) = channel();
         let (tell, told) = unbounded();
-        let shared = Arc::new(Shared { me, pid: AtomicU32::new(0), hold_closes: AtomicBool::new(true) });
+        let shared = Arc::new(Shared { me, pid: AtomicU32::new(0), hold_closes: AtomicBool::new(true), spot: Mutex::new(None), own: Mutex::new(None) });
         let ours = shared.clone();
         std::thread::spawn(move || {
             // (nothing is started or opened before Space is pressed for the first time)
@@ -161,15 +166,25 @@ impl Preview {
         self.shown.as_deref()
     }
 
-    /// Space was pressed on this entry. With the preview open it closes, whoever has the keyboard.
-    pub fn space(&mut self, p: PathBuf) {
+    /// The window it lies over.
+    pub fn over(&self) -> isize {
+        self.shared.me
+    }
+
+    /// Space was pressed on this entry. With the preview open it closes, whoever has the keyboard. A new one opens at `spot`.
+    pub fn space(&mut self, p: PathBuf, spot: Option<Spot>) {
         if self.shown.is_some() {
             let all = self.shared.windows();
             if all.is_empty() || all.iter().any(|w| unsafe { IsIconic(w.0) } == 0) {
                 return self.close();
             }
         }
-        let _ = self.ask.send(if self.shown.is_some() { Do::Toggle(p.clone()) } else { Do::Show(p.clone()) });
+        let _ = self.ask.send(if self.shown.is_some() {
+            Do::Toggle(p.clone())
+        } else {
+            *self.shared.spot.lock().unwrap() = spot;
+            Do::Show(p.clone())
+        });
         (self.shown, self.opened) = (Some(p), true);
     }
 
@@ -313,6 +328,7 @@ impl Worker {
             Ok(c) => {
                 unsafe { AssignProcessToJobObject(self.job, c.as_raw_handle() as HANDLE) };
                 self.shared.pid.store(c.id(), SeqCst);
+                beside::look_after(self.shared.clone(), c.id());
                 stay_over(self.shared.clone(), c.id());
                 unsafe { AllowSetForegroundWindow(c.id()) };
                 self.running = Some((c, pipe(&format!("directlook-{name}"), data.as_deref())));

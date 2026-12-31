@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{Animation, AnyElement, App, MouseButton, Point, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, FontWeight, GlobalElementId, Hsla, InspectorElementId, LayoutId, Pixels, SharedString, Size,
+use gpui::{Animation, AnyElement, App, MouseButton, Point, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, FontWeight, GlobalElementId, HoverListenerMode, Hsla, InspectorElementId, LayoutId, Pixels, SharedString, Size,
     UniformListScrollHandle, Window, div, px, uniform_list};
 use rf_ui::scrollbar::{Scrollbar, ScrollbarMode};
 use rf_ui::tokens::{motion, radius};
@@ -65,6 +65,7 @@ pub struct Row {
 /// What the rows tell the window: the pointer comes to one or leaves it, and a right click on one.
 #[derive(Clone)]
 pub struct Hands {
+    pub mode: HoverListenerMode,
     pub hover: Rc<dyn Fn(&(usize, bool), &mut Window, &mut App)>,
     pub menu: Rc<dyn Fn(&(usize, Point<Pixels>), &mut Window, &mut App)>,
     /// The one under the pointer, or whose menu is open.
@@ -145,7 +146,7 @@ impl List {
             .when(scrolls, |d| d.pr(px(16. + ROW_PAD)))
             .when_some(hands.filter(|_| r.node.is_some()).cloned(), |d, h| {
                 let (ground, menu) = (l.hover, h.menu);
-                d.when(h.lit == Some(i), |d| d.bg(ground)).on_hover(move |on, window, cx| (h.hover)(&(i, *on), window, cx))
+                d.when(h.lit == Some(i), |d| d.bg(ground)).hover_listener_mode(h.mode).on_hover(move |on, window, cx| (h.hover)(&(i, *on), window, cx))
                     .on_mouse_down(MouseButton::Right, move |e, window, cx| menu(&(i, e.position), window, cx))
             })
             .child(Icon::new(r.icon).size(size(16.)).text_color(l.ink2))
