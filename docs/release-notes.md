@@ -1,23 +1,22 @@
-"Clean up" says more clearly what is safe, and every question shows the whole list of what goes.
+RustyTree now remembers its scans and shows what has grown since, and the first screen shows all your drives.
+
+**What changed since the last scan**
+- **A tab "Changes"** lists what is new, larger, smaller or gone, the largest change first. The map colours it, the tree has a column for it, and the line at the bottom says how much it is in all.
+- **You choose the scan to compare with.** The last five of each folder are kept, 500 MB at most for all together.
+- They stay on this computer. A switch in the settings turns this off, and a button there forgets them. The window with administrator rights remembers nothing.
+
+**The first screen**
+- **All your drives by size,** with what is used and free. Click one to scan it. A drive that is slow to answer no longer holds up the others.
+
+**In a tab of rustyfiles**
+- The disk usage button of a drive on Home can open RustyTree in a tab, in a rustyfiles whose tabs can show add-ons. It is off until you turn it on in the settings. Made by Youssef Ayman (@ELJoOker2004).
 
 **Before something goes to the Recycle Bin**
-- **The whole list.** The questions show everything that goes, with its size, and a long list scrolls. They look like the ones of rustyfiles now.
-- **A stronger warning for your main folders.** When a whole Desktop, Documents, Downloads, Pictures, Videos, Music or OneDrive folder would go, the question says so in red.
-- **Changed since the scan? Then it stays.** Older versions, single files and what was collected are checked once more before the move, and the version that is to stay has to be there whole.
-- **A wrong target is gone.** A click on a group in "Older versions" chose its newest version for the Delete key. Now it chooses nothing, and the question says when something is the newest version. Enter presses "Cancel".
+- **Look at what a question lists:** Space shows the row under the pointer, and a right click has a menu.
+- **"Remove from the list"** leaves one thing out without starting again.
 
-**Clean up**
-- **"Safe to mark" and "Check first"** are a switch at the top of "Older versions". What to check is sorted by the reason.
-- **The button that moves what is marked** has a fixed place, and the buttons of the duplicates say that they only mark.
-- **Too much for the bin?** The message says how much too much, and your marks stay.
-
-**The map and the lists**
-- **A click on a line in "File types"** shows only the files of that type; a second click shows all again.
-- Large files have a frame that can be seen in the light theme, and something very small that is lit has a second, larger one.
-- In a low window the list of "Clean up" stays and the map goes.
+**Also**
+- The program is about 15% smaller.
+- Without rustyfiles: the window follows light and dark at once, a newer RustyTree takes over the menu entry of an older one, and a failed download for the preview says what to do. "Releases page" in the settings leads to newer versions.
 
 Every change is in [CHANGELOG.md](https://github.com/gad-ass/rustytree/blob/main/CHANGELOG.md).
-
-**Not checked yet:** moving many files at once was seen with a pretended bin only, and the new texts were translated by machine. The rest is in the list in the [README](https://github.com/gad-ass/rustytree#not-checked-yet).
-
-The zips are built by this repository's own workflow from the tag. The programs are not signed, so Windows may warn before the first start.
