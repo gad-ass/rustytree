@@ -13,13 +13,15 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use rayon::prelude::*;
+
 use crate::frames;
 use crate::kind::Kind;
 use crate::tree::{NodeId, State, Totals, Tree};
 
 /// What is searched: a scan's tree, or a list of names.
-pub trait Source {
-    type Id: Copy + PartialEq;
+pub trait Source: Sync {
+    type Id: Copy + PartialEq + Send + Sync;
     /// What lies directly in a folder, without links and without what was deleted since.
     fn children(&self, folder: Self::Id) -> Vec<Self::Id>;
     fn is_dir(&self, id: Self::Id) -> bool;
@@ -416,9 +418,9 @@ fn agree(a: &Number, b: &Number) -> bool {
 
 /// Every group below `root`. `is_drive`: `root` is a whole drive, so Windows' and the programs' own folders are left out.
 pub fn find<S: Source>(s: &S, root: S::Id, is_drive: bool) -> Vec<Group<S::Id>> {
-    let mut out = Vec::new();
-    let mut open = vec![(root, true)];
-    while let Some((folder, is_root)) = open.pop() {
+    // what is in one folder, and the folders to look into next
+    let one = |&(folder, is_root): &(S::Id, bool)| {
+        let (mut out, mut open) = (Vec::new(), Vec::new());
         let (dirs, files): (Vec<_>, Vec<_>) = s.children(folder).into_iter().partition(|&c| s.is_dir(c));
         let mut by_key: BTreeMap<(bool, String), Vec<(Token, Version<S::Id>, u64)>> = BTreeMap::new();
 
@@ -505,6 +507,25 @@ pub fn find<S: Source>(s: &S, root: S::Id, is_drive: bool) -> Vec<Group<S::Id>> 
             let warnings = check(&versions, &contents, missing);
             out.push(Group { title, folder, versions, warnings });
         }
+        (out, open)
+    };
+    // All folders of one depth at once. Then they are put in the order of a look into one after the other, the last one first.
+    let mut all: Vec<(Vec<Group<S::Id>>, std::ops::Range<usize>)> = Vec::new();
+    let mut level = vec![(root, true)];
+    while !level.is_empty() {
+        let met: Vec<_> = level.par_iter().map(one).collect();
+        level.clear();
+        let below = all.len() + met.len();
+        for (groups, open) in met {
+            let from = below + level.len();
+            level.extend(open);
+            all.push((groups, from..below + level.len()));
+        }
+    }
+    let (mut out, mut next) = (Vec::new(), vec![0]);
+    while let Some(i) = next.pop() {
+        out.append(&mut all[i].0);
+        next.extend(all[i].1.clone());
     }
     out
 }
