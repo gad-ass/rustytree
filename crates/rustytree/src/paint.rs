@@ -1,5 +1,6 @@
 //! Drawing the map: some thousand rectangles and the names that fit, straight into the window (an element for each would be slow).
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -160,6 +161,8 @@ pub struct Map {
     pub changes: bool,
     /// The colours of an age, or of what could go: instead of the usual ones.
     pub shade: Option<Rc<crate::shade::Shade>>,
+    /// The colour of each tile, reckoned once: for each the tree is asked, and on the way a map is drawn many times in the same colours.
+    pub colors: Rc<OnceCell<Vec<Hsla>>>,
 }
 
 /// More than before, less than before, and as it was.
@@ -297,7 +300,10 @@ impl Map {
     }
 
     fn kind(&self, node: u32) -> rustytree_scan::Kind {
-        if self.tree.is_dir(node) { stats::main_kind(&self.tree, &self.model.totals, node) } else { self.tree.kind(node) }
+        if !self.tree.is_dir(node) {
+            return self.tree.kind(node);
+        }
+        self.model.kinds.get(&node).copied().unwrap_or_else(|| stats::main_kind(&self.tree, &self.model.totals, node))
     }
 
     /// Whether the other one looks the same, standing still.
@@ -329,7 +335,7 @@ impl Map {
         let high = 16. * self.look.text;
         let line = px(high);
         // every rectangle first, then every text: the renderer draws each kind in one go
-        let mut colors = Vec::with_capacity(m.tiles.len());
+        let colors = self.colors.get_or_init(|| m.tiles.iter().map(|t| fade(self.color(t, largest), self.is_marked(t))).collect());
         {
             let gone = |above: bool, window: &mut Window| {
                 let Some((f, at)) = way.filter(|(f, _)| f.gone_above() == above) else { return };
@@ -347,13 +353,11 @@ impl Map {
                 }
             };
             gone(false, window);
-            for (i, t) in m.tiles.iter().enumerate() {
-                let marked = self.is_marked(t);
-                let c = fade(self.color(t, largest), marked);
-                colors.push(c);
+            for (i, (t, &c)) in m.tiles.iter().zip(colors).enumerate() {
                 if !drawn(i) {
                     continue;
                 }
+                let marked = self.is_marked(t);
                 let (rect, seen) = place(i, t);
                 let round = s.round.min(rect.w * 0.13).min(rect.h * 0.13);
                 // (a fine edge on every tile that has room for one; on the smallest it would be a net over the map)
@@ -391,12 +395,18 @@ impl Map {
             gone(true, window);
         }
         let words = way.map_or(1., |(f, at)| f.words(at));
-        for (i, (t, c)) in m.tiles.iter().zip(colors).enumerate() {
-            if !drawn(i) || words <= 0. {
-                continue;
-            }
+        for (i, (t, &c)) in m.tiles.iter().zip(colors).enumerate() {
             // (the words are those of the new place, so that they are cut once and not in every frame; they are there once they fit)
             let r = &t.rect;
+            // (asked first: of some thousand tiles most are too small for words)
+            let roomy = match t.what {
+                What::Folder { header } => header,
+                What::Rest { .. } => r.w > 40. && r.h > high + 6.,
+                What::Leaf => r.w > 46. && r.h > high + 3.,
+            };
+            if !roomy || !drawn(i) || words <= 0. {
+                continue;
+            }
             let (now, seen) = place(i, t);
             let ink = if s.paint == Paint::Kind && self.shade.is_none() { ink(c) } else { ink_from(c, 0.19) }.opacity(seen * words);
             let at = |dx: f32, dy: f32| point(area.origin.x + px(now.x + dx), area.origin.y + px(now.y + dy));
@@ -409,25 +419,16 @@ impl Map {
             let of = self.tree.parent(t.node).map_or(m.shown, |p| self.tree.total(p, &m.totals));
             let folder = matches!(t.what, What::Folder { .. });
             if let What::Rest { entries, weight, .. } = t.what {
-                if r.w > 40. && r.h > high + 6. {
-                    let words = rest_words(s, entries, weight);
-                    let fits = |w: &String, window: &mut Window| Some(pen.line(w.into(), false, ink.opacity(0.9), window)).filter(|l| f32::from(l.width) <= r.w - 12.);
-                    let first = words.iter().enumerate().find_map(|(i, w)| Some((i, fits(w, window)?)));
-                    if let Some((i, l)) = first {
-                        put(l, 6., 3., window);
-                        // (no room for the size beside the number: under it)
-                        if i > 0 && r.h > 2. * high + 6. && let Some(l) = fits(&text::size(weight), window) {
-                            put(l, 6., 3. + high, window);
-                        }
+                let words = rest_words(s, entries, weight);
+                let fits = |w: &String, window: &mut Window| Some(pen.line(w.into(), false, ink.opacity(0.9), window)).filter(|l| f32::from(l.width) <= r.w - 12.);
+                let first = words.iter().enumerate().find_map(|(i, w)| Some((i, fits(w, window)?)));
+                if let Some((i, l)) = first {
+                    put(l, 6., 3., window);
+                    // (no room for the size beside the number: under it)
+                    if i > 0 && r.h > 2. * high + 6. && let Some(l) = fits(&text::size(weight), window) {
+                        put(l, 6., 3. + high, window);
                     }
                 }
-                continue;
-            }
-            let roomy = match t.what {
-                What::Folder { header } => header,
-                _ => r.w > 46. && r.h > high + 3.,
-            };
-            if !roomy {
                 continue;
             }
             // the figures, the last ones dropped until they fit beside the name

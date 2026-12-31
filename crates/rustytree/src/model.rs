@@ -102,6 +102,9 @@ pub struct Model {
     pub rows: Vec<Row>,
     pub tiles: Vec<Tile>,
     pub scale: Scale,
+    /// What the folders on the map that are not opened have most of. Looked up while drawing: read from the tree in every frame it took
+    /// 10 ms and more on a map of a whole drive.
+    pub kinds: HashMap<NodeId, Kind>,
     /// How deep the map goes: 1 when it shows only what lies directly in the folder.
     pub levels: u8,
     pub largest: Vec<(NodeId, u64)>,
@@ -126,6 +129,12 @@ pub struct Since {
 }
 
 impl Model {
+    /// Finds out what the closed folders among `tiles` have most of, those not known yet.
+    pub fn read_kinds<'a>(&mut self, tree: &Tree, tiles: impl Iterator<Item = &'a Tile>) {
+        let new: Vec<NodeId> = tiles.filter(|t| t.what == What::Leaf && tree.is_dir(t.node) && !self.kinds.contains_key(&t.node)).map(|t| t.node).collect();
+        self.kinds.extend(stats::main_kinds(tree, &self.totals, &new));
+    }
+
     /// The pile that a chosen entry means; none for `alone`, the file itself.
     pub fn pile(&self, id: NodeId, alone: bool) -> Option<&Pile> {
         self.totals.pile(id).filter(|_| !alone)
@@ -283,6 +292,9 @@ impl Ask {
             m.ages = Some(self.ages.ages(t, &totals, self.view, self.metric, &self.filter, shown));
         }
         m.totals = totals;
+        let tiles = std::mem::take(&mut m.tiles);
+        m.read_kinds(t, tiles.iter());
+        m.tiles = tiles;
         m
     }
 }
@@ -458,6 +470,28 @@ mod tests {
         let m = a.answer();
         assert_eq!((m.shown.size, m.shown.files, m.shown.dirs, m.whole.unwrap().size), (40, 2, 1, 995));
         assert_eq!(names(&a), ["Small", "y.txt"], "by name, folders first; one file alone needs no row for the files");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_closed_folder_has_the_kind_of_most_of_it() {
+        let d = std::env::temp_dir().join(format!("rustytree-kinds-{}", std::process::id()));
+        for (p, n) in [("in/shots/a.mp4", 900), ("in/shots/b.zip", 300), ("in/c.png", 50), ("d.txt", 700)] {
+            let p = d.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, vec![0; n]).unwrap();
+        }
+        let mut a = ask(&d);
+        let id = |a: &Ask, n: &str| a.tree.find(&d.join(n)).unwrap();
+        // only for what is drawn as one tile, and each file has its own
+        assert!(a.answer().kinds.is_empty());
+        a.look.deepest = 1;
+        assert_eq!(a.answer().kinds, HashMap::from([(id(&a, "in"), Kind::Media)]));
+        a.look.deepest = 2;
+        assert_eq!(a.answer().kinds, HashMap::from([(id(&a, "in/shots"), Kind::Media)]));
+        // a filter says anew what there is most of
+        a.filter = Some(Arc::new(Filter::parse("ext:zip", &|_, _, _| None)));
+        assert_eq!(a.answer().kinds.into_values().collect::<Vec<_>>(), [Kind::Archive]);
         std::fs::remove_dir_all(&d).unwrap();
     }
 

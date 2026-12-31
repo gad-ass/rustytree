@@ -497,6 +497,8 @@ pub struct View {
     model_area: (f32, f32),
     /// The tiles are on their way to the model's places.
     flow: Option<Rc<Flow>>,
+    /// The map as it was drawn last, while its tiles are on their way.
+    on_way: RefCell<Option<Rc<Map>>>,
     /// The folder that `model` shows.
     model_view: NodeId,
     asking: bool,
@@ -753,6 +755,7 @@ impl View {
             model: Rc::default(),
             model_area: (0., 0.),
             flow: None,
+            on_way: RefCell::default(),
             model_view: 0,
             asking: false,
             again: false,
@@ -1580,13 +1583,19 @@ impl View {
             self.map_since = std::time::Instant::now();
         }
         self.map_waits = stays;
+        // (what goes, or stays, keeps the colour it has)
+        for (t, _) in &drawn {
+            if let Some(&k) = shown.kinds.get(&t.node) {
+                m.kinds.entry(t.node).or_insert(k);
+            }
+        }
         // (a map of another size is there at once, or it would lag behind the window's edge)
         // (nor does it come after a slider that is held)
         let moves = self.settings.motion && self.sliding.is_none() && self.model_area == area && win::animates();
         let now = std::time::Instant::now();
         let into = |drawn: Vec<Drawn>| Flow::zoom(drawn, &m.tiles, (self.model_view, view), self.tree.as_ref()?, (area, 20. * self.look.text), self.model.root.largest, now);
         // (into a folder and out of it that folder grows or shrinks; for anything else the tiles go to their new places)
-        self.flow = if moves { into(drawn.clone()).or_else(|| Flow::new(drawn, &m.tiles, now)) } else { None }.map(Rc::new);
+        self.flow = if moves { into(drawn.clone()).or_else(|| Flow::new(drawn, &m.tiles, now)) } else { None }.map(|f| Rc::new(f.after(self.flow.as_deref(), now)));
         (self.model_area, self.model, self.model_view) = (area, Rc::new(m), view);
         // (tiles move while it scans: under a pointer that rests the frame stays on its tile, or goes; it does not jump from one to the next)
         if self.hover_map && self.hover.is_some() && self.aimed(self.pointer) != self.lit() {
@@ -1726,7 +1735,8 @@ impl View {
                     ask.tree = new.clone();
                     ask.numbered = Arc::default();
                     ask.compare = ask.compare.map(|c| Arc::new(c.with(&new)));
-                    let m = ask.answer();
+                    let mut m = ask.answer();
+                    m.read_kinds(&new, drawn.iter().map(|d| &d.0));
                     (ask, m, history, drawn, new, old)
                 }).await;
                 let done = this.update(cx, |v, cx| {
@@ -4149,7 +4159,14 @@ impl View {
         };
         let shade = self.shade(&tree);
         let is_shaded = shade.is_some();
-        let map = Rc::new(Map { shade, model: self.model.clone(), tree: tree.clone(), settings: Settings { paint: self.usual_paint(), ..self.settings.clone() }, look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked, changes: self.tab == Tab::Changes });
+        let mut map = Map { shade, model: self.model.clone(), tree: tree.clone(), settings: Settings { paint: self.usual_paint(), ..self.settings.clone() }, look: self.look.clone(), font: window.text_style().font(), flow: self.flow.clone(), marked, changes: self.tab == Tab::Changes, colors: Rc::default() };
+        // (the frame before, while the tiles are on their way: this one has its colours)
+        let mut on_way = self.on_way.borrow_mut();
+        if let Some(last) = on_way.as_ref().filter(|l| l.is_same(&map)) {
+            map.colors = last.colors.clone();
+        }
+        let map = Rc::new(map);
+        *on_way = self.flow.is_some().then(|| map.clone());
         let tiles = if self.flow.is_some() {
             let map = map.clone();
             canvas(|_, _, _| {}, move |b, _, window, cx| map.paint(b, window, cx)).absolute().size_full().into_any_element()

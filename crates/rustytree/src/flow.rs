@@ -42,6 +42,8 @@ pub fn note_step(begun: Instant, what: impl FnOnce() -> String) {
 /// What the drawing of the map may take of a frame; above it fewer tiles are drawn until the way is over.
 const ROOM: Duration = Duration::from_millis(10);
 const FEWEST: usize = 200;
+/// After so many frames in a row that took too long: a single one says nothing, and the tiles left out are not back before the map rests.
+const LATE: u8 = 3;
 
 /// A tile as it is drawn, and how much of it can be seen: 1 is all.
 pub type Drawn = (Tile, f32);
@@ -54,6 +56,7 @@ pub struct Flow {
     rank: Vec<usize>,
     since: Instant,
     most: Cell<usize>,
+    late: Cell<u8>,
     zoom: Option<Zoom>,
 }
 
@@ -133,7 +136,7 @@ impl Flow {
         if gone.is_empty() && from.iter().zip(new).all(|((r, seen), t)| *r == t.rect && *seen >= 1.) {
             return None;
         }
-        Some(Flow { from, gone, rank: ranks(new), since, most: Cell::new(usize::MAX), zoom: None })
+        Some(Flow { from, gone, rank: ranks(new), since, most: Cell::new(usize::MAX), late: Cell::new(0), zoom: None })
     }
 
     /// The way from the map `old` into the folder `to` in it, or out of the folder `from` that is now a tile in `new`. `None` when the
@@ -153,7 +156,7 @@ impl Flow {
         let folder = Rect::new(t.rect.x, t.rect.y + strip, t.rect.w.max(1.), (t.rect.h - strip).max(1.));
         let zoom = Zoom { inward, folder, area: Rect::new(0., 0., area.0.max(1.), area.1.max(1.)), largest };
         let from = new.iter().map(|t| (t.rect, 1.)).collect();
-        Some(Flow { from, gone: old, rank: ranks(new), since, most: Cell::new(usize::MAX), zoom: Some(zoom) })
+        Some(Flow { from, gone: old, rank: ranks(new), since, most: Cell::new(usize::MAX), late: Cell::new(0), zoom: Some(zoom) })
     }
 
     /// How far on the way, from 0 to 1, fast at first; `None` when it is over.
@@ -200,9 +203,20 @@ impl Flow {
         self.rank.get(i).is_none_or(|&r| r < self.most.get())
     }
 
-    /// Told after each frame what the map took: the next one draws fewer tiles when that was too much.
+    /// Begun before the way `last` was over, this one draws no more tiles than that did: else, while a drive is read, the small ones would
+    /// go and come back with every step.
+    pub fn after(self, last: Option<&Flow>, now: Instant) -> Flow {
+        if let Some(l) = last.filter(|l| l.at(now).is_some()) {
+            self.most.set(l.most.get());
+            self.late.set(l.late.get());
+        }
+        self
+    }
+
+    /// Told after each frame what the map took: the next ones draw fewer tiles when that is too much.
     pub fn took(&self, time: Duration) {
-        if time > ROOM {
+        self.late.set(if time > ROOM { self.late.get().saturating_add(1) } else { 0 });
+        if self.late.get() >= LATE {
             self.most.set((self.most.get().min(self.rank.len()) / 2).max(FEWEST));
         }
     }
@@ -288,10 +302,15 @@ mod tests {
         let now = Instant::now();
         let new: Vec<_> = (0..1000).map(|i| tile(i, 0., i as f32 + 1.)).collect();
         let f = Flow::new(still(&[tile(5000, 0., 1.)]), &new, now).unwrap();
-        f.took(ROOM / 2);
+        // (one slow frame, or two, are no slow computer)
+        [2, 2, 1, 2, 2].iter().for_each(|&n| f.took(ROOM * n * 3 / 5));
         assert!((0..1000).all(|i| f.draws(i)));
         f.took(ROOM * 2);
         assert_eq!((f.draws(999), f.draws(500), f.draws(499)), (true, true, false));
+        // the next way, begun before this one is over, goes on with as many; after a rest all are there
+        let next = |at| Flow::new(still(&[tile(5000, 0., 1.)]), &new, at).unwrap().after(Some(&f), at);
+        assert_eq!((0..1000).filter(|&i| next(now + TIME / 2).draws(i)).count(), 500);
+        assert!((0..1000).all(|i| next(now + TIME).draws(i)));
         (0..9).for_each(|_| f.took(ROOM * 2));
         assert_eq!((0..1000).filter(|&i| f.draws(i)).count(), FEWEST);
     }
