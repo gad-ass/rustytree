@@ -10,7 +10,7 @@ publish = false
 
 [profile.release]
 opt-level = 3
-# (CI builds the published one with CARGO_PROFILE_RELEASE_LTO=thin)
+# (CI builds the published one with CARGO_PROFILE_RELEASE_LTO=thin and CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1)
 lto = false
 codegen-units = 16
 debug = false
