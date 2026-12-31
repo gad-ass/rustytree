@@ -163,6 +163,11 @@ pub fn date(t: u32) -> String {
     if t == 0 { String::new() } else { crate::win::short_date(t) }
 }
 
+/// The day, and of what is older than a year only the year: that has room on a small tile.
+pub fn day_or_year(t: u32, now: u32) -> String {
+    if now.saturating_sub(t) / 86_400 > 365 { crate::win::year(t) } else { date(t) }
+}
+
 /// The day and the time of day.
 pub fn moment(t: u64) -> String {
     let t = t.min(u32::MAX as u64) as u32;

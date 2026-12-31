@@ -289,6 +289,8 @@ pub struct Older {
     /// The versions that are folders and whose files are listed, by their first entry.
     inside: HashSet<NodeId>,
     group_of: HashMap<NodeId, usize>,
+    /// Another one whenever the groups are.
+    stamp: u64,
     pub note: Option<String>,
     /// What is on its way to the bin: it has no mark and gets none, and it is none of the versions that stay.
     lock: Rc<Lock>,
@@ -334,6 +336,7 @@ impl Older {
 
     /// In these no button marks anything. What is marked in them was marked by hand and stays so.
     pub fn spare(&mut self, spared: HashSet<NodeId>) {
+        self.stamp += u64::from(*self.spared != spared);
         self.spared = Rc::new(spared);
         self.sums.take();
     }
@@ -404,6 +407,7 @@ impl Older {
 
     /// These are on their way to the bin, or not any more.
     pub fn lock(&mut self, lock: Rc<Lock>) {
+        self.stamp += u64::from(!(self.lock.is_empty() && lock.is_empty()));
         self.lock = lock;
         if !self.lock.is_empty() {
             let lock = self.lock.clone();
@@ -447,6 +451,12 @@ impl Older {
             }
             numbers > keep.max(1)
         }).collect()
+    }
+
+    /// For the map, version by version: whether it could go or is on its way. What no button marks stays.
+    pub fn leaves(&self, g: usize, keep: usize) -> Vec<bool> {
+        let older = self.older_ones(g, keep);
+        (0..self.group(g).map_or(0, |g| g.versions.len())).map(|v| self.is_going(g, v) || older.contains(&v) && !self.is_spared(g, v) && !self.is_kept(g, v)).collect()
     }
 
     pub fn sums(&self, keep: usize) -> Rc<Sums> {
@@ -510,6 +520,7 @@ impl Older {
         (self.lines, self.group_of) = (Vec::new(), HashMap::new());
         // (whoever hands this over says both anew: another scan has other numbers)
         (self.hits, self.spared) = (None, Rc::default());
+        self.stamp += 1;
         self.sums.take();
     }
 
@@ -521,6 +532,7 @@ impl Older {
             if stays.iter().all(|s| *s) {
                 continue;
             }
+            self.stamp += 1;
             let newest = |f: &Found| f.group.versions.first().and_then(|v| v.ids.first()).copied();
             let before = newest(f);
             let mut at = stays.iter();
@@ -561,6 +573,8 @@ impl Older {
         self.marks.retain(|n| left.contains(n));
         self.sure = listed.iter().filter(|&&i| !self.found[i].group.is_doubtful()).count();
         self.group_of = listed.iter().flat_map(|&i| self.found[i].group.versions.iter().flat_map(|v| &v.ids).map(move |&n| (n, i))).collect();
+        // (with every new map it is laid out again, and mostly comes to the same)
+        self.stamp += u64::from(self.listed != listed);
         (self.listed, self.quiet) = (listed, quiet);
         self.fold();
     }
@@ -916,6 +930,15 @@ impl Older {
             let frees = self.older_ones(i, keep).into_iter().fold(0u64, |a, v| a.saturating_add(g.versions[v].size));
             if g.is_doubtful() { (sure, check + frees) } else { (sure + frees, check) }
         })
+    }
+
+    /// The groups listed, on both sides.
+    pub fn listed(&self) -> impl Iterator<Item = usize> + '_ {
+        self.listed.iter().copied()
+    }
+
+    pub fn stamp(&self) -> u64 {
+        self.stamp
     }
 
     pub fn groups(&self) -> usize {
@@ -1323,6 +1346,25 @@ mod tests {
         assert_eq!(look(&mut o, &[]), Sought { groups: (0, 2), hidden: 4, marks: false, unmarks: false });
         o.narrow(None);
         assert_eq!((marks(&o), heads(&o), o.sums(1).sought), (vec![2, 3, 5, 6], [true, true], None));
+    }
+
+    #[test]
+    fn the_map_shows_what_goes_and_never_as_one_that_stays() {
+        let mut o = older(vec![found(&[1, 2, 3, 4], vec![], &[]), found(&[5, 6, 7], vec![], &[2])], 2);
+        assert_eq!([o.leaves(0, 2), o.leaves(0, 1), o.leaves(1, 1)], [vec![false, false, true, true], vec![false, true, true, true], vec![false, true, false]], "what Windows needs stays");
+        // the newest is on its way: the two behind it stay
+        let was = o.stamp();
+        o.lock(Lock::for_tests(&[1]));
+        assert_eq!((o.leaves(0, 2), o.stamp() != was), (vec![true, false, false, true], true));
+        // and what no button marks
+        let was = o.stamp();
+        o.spare(HashSet::from([4]));
+        assert_eq!((o.leaves(0, 2), o.stamp() != was), (vec![true, false, false, false], true));
+        // the field over the list is about the list alone
+        let was = o.stamp();
+        o.narrow(Some(Rc::new(HashSet::from([6]))));
+        assert_eq!((o.leaves(0, 1), o.stamp()), (vec![true, false, true, false], was));
+        assert_eq!(o.listed().count(), 2);
     }
 
     #[test]

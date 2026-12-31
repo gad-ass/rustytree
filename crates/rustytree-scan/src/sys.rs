@@ -208,6 +208,8 @@ pub struct Known {
     pub names: u32,
     pub size: u64,
     pub written: u64,
+    /// When it came to be where it is: a copy is younger than what it was copied from.
+    pub made: u64,
 }
 
 pub fn known(f: &std::fs::File) -> Option<Known> {
@@ -219,6 +221,7 @@ pub fn known(f: &std::fs::File) -> Option<Known> {
         names: i.nNumberOfLinks,
         size: (i.nFileSizeHigh as u64) << 32 | i.nFileSizeLow as u64,
         written: time(i.ftLastWriteTime),
+        made: time(i.ftCreationTime),
     })
 }
 

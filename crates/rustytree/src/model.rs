@@ -56,6 +56,9 @@ pub struct Ask {
     pub numbered: Arc<Mutex<Numbered>>,
     /// The earlier scan this one is held against.
     pub compare: Option<Arc<Compare>>,
+    /// The map is coloured by age; what was read for that last.
+    pub by_age: bool,
+    pub ages: Arc<crate::shade::Memory>,
     /// The rows are in the order of what changed: the largest growth first, or last.
     pub by_change: Option<bool>,
 }
@@ -105,6 +108,8 @@ pub struct Model {
     pub types: Vec<(Kind, Sum, Vec<(String, Sum)>)>,
     /// What changed since the earlier scan, while there is one beside this.
     pub changed: Option<Since>,
+    /// How old things are, when the map is coloured by that.
+    pub ages: Option<Arc<crate::shade::Ages>>,
 }
 
 pub struct Since {
@@ -227,7 +232,7 @@ impl Ask {
     }
 
     pub fn answer(&self) -> Model {
-        let t = &*self.tree;
+        let t = &self.tree;
         let whole = self.filter.as_ref().map(|_| t.total(self.view, &t.totals()));
         let mut totals = self.filter.as_ref().map_or_else(|| t.totals(), |f| t.totals_of(f));
         if self.as_one {
@@ -274,6 +279,9 @@ impl Ask {
             m.changed = Some(self.changed(c, ch, &totals, old, &m.tiles));
         }
         drop(ch);
+        if self.by_age {
+            m.ages = Some(self.ages.ages(t, &totals, self.view, self.metric, &self.filter, shown));
+        }
         m.totals = totals;
         m
     }
@@ -386,7 +394,34 @@ mod tests {
 
     fn ask(dir: &std::path::Path) -> Ask {
         let (tree, _) = Scan::start(dir, Options::default()).wait().unwrap();
-        Ask { tree, view: 0, open: HashSet::from([0]), open_files: HashSet::new(), sort: Column::Size, descending: true, metric: Metric::Size, flat: false, loose: None, area: (600., 400.), look: Look::default(), tab: Tab::Map, filter: None, as_one: true, numbered: Default::default(), compare: None, by_change: None }
+        Ask { tree, view: 0, open: HashSet::from([0]), open_files: HashSet::new(), sort: Column::Size, descending: true, metric: Metric::Size, flat: false, loose: None, area: (600., 400.), look: Look::default(), tab: Tab::Map, filter: None, as_one: true, numbered: Default::default(), compare: None, by_age: false, ages: Default::default(), by_change: None }
+    }
+
+    #[test]
+    fn ages_are_read_once_and_a_folder_sleeps_by_its_newest_file() {
+        let d = std::env::temp_dir().join(format!("rustytree-ages-{}", std::process::id()));
+        for (name, size, days) in [("old/a", 10, 1000), ("old/in/b", 20, 400), ("mixed/c", 40, 1000), ("mixed/d", 80, 1), ("mixed/in/e", 160, 200)] {
+            let p = d.join(name);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, vec![0; size]).unwrap();
+            let at = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400);
+            std::fs::File::options().write(true).open(&p).unwrap().set_modified(at).unwrap();
+        }
+        let mut a = ask(&d);
+        assert!(a.answer().ages.is_none());
+        a.by_age = true;
+        let first = a.answer().ages.unwrap();
+        // (a month, half a year, a year, two years, older, no date: "old" sleeps whole, of "mixed" only the folder in it)
+        assert_eq!((first.sums, first.sleeping), ([80, 0, 160, 20, 50, 0], [0, 0, 160, 30, 0, 0]));
+        // half of what is in "mixed" is from half a year ago or before
+        let mixed = first.folders[&a.tree.find(&d.join("mixed")).unwrap()];
+        assert_eq!((mixed.main(), (mixed.part_from(4) * 280.).round()), (2, 40.));
+        // for another tab they are there already, and for another folder they are others
+        a.tab = Tab::Older;
+        assert!(Arc::ptr_eq(&first, &a.answer().ages.unwrap()));
+        a.view = a.tree.find(&d.join("old")).unwrap();
+        assert_eq!(a.answer().ages.unwrap().sums, [0, 0, 0, 20, 10, 0]);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

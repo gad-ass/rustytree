@@ -16,7 +16,7 @@
 - Going from the window with administrator rights to a normal one ("Normal window"). How it looks was seen, the step itself was not.
 - Closing the window while a file is on its way to the Recycle Bin (tried with a pretended move only).
 - The remembered scans of a whole real drive: they were tried with a demo folder, and with damaged files.
-- The translations: 165 of the 275 texts were translated by machine, and no speaker has read them.
+- The translations: 209 of the 319 texts were translated by machine, and no speaker has read them.
 - Most of the 49 languages on the screen: seen were English, Polish, German, Finnish and Arabic.
 
 **Good to know:** RustyTree moves things to the Recycle Bin and can empty it, but does not put things back. That is done in Windows, from the bin itself: "Open" in RustyTree's list of the bin leads there.

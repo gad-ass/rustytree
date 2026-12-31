@@ -58,8 +58,17 @@ A bigger file is a bigger tile. Click a tile and the tree opens at that file; do
 tile or a line of a list lights the same thing in the other two. What cannot be seen there is shown by the nearest folder around it; nothing
 is opened or scrolled for it.
 
-Tiles are coloured by size (at the start, green to red), by file type, by how much of its folder a file takes or by depth. Files of 1% of the
-scan or more have a frame, which can be switched off. Small files can be drawn one by one or as one tile.
+Tiles are coloured by size (at the start, green to red), by file type, by age, by how much of its folder a file takes or by depth. Files of 1% of
+the scan or more have a frame, which can be switched off. Small files can be drawn one by one or as one tile.
+
+The age is that of the last change, and it has three views:
+
+- **Age scale**: blue is new, red is older than two years. A folder too small to open has the age that at least half of it has reached. Under the
+  map stands how much there is of each age; a click on one leaves only that and what is older in colour, a second click shows all again.
+- **Old and large**: the older and larger a file, the redder. What is new or small stays grey.
+- **Sleeping folders**: whole folders in which no file changed for half a year, with the date of the last change.
+
+A date before 1990 or still to come says nothing, so such a file is grey.
 
 ![The map coloured by file type: videos red, pictures purple, archives orange, documents green, code light blue, programs blue](pictures/map.png)
 
@@ -125,10 +134,12 @@ for a newer one later: delete the folder, and the next Space asks again.
 of files of one size, then all of what is still alike. Two names of one file are no copies. What lies only in the cloud is not downloaded, and
 what lies in a Recycle Bin is left out.
 
-Nothing is marked for you, and one copy of each file always stays. The buttons "Mark all but the newest" and "Mark all but the oldest" leave one
-of your own, also when Windows or a program has one more.
+Nothing is marked for you, and one copy of each file always stays. The buttons "Mark all but the original", "Mark all but the newest" and "Mark all
+but the oldest" leave one of your own, also when Windows or a program has one more. The original is the copy that was created first. One in a folder
+called Downloads is taken for it only when there is no other.
 
-On the map beside the list the duplicates keep their full colour and the rest is a little dimmed; what is marked has a white frame. A click on a
+On the map beside the list the copy that stays is blue, the spare ones are red and everything else is grey; what is marked has a white frame. "A
+colour for each file" gives the eight files that would free the most a colour and a number, on the map and in the list. A click on a
 tile opens its group in the list, and the tree has a column with what the duplicates in each folder take. In a narrow window the map is above the
 list.
 
@@ -150,6 +161,9 @@ lists show each of them singly. Numbered files of other formats are not seen as 
 "Clean up", then "Older versions", lists what was saved again under a higher number: files, whole folders and numbered pictures. It goes by the
 name: the same name in the same folder, with `v`, `ver`, `version` or `rev` and another number. What is inside the folders of versions is compared
 too. The newest comes first, and you choose whether the newest one, two or three stay. One version of each always stays.
+
+The map beside the list shows only what could go, and in the frame of each folder how much that would free. "Age scale" beside it colours all
+versions: blue ones stay, and the older one of the others is, the redder. What to check first is violet and never red.
 
 RustyTree does not know whether some project still uses an older file. That is for you to say.
 

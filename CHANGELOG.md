@@ -11,9 +11,13 @@ New
 - "Remove from the list" in that menu leaves one thing out of what goes to the Recycle Bin, without starting again.
 - The disk usage button of a drive on Home of rustyfiles can open RustyTree in a tab, in a rustyfiles whose tabs can show add-ons. The switch is in the settings, under "rustyfiles", and is off until you turn it on. Made by Youssef Ayman (@ELJoOker2004).
 - "Releases page" beside the version in the settings opens the list of newer versions in the browser. RustyTree still never looks for them by itself.
+- The map can be coloured by age: "Age" beside "Size", blue for new and red for old, with how much there is of each age under the map. A click on an age leaves only what is as old or older in colour. Two more views are beside it: "Old and large", and "Sleeping folders" in which no file changed for half a year.
+- The map of "Clean up" shows what could go: the older versions, with how much each folder would free, or all versions by age; the copy that stays in blue and the spare ones in red, or a colour and a number for each file with copies. The usual colours are beside it.
+- "Mark all but the original" keeps the copy that was created first, and one in Downloads only when there is no other. It is also what a box of a group marks until another button is pressed.
 
 Changed
 - New settings begin with colours by size. Settings saved before stay as they are.
+- The buttons over "Older versions" stay in their places when another number of versions is kept.
 - The program is about 15% smaller.
 - The question about the download for the preview begins with what is downloaded, and says how much it takes on the disk: about 109 MB.
 - When that download fails because of the network or of GitHub, the message says what happened and what to do, with a button to the page of rustyfiles.

@@ -22,6 +22,7 @@ mod queue;
 mod ready;
 mod recycle;
 mod settings;
+mod shade;
 mod spots;
 mod text;
 mod view;

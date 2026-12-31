@@ -118,6 +118,13 @@ pub fn short_date(t: u32) -> String {
     if n > 1 { text(&buf) } else { format!("{}-{:02}-{:02}", day.wYear, day.wMonth, day.wDay) }
 }
 
+/// The year of that day, in the calendar that Windows is set to.
+pub fn year(t: u32) -> String {
+    let (day, mut buf, form) = (local_day(t), [0u16; 80], [b'y' as u16, b'y' as u16, b'y' as u16, b'y' as u16, 0]);
+    let n = unsafe { GetDateFormatEx(null(), 0, &day, form.as_ptr(), buf.as_mut_ptr(), buf.len() as i32, null()) };
+    if n > 1 { text(&buf) } else { day.wYear.to_string() }
+}
+
 /// The local time of day, hours and minutes, written as Windows' settings say.
 pub fn short_time(t: u32) -> String {
     let (day, mut buf) = (local_day(t), [0u16; 80]);
