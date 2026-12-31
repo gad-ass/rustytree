@@ -946,7 +946,7 @@ struct Sending<'a, W> {
     m: &'a Moving,
     /// What went before its turn.
     ready: HashMap<usize, Result<(), No>>,
-    /// Those of them that are in [`Moving::done`] already.
+    /// Those of them that are in [`Moving::done`] and [`Moving::sent`] already.
     counted: HashSet<usize>,
     over: bool,
 }
@@ -965,9 +965,17 @@ impl<'a, W: Way> Sending<'a, W> {
         self.ready.contains_key(&i)
     }
 
-    fn count(&mut self, i: usize) {
-        if !self.counted.remove(&i) {
+    /// File `i` is through. `went`: it is no longer in its place.
+    fn count(&mut self, i: usize, size: u64, went: bool) {
+        let before = self.counted.remove(&i);
+        if !before {
             self.m.done.fetch_add(1, Relaxed);
+        }
+        match (before, went) {
+            (false, true) => _ = self.m.sent.fetch_add(size, Relaxed),
+            // (seen in the bin, and yet not all was well with it)
+            (true, false) => _ = self.m.sent.fetch_sub(size, Relaxed),
+            _ => {}
         }
     }
 
@@ -1003,6 +1011,7 @@ impl<'a, W: Way> Sending<'a, W> {
                 On::Went(k) => {
                     if counted.insert(i + k) {
                         m.done.fetch_add(1, Relaxed);
+                        m.sent.fetch_add(list[k].size, Relaxed);
                     }
                     Ok(())
                 }
@@ -1163,15 +1172,15 @@ fn move_by(list: &[(Group, HashSet<NodeId>)], m: &Moving, hand: &impl Hand) -> M
         for i in all.clone() {
             if failed && !sending.is_ready(i) {
                 // (the frames after it stay with it)
-                sending.count(i);
+                sending.count(i, 0, false);
                 continue;
             }
             let Some(r) = sending.go(i, s.end, if run { FRAMES } else { TOGETHER }, run) else { continue };
-            sending.count(i);
             let Step { file, size, .. } = &steps.list[i];
-            if matches!(r, Ok(()) | Err(No::Unsure)) {
+            let went = matches!(r, Ok(()) | Err(No::Unsure));
+            sending.count(i, *size, went);
+            if went {
                 out.gone.push(file.node);
-                m.sent.fetch_add(*size, Relaxed);
                 // (a sequence leaves the window whole, after its last frame)
                 if i + 1 == all.end && !failed {
                     steps.list[all.clone()].iter().for_each(|s| m.went(s.file.node));
@@ -1229,10 +1238,10 @@ fn each_by(list: &[(NodeId, Checked)], m: &Moving, way: &impl Way) -> Moved {
     let mut out = Moved::default();
     for (i, (n, c)) in list.iter().enumerate() {
         let Some(r) = sending.go(i, list.len(), TOGETHER, false) else { continue };
-        sending.count(i);
-        if matches!(r, Ok(()) | Err(No::Unsure)) {
+        let went = matches!(r, Ok(()) | Err(No::Unsure));
+        sending.count(i, c.size, went);
+        if went {
             out.gone.push(*n);
-            m.sent.fetch_add(c.size, Relaxed);
             m.went(*n);
         }
         match r {
@@ -2251,7 +2260,7 @@ mod tests {
         let lot = Lot::new("held", text).unwrap();
         let (m, way, f) = (Moving::of(12), Late::new(&lot, || (), ok), hold(lot.path(5)));
         let r = each_by(&lot.list, &m, &way);
-        assert_eq!((way.goes.take(), way.alone.take()), (vec![5, 6], vec![5]));
+        assert_eq!((way.goes.take(), way.alone.take(), m.sent()), (vec![5, 6], vec![5], r.freed));
         assert_eq!((r.gone.len(), m.done(), lot.went()), (11, 12, Lot::all_but(5)));
         assert!(matches!(r.left[..], [(n, No::Failed(c))] if n == lot.list[5].0 && recycle::reason(c) == recycle::reason(0x8007_0020u32 as i32)), "{r:?}");
         drop((f, way));
@@ -2404,8 +2413,50 @@ mod tests {
             let r = move_by(&list, &m, &hand);
             // a stop in the middle waits for the last frame, and after one that fails no other goes
             assert_eq!((lot.went(), hand.2.get(), m.done()), (if held { vec![0, 1] } else { vec![0, 1, 2, 3, 4] }, 1, 5));
-            assert_eq!((r.left.len(), m.take_gone().len()), if held { (1, 0) } else { (0, 5) });
+            assert_eq!((r.left.len(), m.take_gone().len(), m.sent()), if held { (1, 0, 14) } else { (0, 5, 35) });
         }
+    }
+
+    /// While several go together, how many went and how much that was say the same, and what did not go is in neither sum.
+    #[test]
+    fn the_size_grows_with_the_number_of_files() {
+        const BAD: usize = 4;
+        const ODD: usize = 8;
+        // (no two are of one size, so that one taken for another is seen)
+        let size = |i: usize| 10u64.pow(i as u32 % 6) + i as u64;
+        let list: Vec<_> = (0..12).map(|i| (i as NodeId, Checked::for_tests(PathBuf::from(format!("{i}")), FileId { volume: 1, file: i as u64 }, size(i)))).collect();
+        /// `BAD` cannot go, and `ODD` was seen in the bin and is said to have gone in part.
+        struct Hands<'a>(&'a [(NodeId, Checked)], &'a Moving, RefCell<Vec<(u64, u64)>>);
+        impl Way for Hands<'_> {
+            fn one(&self, i: usize) -> Result<(), No> { if i == BAD { Err(No::Last) } else { Ok(()) } }
+            fn look(&self, i: usize, _: bool) -> Option<Checked> { Some(self.0[i].1.clone()) }
+            fn many(&self, list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
+                let mut out: Vec<_> = list.iter().map(|_| None).collect();
+                for (k, c) in list.iter().enumerate() {
+                    on(On::Before(k)).unwrap();
+                    self.2.borrow_mut().push((self.1.done(), self.1.sent()));
+                    let i = c.id.file as usize;
+                    if i == BAD {
+                        out[k] = Some(Err(No::Last));
+                        break;
+                    }
+                    on(On::Went(k)).unwrap();
+                    // (told twice it counts once)
+                    on(On::Went(k)).unwrap();
+                    out[k] = Some(if i == ODD { Err(No::Partly) } else { Ok(()) });
+                }
+                out
+            }
+        }
+        let m = Moving::of(12);
+        let hands = Hands(&list, &m, RefCell::default());
+        let r = each_by(&list, &m, &hands);
+        // before each file: those before it, without the one that could not go
+        let upto = |n: usize| (n as u64, (0..n).filter(|&i| i != BAD).map(size).sum::<u64>());
+        assert_eq!(hands.2.take(), (0..12).map(upto).collect::<Vec<_>>());
+        let all = (0..12).filter(|&i| i != BAD && i != ODD).map(size).sum::<u64>();
+        assert_eq!((m.done(), m.sent(), r.freed, r.gone.len()), (12, all, all, 10));
+        assert_eq!(r.left, [(BAD as NodeId, No::Last), (ODD as NodeId, No::Partly)]);
     }
 
     #[test]
