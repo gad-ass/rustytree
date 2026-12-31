@@ -186,6 +186,10 @@ pub fn remember_who_started_it() {
     STARTED_BY.get_or_init(|| parent(std::process::id()).filter(|p| is_rustyfiles(p)));
 }
 
+pub fn started_by(id: u32) -> bool {
+    processes().into_iter().any(|p| p.id == std::process::id() && p.from == id)
+}
+
 fn is_rustyfiles(p: &Path) -> bool {
     p.file_name().is_some_and(|n| n.eq_ignore_ascii_case("rustyfiles.exe"))
 }

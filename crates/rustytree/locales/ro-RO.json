@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Arată utilizarea discului într-o filă RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Doar într-un rustyfiles ale cărui file pot afișa suplimente. Celelalte își păstrează propria vizualizare.",
  "Framed: files that take {n}% of the whole or more": "Încadrate: fișierele care ocupă cel puțin {n}% din total",
  "Free space": "Spațiu liber",
  "Scan with RustyTree": "Scanează cu RustyTree",

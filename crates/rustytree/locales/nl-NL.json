@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Schijfgebruik tonen op een RustyTree-tabblad",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Alleen in een rustyfiles waarvan de tabbladen add-ons kunnen tonen. Andere houden hun eigen weergave.",
  "Framed: files that take {n}% of the whole or more": "Omkaderd: bestanden die minstens {n}% van het geheel innemen",
  "Free space": "Vrije ruimte",
  "Scan with RustyTree": "Scannen met RustyTree",

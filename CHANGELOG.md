@@ -8,6 +8,7 @@ New
 - RustyTree remembers its last scans of a folder and shows what grew since: the tab "Changes" lists what is new, larger, smaller or gone, the map colours it, the tree has a column for it, and the line at the bottom says how much it is. The scans stay on this computer. A switch in the settings turns it off, and a button there forgets them.
 - What a question, a message or "Collect for the Recycle Bin" lists can be looked at: Space shows the row under the pointer, and a right click has the preview, the folder, the path and the place in the tree.
 - "Remove from the list" in that menu leaves one thing out of what goes to the Recycle Bin, without starting again.
+- The disk usage button of a drive on Home of rustyfiles can open RustyTree in a tab, in a rustyfiles whose tabs can show add-ons. The switch is in the settings, under "rustyfiles", and is off until you turn it on. Made by Youssef Ayman (@ELJoOker2004).
 
 ## 2612.30.1 (30 December 2026)
 

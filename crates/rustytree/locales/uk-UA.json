@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Показувати використання диска на вкладці RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Лише в rustyfiles, вкладки якого вміють показувати додатки. Інші зберігають власний вигляд.",
  "Framed: files that take {n}% of the whole or more": "У рамці: файли, що займають щонайменше {n}% від загального обсягу",
  "Free space": "Вільно",
  "Scan with RustyTree": "Сканувати в RustyTree",

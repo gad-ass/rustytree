@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "แสดงการใช้ดิสก์ในแท็บ RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "เฉพาะใน rustyfiles ที่แท็บแสดงส่วนเสริมได้ รุ่นอื่นจะใช้มุมมองของตัวเองต่อไป",
  "Framed: files that take {n}% of the whole or more": "มีกรอบ: ไฟล์ที่ใช้พื้นที่ {n}% ของทั้งหมดขึ้นไป",
  "Free space": "พื้นที่ว่าง",
  "Scan with RustyTree": "สแกนด้วย RustyTree",

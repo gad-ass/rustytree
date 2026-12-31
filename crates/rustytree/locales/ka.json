@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "დისკის გამოყენების ჩვენება RustyTree-ის ჩანართში",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "მხოლოდ იმ rustyfiles-ში, რომლის ჩანართებს დამატებების ჩვენება შეუძლია. სხვები საკუთარ ხედს ინარჩუნებს.",
  "Framed: files that take {n}% of the whole or more": "ჩარჩოში: ფაილები, რომლებიც მთლიანის სულ მცირე {n}%-ს იკავებს",
  "Free space": "თავისუფალი სივრცე",
  "Scan with RustyTree": "RustyTree-ით სკანირება",

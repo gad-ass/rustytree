@@ -72,6 +72,14 @@ There is more, and how each thing works: [RustyTree in detail](docs/details.md).
 
 **What it changes on your computer:** it keeps its settings in `%APPDATA%\rustytree`, adds "Scan with RustyTree" to the right-click menu only if you switch that on, and uses the network only if you say yes to downloading the preview. [More about that](docs/what-it-changes.md).
 
+### Show disk usage in a rustyfiles tab
+
+This comes with the next version of RustyTree. In a version of rustyfiles that supports add-on tabs, open the installed RustyTree add-on and choose **Settings → rustyfiles → Show disk usage in a RustyTree tab**. You can open Settings before picking a drive. Then click the disk usage button next to a drive on Home. Switch tabs and come back to the same scan.
+
+![Settings on the welcome screen with Show disk usage in a RustyTree tab turned on](docs/pictures/disk-usage-tab.png)
+
+Turn the switch off to use the built-in view for new scans. After an update of RustyTree, rustyfiles shows its built-in view until you have opened the new RustyTree once; the switch stays on.
+
 ## Not checked yet
 
 RustyTree is young. These were never tried for real:
@@ -81,7 +89,7 @@ RustyTree is young. These were never tried for real:
 - The fast scan of a whole real drive, the one that asks for administrator rights.
 - Moving older versions or a whole set of numbered pictures to the real Recycle Bin. That was only tried with a pretended move; a single file was really moved.
 - Emptying the real Recycle Bin. That was only tried with a pretended bin.
-- The translations: 157 of the 267 texts were translated by machine, and no speaker has read them.
+- The translations: 159 of the 269 texts were translated by machine, and no speaker has read them.
 
 [The full list](docs/not-checked.md). If something looks wrong, please [open an issue](https://github.com/gad-ass/rustytree/issues) and say which Windows you have.
 

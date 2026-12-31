@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Visa diskanvändning på en RustyTree-flik",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Endast i en rustyfiles vars flikar kan visa tillägg. Andra behåller sin egen vy.",
  "Framed: files that take {n}% of the whole or more": "Inramade: filer som tar minst {n} % av helheten",
  "Free space": "Ledigt utrymme",
  "Scan with RustyTree": "Skanna med RustyTree",

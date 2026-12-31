@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Rādīt diska lietojumu RustyTree cilnē",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Tikai rustyfiles versijā, kuras cilnes var rādīt papildinājumus. Citas patur savu skatu.",
  "Framed: files that take {n}% of the whole or more": "Rāmī: faili, kas aizņem vismaz {n}% no kopējā apjoma",
  "Free space": "Brīvā vieta",
  "Scan with RustyTree": "Skenēt ar RustyTree",

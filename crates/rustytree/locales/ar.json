@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "عرض استخدام القرص في علامة تبويب RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "فقط في إصدار rustyfiles الذي تستطيع علامات تبويبه عرض الإضافات. تحتفظ الإصدارات الأخرى بعرضها الخاص.",
  "Framed: files that take {n}% of the whole or more": "داخل إطار: الملفات التي تشغل {n}% من الإجمالي أو أكثر",
  "Free space": "المساحة الحرة",
  "Scan with RustyTree": "الفحص باستخدام RustyTree",

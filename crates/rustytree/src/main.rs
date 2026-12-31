@@ -14,6 +14,7 @@ mod model;
 mod news;
 mod older;
 mod paint;
+mod page;
 mod preview;
 mod ready;
 mod recycle;
@@ -40,6 +41,7 @@ pub struct Args {
     pub uninstall: bool,
     /// Begin with the settings open.
     pub settings: bool,
+    pub page: Option<String>,
     /// Only put the entry into the right-click menu ("on") or take it out ("off"), without a window.
     pub menu: Option<String>,
 }
@@ -54,6 +56,7 @@ fn args(list: impl Iterator<Item = std::ffi::OsString>) -> Args {
             Some("--fast") => a.fast = true,
             Some("--uninstall") => a.uninstall = true,
             Some("--settings") => a.settings = true,
+            Some("--rustyfiles-page-v1") => a.page = Some(list.next().unwrap_or_default().to_string_lossy().into_owned()),
             Some("--menu") => a.menu = Some(list.next().map(|v| v.to_string_lossy().into_owned()).unwrap_or_default()),
             Some(s) if s.starts_with("--") => {}
             // (`C:` alone would be the folder a program is in on that drive; `.` at the end comes from the menu entry)
@@ -105,6 +108,9 @@ fn main() {
     if let Some(how) = &a.menu {
         std::process::exit(!change_menu(how, a.lang.as_deref()) as i32);
     }
+    if let Some(owner) = a.page.clone() {
+        page::request(owner);
+    }
     gpui_platform::application().with_assets(rf_ui::IconAssets).run(move |cx| {
         let s = settings::Settings::load();
         let l = view::first_look(&a, cx);
@@ -115,23 +121,41 @@ fn main() {
             Some([x, y, w, h]) => Bounds::new(point(px(x), px(y)), size(px(w.max(720.)), px(h.max(420.)))),
             None => Bounds::centered(None, size(px(1320.), px(820.)), cx),
         };
-        let options = WindowOptions {
+        let mut options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(720.), px(420.))),
             window_background: l.material,
             ..rf_ui::title_bar::window_options()
         };
+        if page::embedded() {
+            options.show = false;
+            options.focus = false;
+            options.titlebar = Some(gpui::TitlebarOptions::default());
+            options.is_resizable = false;
+            options.is_minimizable = false;
+            options.window_min_size = None;
+            options.window_background = gpui::WindowBackgroundAppearance::Opaque;
+        }
         let opened = rf_ui::root::open(options, cx, move |window, cx| {
             window.set_window_title("RustyTree");
             cx.new(|cx| view::View::new(a, s, window, cx))
         });
-        if let Err(e) = opened {
+        if let Err(e) = &opened {
             eprintln!("no window: {e:#}");
             cx.quit();
         }
         // (should the end below ever not be reached, the program ends all the same: nobody could see that it still runs)
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { recycle::end_after(Duration::from_secs(2)) }).detach();
-        cx.activate(true);
+        if page::embedded() {
+            if let Ok((handle, _)) = opened {
+                match handle.update(cx, |_, window, _| view::hwnd(window)) {
+                    Ok(child) if child != 0 => page::host(child, cx),
+                    _ => cx.quit(),
+                }
+            }
+        } else {
+            cx.activate(true);
+        }
     });
     recycle::wait_until_done();
     // The scan only reads, so nobody waits for its last folders. (Windows does: a program whose thread still waits for a busy hard disk

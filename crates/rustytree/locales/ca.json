@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Mostra l’ús del disc en una pestanya del RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Només en un rustyfiles amb pestanyes que puguin mostrar complements. Els altres mantenen la seva pròpia vista.",
  "Framed: files that take {n}% of the whole or more": "Amb marc: fitxers que ocupen almenys el {n}% del total",
  "Free space": "Espai lliure",
  "Scan with RustyTree": "Analitza amb RustyTree",

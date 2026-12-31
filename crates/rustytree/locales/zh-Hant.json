@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "在 RustyTree 分頁中顯示磁碟使用情況",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "僅適用於分頁能顯示附加元件的 rustyfiles。其他版本保留內建的檢視。",
  "Framed: files that take {n}% of the whole or more": "有外框：佔總量 {n}% 以上的檔案",
  "Free space": "可用空間",
  "Scan with RustyTree": "用 RustyTree 掃描",

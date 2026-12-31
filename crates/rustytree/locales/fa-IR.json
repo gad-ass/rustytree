@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "نمایش مصرف دیسک در زبانهٔ RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "فقط در نسخه‌ای از rustyfiles که زبانه‌هایش بتوانند افزونه‌ها را نشان دهند. نسخه‌های دیگر نمای خود را نگه می‌دارند.",
  "Framed: files that take {n}% of the whole or more": "در قاب: فایل‌هایی که {n}% کل یا بیشتر را می‌گیرند",
  "Free space": "فضای آزاد",
  "Scan with RustyTree": "بررسی با RustyTree",

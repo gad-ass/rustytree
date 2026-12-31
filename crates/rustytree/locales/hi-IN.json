@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "डिस्क का उपयोग RustyTree टैब में दिखाएँ",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "केवल उस rustyfiles में जिसके टैब ऐड-ऑन दिखा सकते हैं। बाकी अपना ही दृश्य रखते हैं।",
  "Framed: files that take {n}% of the whole or more": "फ़्रेम में: कुल का {n}% या अधिक लेने वाली फ़ाइलें",
  "Free space": "खाली स्थान",
  "Scan with RustyTree": "RustyTree से स्कैन करें",

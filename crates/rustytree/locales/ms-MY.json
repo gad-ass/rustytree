@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Tunjukkan penggunaan cakera dalam tab RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Hanya dalam rustyfiles yang tabnya boleh memaparkan alat tambah. Yang lain mengekalkan paparannya sendiri.",
  "Framed: files that take {n}% of the whole or more": "Berbingkai: fail yang mengambil {n}% atau lebih daripada keseluruhan",
  "Free space": "Ruang kosong",
  "Scan with RustyTree": "Imbas dengan RustyTree",

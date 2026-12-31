@@ -1,4 +1,6 @@
 {
+ "Show disk usage in a RustyTree tab": "Hiển thị mức sử dụng ổ đĩa trong thẻ RustyTree",
+ "Only in a rustyfiles whose tabs can show add-ons. Others keep their own view.": "Chỉ trong rustyfiles có thẻ hiển thị được tiện ích bổ sung. Các bản khác giữ chế độ xem riêng.",
  "Framed: files that take {n}% of the whole or more": "Có khung: các tệp chiếm từ {n}% tổng dung lượng trở lên",
  "Free space": "Dung lượng trống",
  "Scan with RustyTree": "Quét bằng RustyTree",
