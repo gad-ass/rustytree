@@ -2,7 +2,7 @@
 
 RustyTree shows what takes up the space on a Windows drive or in a folder: the folder tree on one side, a map on the other. A bigger file is a bigger tile.
 
-![The folder tree, and beside it the map coloured by file type: videos red, pictures purple, archives orange, documents green, code light blue, programs blue](docs/pictures/map.png)
+![A folder is chosen on the first screen and its map appears, the largest folder is opened and left again, and the colours change from size to file type](docs/pictures/main.gif)
 
 *The pictures show demo files and drives; their names and sizes are made up.*
 
@@ -18,21 +18,23 @@ In rustyfiles: Settings → Add-ons → RustyTree → Install.
 
 ## What it does
 
-**All drives at the start.** The first screen shows your drives by size, with what is used and free. Click one to scan it.
+**All drives at the start.** The first screen shows your drives by size. Click one to scan it.
 
-![The first screen: five drives as tiles, with used and free space](docs/pictures/start.png)
+**Map and tree.** Click a tile and the tree opens at that file. Double-click a folder to see it alone.
 
-**Map and tree.** The map fills while the scan runs. Click a tile and the tree opens at that file. Double-click a folder to see it alone. A numbered sequence of pictures is one row and one tile.
+**Colours.** At the start the map is coloured by size. File type, share of the folder and depth are the other choices.
+
+![The map coloured by file type: videos red, pictures purple, archives orange, documents green, code light blue, programs blue](docs/pictures/map.png)
 
 **Filter.** Type `kind:video`, `size:>1gb`, `*.zip` or part of a name, and only what matches is shown and counted.
 
 **Preview.** Point at a file and press Space. Hold Space and move the pointer to look through several.
 
-![Space held over a list of pictures and a film: the preview changes with the pointer](docs/pictures/preview.gif)
+![Space is held and the pointer moves down a list of pictures and a film: the preview follows it](docs/pictures/preview.gif)
 
 **Clean up.** It lists older versions (`cut_v1`, `cut_v2`, `cut_v3`) and files with the same content. Nothing is marked until you mark it. RustyTree cannot know whether a project still uses an older file, so check before you delete.
 
-![Older versions with the space they take, and where they are on the map](docs/pictures/older-versions.png)
+![Seven versions of one file in the list; the map shows where they are, and the tree is open at the chosen one](docs/pictures/older-versions.png)
 
 Everything else, with the search rules and the settings: [RustyTree in detail](docs/details.md).
 
@@ -48,7 +50,7 @@ On its own RustyTree is light or dark, as Windows is set, and does not look for 
 
 The preview is a part of rustyfiles 1.3.3 or later. If RustyTree finds none, it offers to download the official portable one (about 45 MB, 109 MB on the disk) and uses it for the preview only.
 
-rustyfiles also has a Disk usage page of its own. If that is enough for you, you do not need RustyTree. In a rustyfiles whose tabs can show add-ons, RustyTree can take its place: turn on "Show disk usage in a RustyTree tab" in the settings of RustyTree. [How that works](docs/details.md#in-a-tab-of-rustyfiles).
+rustyfiles also has a Disk usage page of its own. If that is enough for you, you do not need RustyTree. In a rustyfiles whose tabs can show add-ons, RustyTree can take its place: turn on "Show disk usage in a RustyTree tab" in its settings. [How that works](docs/details.md#in-a-tab-of-rustyfiles).
 
 ## Deleting and the network
 
