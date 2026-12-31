@@ -28,6 +28,7 @@ use crate::ask::{self, Card, List, Said, Tone};
 use crate::basket::{self, Basket};
 use crate::copies::{self, Copies, Line};
 use crate::fetch::{self, Bad, Fetch};
+use crate::folders::Folders;
 use crate::kept::{self, Compare, Kept};
 use crate::flow::{Drawn, Flow};
 use crate::lang::{self, LANGS, say};
@@ -49,6 +50,8 @@ use crate::Args;
 mod moving;
 #[path = "start.rs"]
 mod start;
+#[path = "tidy.rs"]
+mod tidy;
 
 /// So long the map keeps its places while files go to the bin.
 const MAP_RESTS: Duration = Duration::from_secs(2);
@@ -570,6 +573,13 @@ pub struct View {
     field: Entity<InputState>,
     wanted: String,
     typing: bool,
+    /// The same of the field over the lists of "Clean up", and how often they were looked through.
+    seek_field: Entity<InputState>,
+    sought: String,
+    seeking: bool,
+    seek_asked: u64,
+    /// Where no button marks anything.
+    folders: Folders,
     /// The word in the empty field.
     named: &'static str,
     /// What it asks for; `None` when that is nothing.
@@ -778,6 +788,11 @@ impl View {
             tab: Tab::Map,
             field,
             wanted: String::new(),
+            seek_field: View::new_seek_field(window, cx),
+            sought: String::new(),
+            seeking: false,
+            seek_asked: 0,
+            folders: Folders::default(),
             typing: false,
             named: "",
             filter: None,
@@ -846,6 +861,7 @@ impl View {
         }).detach();
         v.read_drives(cx);
         v.read_menu(cx);
+        v.read_folders(cx);
         if let Some(f) = a.folder {
             v.start(f, cx);
         }
@@ -2167,7 +2183,7 @@ impl View {
         let press = |v: &mut Self, key: &str, window: &mut Window, cx: &mut Context<Self>| {
             if v.over.is_none() {
                 window.focus(&v.focus, cx);
-                v.typing = false;
+                (v.typing, v.seeking) = (false, false);
                 v.key(&KeyDownEvent { keystroke: gpui::Keystroke { key: key.into(), ..Default::default() }, is_held: false, prefer_character_input: false }, window, cx);
             }
         };
@@ -2688,6 +2704,8 @@ impl View {
                         if let Some(t) = v.tree.clone() {
                             v.copies.drop_gone(&t);
                         }
+                        v.spare_again();
+                        v.seek_again(false, cx);
                         v.sift_copies();
                     }
                     if ended && v.copies.found().is_none_or(|f| f.cancelled) {
@@ -2734,6 +2752,8 @@ impl View {
                         if let Some(t) = v.tree.clone() {
                             v.copies.drop_gone(&t);
                         }
+                        v.spare_again();
+                        v.seek_again(false, cx);
                         v.sift_copies();
                         v.show_parts();
                     }
@@ -3166,7 +3186,7 @@ impl View {
                 cx.stop_propagation();
                 // (that press would have given the window the keyboard: Space is not to end up in the filter)
                 window.focus(&v.focus, cx);
-                v.typing = false;
+                (v.typing, v.seeking) = (false, false);
                 v.press_tick(at, e.modifiers.shift, window, cx);
             }))
             .on_click(|_, _, cx| cx.stop_propagation())
@@ -3184,16 +3204,21 @@ impl View {
         let Some(tree) = self.tree.clone().filter(|_| self.scan.is_none()) else { return };
         self.older_asked += 1;
         let before = self.older_before.as_ref().map(|b| b.0.clone());
-        let (number, asked) = (self.older_asked, self.age.now());
+        let (number, asked, sought) = (self.older_asked, self.age.now(), self.sought.clone());
+        let words = crate::folders::Words::of(&sought);
         cx.spawn(async move |this, cx| {
-            let (found, back) = cx.background_spawn(async move {
+            let (found, hits, back) = cx.background_spawn(async move {
                 let found = older::search(&tree);
+                let hits = words.map(|w| w.find(&tree, &older::things(&found)));
                 let back = before.map(|b| b.wait().find(&tree, &found));
-                (found, back)
+                (found, hits, back)
             }).await;
             let _ = this.update(cx, |v, cx| {
                 if v.older_asked == number && v.age.takes_answer(asked) {
                     v.older.take(found);
+                    v.spare_again();
+                    // (it was looked through at once: the list does not show all of it for a moment. With other words in the field meanwhile, anew)
+                    if v.sought == sought { v.older.aim(hits.map(Rc::new)) } else { v.seek_again(false, cx) }
                     v.lay_older();
                     v.older_back = back;
                     v.older_comes_back();
@@ -3271,6 +3296,7 @@ impl View {
             .when(marked, |d| d.child(line("g-below", I::ArrowDown, say("Unmark this and all below"), GroupDo::NoneBelow)))
             .child(line("g-all", I::Check, say("Mark all"), GroupDo::All))
             .when(marked, |d| d.child(line("g-none", I::CircleX, say("Unmark all"), GroupDo::None)))
+            .children(self.never_lines(&self.folders_of(group), cx))
             // (what is marked in this group, and nothing else: it marks nothing by itself)
             .when(recycle::DELETING, |d| d.child(div().my(px(4.)).h(px(1.)).bg(l.divider)).map(|d| {
                 let of = if self.tab == Tab::Older { self.older.marked_in(group) } else { self.copies.marked_in(group) };
@@ -3398,13 +3424,20 @@ impl View {
             return cx.notify();
         }
         if k.key == "f" && k.modifiers.control && !k.modifiers.alt && !k.modifiers.shift && self.tree.is_some() && matches!(self.over, None | Some(Over::Filters)) {
+            // (in "Clean up" first the field over the list that one looks at, and pressed again the one that is about everything)
+            if self.has_seek_field() && !self.seeking {
+                return self.go_to_seek_field(window, cx);
+            }
             return self.field.update(cx, |f, cx| {
                 f.focus(window, cx);
                 f.select_all(window, cx);
             });
         }
+        if k.key == "escape" && self.over.is_none() && self.leave_seek_field(window, cx) {
+            return;
+        }
         // (what is typed in the field is none of the window's keys)
-        if self.typing {
+        if self.typing || self.seeking {
             match k.key.as_str() {
                 "escape" | "f5" => {}
                 "enter" | "down" => {
@@ -4308,7 +4341,8 @@ impl View {
         };
         let sums = self.copies.sums();
         let (listed, wasted) = (sums.groups, sums.wasted);
-        let has = !self.copies.lines.is_empty();
+        // (also when none of it fits what stands in the field)
+        let has = self.copies.groups().next().is_some();
         let (marked, frees) = self.copies.marked();
         let title = match listed {
             0 if self.copies.has_own() => say("No items match the filter."),
@@ -4330,12 +4364,13 @@ impl View {
             .children(skipped.map(|s| div().text_color(l.ink2).child(s)))
             .child(h_flex().flex_wrap().gap(px(6.)).child(self.copies_from(cx))
                 .child(self.button("copies-again", Some(I::RefreshCw), "", true).tooltip(Self::tip(say("Search again"))).on_click(cx.listener(|v, _, _, cx| v.find_copies(true, cx)))))
-            .when(has && recycle::DELETING && !self.admin, |d| d.child(self.copies_marks(cx)));
+            .when(has && recycle::DELETING && !self.admin, |d| d.child(self.copies_marks(cx)))
+            .when(self.has_seek_field(), |d| d.child(self.seek_row(cx)));
         let list = uniform_list("copies", self.copies.lines.len(), cx.processor(|v, range: std::ops::Range<usize>, _, cx| {
             let lit = v.lit_lines();
             range.filter_map(|i| v.copies_line(i, &lit, cx)).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.copies_list);
-        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, cx)).child(list).child(Scrollbar::list("copies-bar", &self.copies_list, ScrollbarMode::Scrolling)))
+        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("copies-bar", &self.copies_list, ScrollbarMode::Scrolling)))
             .children(self.copies_parts(cx))
             .when((has || self.moves_here()) && recycle::DELETING && !self.admin, |d| d.child(self.go_row("copies-go", marked, frees, cx, |v, cx| v.ask_delete_copies(None, cx))))
     }
@@ -4418,7 +4453,7 @@ impl View {
     fn go_row(&self, id: &'static str, n: u64, size: u64, cx: &Context<Self>, go: fn(&mut Self, &mut Context<Self>)) -> Div {
         // (while something goes this waits for it, and the button says so)
         let words = if n > 0 && self.is_moving() { format!("{} ({} · {})", say("Add to the queue"), text::count(n), text::size(size)) } else { go_words(n, size) };
-        let row = v_flex().flex_shrink_0().px(px(14.)).py(px(8.)).border_t_1().border_color(self.look.divider);
+        let row = v_flex().flex_shrink_0().px(px(14.)).py(px(8.)).border_t_1().border_color(self.look.divider).children(self.hidden_marks());
         if n == 0 {
             return row.child(self.button(id, None, words, false).h(self.px(32.)).w_full().justify_center().border_1().border_color(self.look.divider).tooltip(Self::tip(say("Select files first."))));
         }
@@ -4560,6 +4595,7 @@ impl View {
             .child(cut(div()).child(clean(name)))
             .child(cut(div()).flex_1().text_color(l.ink3).child(clean(place)))
             .tooltip(Self::tip(clean(whole)))
+            .when(self.copies.is_spared(c), |d| d.child(self.spared_sign("spared", at)))
             .children(links.map(|s| div().flex_shrink_0().text_color(l.ink3).child(s)))
             .when(!on && self.copies.marked_in(group) > 0, |d| d.child(div().flex_shrink_0().text_color(l.ink2).child(say("stays"))))
             .child(div().w(self.px(76.)).flex_shrink_0().text_right().text_color(l.ink3).child(text::date(tree.total(n, &self.model.totals).mtime)))
@@ -4630,12 +4666,13 @@ impl View {
                     v.older.clear();
                     v.older.note = None;
                     cx.notify();
-                })))));
+                })))))
+            .when(self.has_seek_field(), |d| d.child(self.seek_row(cx)));
         let list = uniform_list("older", self.older.lines.len(), cx.processor(|v, range: std::ops::Range<usize>, _, cx| {
             let (lit, group) = (v.lit_lines(), v.pointed_versions());
             range.filter_map(|i| v.older_line(i, &lit, group, cx)).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.older_list);
-        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, cx)).child(list).child(Scrollbar::list("older-bar", &self.older_list, ScrollbarMode::Scrolling)))
+        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("older-bar", &self.older_list, ScrollbarMode::Scrolling)))
             .when((self.older.groups() > 0 || self.moves_here()) && recycle::DELETING && !self.admin, |d| d.child(self.go_row("older-go", marked, size, cx, |v, cx| v.ask_delete_older(None, cx))))
     }
 
@@ -4727,6 +4764,7 @@ impl View {
             })))
             .when(!self.admin, |d| d.child(if self.older.is_going(g, i) { self.going_sign("old", at) } else { self.tick("old", at, self.older.is_kept(g, i).then_some(needed), on.into(), cx) }))
             .child(cut(div()).flex_1().when(on, |d| d.text_color(l.ink2)).child(clean(&v.name)))
+            .when(self.older.is_spared(g, i), |d| d.child(self.spared_sign("old-spared", at)))
             .children(beside.map(|s| div().flex_shrink_0().text_color(l.ink2).child(s)))
             .child(div().w(self.px(76.)).flex_shrink_0().text_right().text_color(l.ink3).child(text::date(v.mtime)))
             .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().child(text::size(v.size)))
@@ -5174,6 +5212,7 @@ impl View {
                         v.over = Some(Over::Forget(v.kept.0, v.kept.1));
                         cx.notify();
                     })))))
+            .when(!self.admin && recycle::DELETING, |d| d.child(title(say("Clean up"))).child(self.never_part(cx)))
             .child(title(say("Language"))).child(languages)
             .when(!self.admin, |d| d.child(title(say("Context menu")))
                 .child(self.switch_row("menu", say("Scan with RustyTree"), self.menu).on_click(cx.listener(|v, _, _, cx| v.change_menu(cx)))))
@@ -5258,6 +5297,8 @@ impl View {
                 cx.write_to_clipboard(ClipboardItem::new_string(p2.to_string_lossy().into_owned()));
                 cx.notify();
             })))
+            // (of a file its folder, where it stands in one of the two lists)
+            .children(self.never_folder(node).map(|f| self.never_lines(&[f], cx)).unwrap_or_default())
             .when(self.tab == Tab::Largest && in_map, |d| d.child(line("m-list", I::Copy, copy_all.into()).on_click(cx.listener(|v, _, _, cx| {
                 v.over = None;
                 if let Some(t) = &v.tree {
@@ -5560,13 +5601,13 @@ impl View {
             Over::Menu { node, alone, at, in_map } => {
                 let size = window.viewport_size();
                 let x = at.x.min(size.width - self.px(282.)).max(px(4.));
-                let more = if self.why_not(node).is_some() { 84. } else { 0. };
+                let more = if self.why_not(node).is_some() { 84. } else { 0. } + if self.never_folder(node).is_some() { 32. } else { 0. };
                 let y = at.y.min(size.height - self.px(284. + more)).max(px(4.));
                 whole.child(held(div().absolute().left(x).top(y)).child(self.menu(node, alone, in_map, cx)))
             }
             Over::Group { group, at } => {
                 let size = window.viewport_size();
-                whole.child(held(div().absolute().left(at.x.min(size.width - self.px(282.)).max(px(4.))).top(at.y.min(size.height - self.px(232.)).max(px(4.)))).child(self.group_menu(group, cx)))
+                whole.child(held(div().absolute().left(at.x.min(size.width - self.px(282.)).max(px(4.))).top(at.y.min(size.height - self.px(232. + 32. * self.folders_of(group).len() as f32)).max(px(4.)))).child(self.group_menu(group, cx)))
             }
             Over::Earlier(at) => {
                 let size = window.viewport_size();
@@ -5672,6 +5713,7 @@ impl Render for View {
         if self.named != name {
             self.named = name;
             self.field.update(cx, |f, cx| f.set_placeholder(name, window, cx));
+            self.seek_field.update(cx, |f, cx| f.set_placeholder(say("Find in this list"), window, cx));
         }
         // (frames follow one another only while the tiles are on their way)
         match &self.flow {

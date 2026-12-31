@@ -286,5 +286,13 @@
  "about {n} min left": "נותרו כ-{n} דק׳",
  "less than a minute left": "נותרה פחות מדקה",
  "Still to be moved to the Recycle Bin: {items}": "עוד יש להעביר לסל המחזור: {items}",
- "Waiting: {n}": "ממתינים: {n}"
+ "Waiting: {n}": "ממתינים: {n}",
+ "Find in this list": "חיפוש ברשימה זו",
+ "Mark what was found": "סמן את מה שנמצא",
+ "Unmark what was found": "בטל סימון של מה שנמצא",
+ "Marked but not in the list now: {n}": "מסומנים אך כרגע לא ברשימה: {n}",
+ "Nothing in this list fits.": "שום דבר ברשימה זו אינו מתאים.",
+ "Never mark in {folder}": "לעולם אל תסמן ב-{folder}",
+ "In a folder where nothing is marked by a button": "בתיקייה שבה שום לחצן אינו מסמן דבר",
+ "Folders where no button marks anything": "תיקיות שבהן שום לחצן אינו מסמן דבר"
 }

@@ -286,5 +286,13 @@
  "about {n} min left": "atlikušas apm. {n} min",
  "less than a minute left": "atlikusi mazāk nekā minūte",
  "Still to be moved to the Recycle Bin: {items}": "Vēl jāpārvieto uz atkritni: {items}",
- "Waiting: {n}": "Gaida: {n}"
+ "Waiting: {n}": "Gaida: {n}",
+ "Find in this list": "Meklēt šajā sarakstā",
+ "Mark what was found": "Atzīmēt atrasto",
+ "Unmark what was found": "Noņemt atrastā atzīmes",
+ "Marked but not in the list now: {n}": "Atzīmēts, bet tagad nav sarakstā: {n}",
+ "Nothing in this list fits.": "Šajā sarakstā nekas neatbilst.",
+ "Never mark in {folder}": "Nekad neatzīmēt mapē {folder}",
+ "In a folder where nothing is marked by a button": "Mapē, kurā neviena poga neko neatzīmē",
+ "Folders where no button marks anything": "Mapes, kurās neviena poga neko neatzīmē"
 }

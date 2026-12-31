@@ -286,5 +286,13 @@
  "about {n} min left": "लगभग {n} मिनट शेष",
  "less than a minute left": "एक मिनट से कम शेष",
  "Still to be moved to the Recycle Bin: {items}": "रीसायकल बिन में ले जाना बाकी: {items}",
- "Waiting: {n}": "प्रतीक्षा में: {n}"
+ "Waiting: {n}": "प्रतीक्षा में: {n}",
+ "Find in this list": "इस सूची में खोजें",
+ "Mark what was found": "मिले हुए चिह्नित करें",
+ "Unmark what was found": "मिले हुए से चिह्न हटाएँ",
+ "Marked but not in the list now: {n}": "चिह्नित, पर अभी सूची में नहीं: {n}",
+ "Nothing in this list fits.": "इस सूची में कुछ भी मेल नहीं खाता।",
+ "Never mark in {folder}": "{folder} में कभी चिह्नित न करें",
+ "In a folder where nothing is marked by a button": "ऐसे फ़ोल्डर में जहाँ कोई बटन कुछ चिह्नित नहीं करता",
+ "Folders where no button marks anything": "फ़ोल्डर जहाँ कोई बटन कुछ चिह्नित नहीं करता"
 }

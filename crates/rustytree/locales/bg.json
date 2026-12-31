@@ -286,5 +286,13 @@
  "about {n} min left": "остават около {n} мин",
  "less than a minute left": "остава по-малко от минута",
  "Still to be moved to the Recycle Bin: {items}": "Още за преместване в Кошчето: {items}",
- "Waiting: {n}": "Чакат: {n}"
+ "Waiting: {n}": "Чакат: {n}",
+ "Find in this list": "Търсене в този списък",
+ "Mark what was found": "Маркиране на намереното",
+ "Unmark what was found": "Размаркиране на намереното",
+ "Marked but not in the list now: {n}": "Маркирани, но не в списъка сега: {n}",
+ "Nothing in this list fits.": "Нищо в този списък не отговаря.",
+ "Never mark in {folder}": "Никога да не се маркира в {folder}",
+ "In a folder where nothing is marked by a button": "В папка, където бутоните не маркират нищо",
+ "Folders where no button marks anything": "Папки, в които бутоните не маркират нищо"
 }

@@ -286,5 +286,13 @@
  "about {n} min left": "nog ongeveer {n} min",
  "less than a minute left": "nog minder dan een minuut",
  "Still to be moved to the Recycle Bin: {items}": "Nog naar de Prullenbak te verplaatsen: {items}",
- "Waiting: {n}": "Wacht: {n}"
+ "Waiting: {n}": "Wacht: {n}",
+ "Find in this list": "Zoeken in deze lijst",
+ "Mark what was found": "Gevonden items markeren",
+ "Unmark what was found": "Markering van gevonden items opheffen",
+ "Marked but not in the list now: {n}": "Gemarkeerd maar nu niet in de lijst: {n}",
+ "Nothing in this list fits.": "Niets in deze lijst komt overeen.",
+ "Never mark in {folder}": "Nooit markeren in {folder}",
+ "In a folder where nothing is marked by a button": "In een map waar geen enkele knop iets markeert",
+ "Folders where no button marks anything": "Mappen waar geen enkele knop iets markeert"
 }

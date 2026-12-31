@@ -286,5 +286,13 @@
  "about {n} min left": "ca. {n} min. tilbage",
  "less than a minute left": "under et minut tilbage",
  "Still to be moved to the Recycle Bin: {items}": "Mangler at blive flyttet til Papirkurven: {items}",
- "Waiting: {n}": "Venter: {n}"
+ "Waiting: {n}": "Venter: {n}",
+ "Find in this list": "Find på denne liste",
+ "Mark what was found": "Markér det fundne",
+ "Unmark what was found": "Fjern markering af det fundne",
+ "Marked but not in the list now: {n}": "Markeret, men ikke på listen nu: {n}",
+ "Nothing in this list fits.": "Intet på denne liste passer.",
+ "Never mark in {folder}": "Markér aldrig i {folder}",
+ "In a folder where nothing is marked by a button": "I en mappe, hvor ingen knap markerer noget",
+ "Folders where no button marks anything": "Mapper, hvor ingen knap markerer noget"
 }

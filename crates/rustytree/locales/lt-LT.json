@@ -286,5 +286,13 @@
  "about {n} min left": "liko apie {n} min.",
  "less than a minute left": "liko mažiau nei minutė",
  "Still to be moved to the Recycle Bin: {items}": "Dar reikia perkelti į Šiukšlinę: {items}",
- "Waiting: {n}": "Laukia: {n}"
+ "Waiting: {n}": "Laukia: {n}",
+ "Find in this list": "Rasti šiame sąraše",
+ "Mark what was found": "Pažymėti, kas rasta",
+ "Unmark what was found": "Atžymėti, kas rasta",
+ "Marked but not in the list now: {n}": "Pažymėta, bet dabar ne sąraše: {n}",
+ "Nothing in this list fits.": "Šiame sąraše niekas neatitinka.",
+ "Never mark in {folder}": "Niekada nežymėti aplanke {folder}",
+ "In a folder where nothing is marked by a button": "Aplanke, kuriame joks mygtukas nieko nežymi",
+ "Folders where no button marks anything": "Aplankai, kuriuose joks mygtukas nieko nežymi"
 }

@@ -286,5 +286,13 @@
  "about {n} min left": "залишилося близько {n} хв",
  "less than a minute left": "залишилося менше хвилини",
  "Still to be moved to the Recycle Bin: {items}": "Ще потрібно перемістити до Кошика: {items}",
- "Waiting: {n}": "Очікує: {n}"
+ "Waiting: {n}": "Очікує: {n}",
+ "Find in this list": "Знайти в цьому списку",
+ "Mark what was found": "Позначити знайдене",
+ "Unmark what was found": "Зняти позначку зі знайденого",
+ "Marked but not in the list now: {n}": "Позначено, але зараз не в списку: {n}",
+ "Nothing in this list fits.": "У цьому списку нічого не підходить.",
+ "Never mark in {folder}": "Ніколи не позначати в {folder}",
+ "In a folder where nothing is marked by a button": "У папці, де кнопки нічого не позначають",
+ "Folders where no button marks anything": "Папки, де кнопки нічого не позначають"
 }

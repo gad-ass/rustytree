@@ -286,5 +286,13 @@
  "about {n} min left": "nog omtrent {n} min.",
  "less than a minute left": "nog minder as 'n minuut",
  "Still to be moved to the Recycle Bin: {items}": "Moet nog na die Asblik geskuif word: {items}",
- "Waiting: {n}": "Wag: {n}"
+ "Waiting: {n}": "Wag: {n}",
+ "Find in this list": "Soek in hierdie lys",
+ "Mark what was found": "Merk wat gevind is",
+ "Unmark what was found": "Ontmerk wat gevind is",
+ "Marked but not in the list now: {n}": "Gemerk, maar nie nou in die lys nie: {n}",
+ "Nothing in this list fits.": "Niks in hierdie lys pas nie.",
+ "Never mark in {folder}": "Moet nooit in {folder} merk nie",
+ "In a folder where nothing is marked by a button": "In 'n vouer waar geen knoppie iets merk nie",
+ "Folders where no button marks anything": "Vouers waar geen knoppie iets merk nie"
 }

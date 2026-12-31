@@ -286,5 +286,13 @@
  "about {n} min left": "剩余约 {n} 分钟",
  "less than a minute left": "剩余不到一分钟",
  "Still to be moved to the Recycle Bin: {items}": "仍需移入回收站：{items}",
- "Waiting: {n}": "等待中：{n}"
+ "Waiting: {n}": "等待中：{n}",
+ "Find in this list": "在此列表中查找",
+ "Mark what was found": "标记找到的项目",
+ "Unmark what was found": "取消标记找到的项目",
+ "Marked but not in the list now: {n}": "已标记但当前不在列表中：{n}",
+ "Nothing in this list fits.": "此列表中没有匹配的项目。",
+ "Never mark in {folder}": "从不标记 {folder} 中的内容",
+ "In a folder where nothing is marked by a button": "位于任何按钮都不会标记内容的文件夹中",
+ "Folders where no button marks anything": "任何按钮都不会标记内容的文件夹"
 }

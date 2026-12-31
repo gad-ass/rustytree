@@ -286,5 +286,13 @@
  "about {n} min left": "մնաց մոտ {n} րոպե",
  "less than a minute left": "մնաց մեկ րոպեից պակաս",
  "Still to be moved to the Recycle Bin: {items}": "Դեռ պետք է տեղափոխվի ջնջվածների զամբյուղ՝ {items}",
- "Waiting: {n}": "Սպասում է՝ {n}"
+ "Waiting: {n}": "Սպասում է՝ {n}",
+ "Find in this list": "Գտնել այս ցանկում",
+ "Mark what was found": "Նշել գտնվածը",
+ "Unmark what was found": "Հանել գտնվածի նշումը",
+ "Marked but not in the list now: {n}": "Նշված է, բայց հիմա ցանկում չէ՝ {n}",
+ "Nothing in this list fits.": "Այս ցանկում ոչինչ չի համապատասխանում։",
+ "Never mark in {folder}": "Երբեք չնշել այստեղ՝ {folder}",
+ "In a folder where nothing is marked by a button": "Պանակում, որտեղ ոչ մի կոճակ ոչինչ չի նշում",
+ "Folders where no button marks anything": "Պանակներ, որտեղ ոչ մի կոճակ ոչինչ չի նշում"
 }

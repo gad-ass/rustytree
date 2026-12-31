@@ -286,5 +286,13 @@
  "about {n} min left": "នៅសល់ប្រហែល {n} នាទី",
  "less than a minute left": "នៅសល់តិចជាងមួយនាទី",
  "Still to be moved to the Recycle Bin: {items}": "នៅត្រូវផ្លាស់ទីទៅធុងចោលសម្រាម៖ {items}",
- "Waiting: {n}": "កំពុងរង់ចាំ៖ {n}"
+ "Waiting: {n}": "កំពុងរង់ចាំ៖ {n}",
+ "Find in this list": "ស្វែងរកក្នុងបញ្ជីនេះ",
+ "Mark what was found": "សម្គាល់អ្វីដែលរកឃើញ",
+ "Unmark what was found": "ដោះសម្គាល់អ្វីដែលរកឃើញ",
+ "Marked but not in the list now: {n}": "បានសម្គាល់ ប៉ុន្តែឥឡូវមិននៅក្នុងបញ្ជី៖ {n}",
+ "Nothing in this list fits.": "គ្មានអ្វីក្នុងបញ្ជីនេះត្រូវគ្នាទេ។",
+ "Never mark in {folder}": "កុំសម្គាល់ក្នុង {folder} ជាដាច់ខាត",
+ "In a folder where nothing is marked by a button": "ក្នុងថតដែលគ្មានប៊ូតុងណាសម្គាល់អ្វីទេ",
+ "Folders where no button marks anything": "ថតដែលគ្មានប៊ូតុងណាសម្គាល់អ្វី"
 }

@@ -286,5 +286,13 @@
  "about {n} min left": "sekitar {n} mnt lagi",
  "less than a minute left": "kurang dari semenit lagi",
  "Still to be moved to the Recycle Bin: {items}": "Masih harus dipindahkan ke Recycle Bin: {items}",
- "Waiting: {n}": "Menunggu: {n}"
+ "Waiting: {n}": "Menunggu: {n}",
+ "Find in this list": "Cari di daftar ini",
+ "Mark what was found": "Tandai yang ditemukan",
+ "Unmark what was found": "Hapus tanda yang ditemukan",
+ "Marked but not in the list now: {n}": "Ditandai tetapi kini tidak di daftar: {n}",
+ "Nothing in this list fits.": "Tidak ada yang cocok di daftar ini.",
+ "Never mark in {folder}": "Jangan pernah tandai di {folder}",
+ "In a folder where nothing is marked by a button": "Di folder tempat tidak ada tombol yang menandai apa pun",
+ "Folders where no button marks anything": "Folder tempat tidak ada tombol yang menandai apa pun"
 }

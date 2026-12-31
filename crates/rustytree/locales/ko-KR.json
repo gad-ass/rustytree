@@ -286,5 +286,13 @@
  "about {n} min left": "약 {n}분 남음",
  "less than a minute left": "1분 미만 남음",
  "Still to be moved to the Recycle Bin: {items}": "아직 휴지통으로 이동할 항목: {items}",
- "Waiting: {n}": "대기 중: {n}"
+ "Waiting: {n}": "대기 중: {n}",
+ "Find in this list": "이 목록에서 찾기",
+ "Mark what was found": "찾은 항목 표시",
+ "Unmark what was found": "찾은 항목 표시 해제",
+ "Marked but not in the list now: {n}": "표시되었지만 지금 목록에 없음: {n}",
+ "Nothing in this list fits.": "이 목록에 일치하는 항목이 없습니다.",
+ "Never mark in {folder}": "{folder}에서는 표시하지 않음",
+ "In a folder where nothing is marked by a button": "어떤 버튼도 표시하지 않는 폴더에 있음",
+ "Folders where no button marks anything": "어떤 버튼도 표시하지 않는 폴더"
 }

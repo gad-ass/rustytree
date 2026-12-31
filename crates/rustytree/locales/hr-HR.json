@@ -286,5 +286,13 @@
  "about {n} min left": "još oko {n} min",
  "less than a minute left": "još manje od minute",
  "Still to be moved to the Recycle Bin: {items}": "Još treba premjestiti u Koš za smeće: {items}",
- "Waiting: {n}": "Čeka: {n}"
+ "Waiting: {n}": "Čeka: {n}",
+ "Find in this list": "Pronađi na ovom popisu",
+ "Mark what was found": "Označi pronađeno",
+ "Unmark what was found": "Poništi oznaku pronađenog",
+ "Marked but not in the list now: {n}": "Označeno, ali sada nije na popisu: {n}",
+ "Nothing in this list fits.": "Ništa na ovom popisu ne odgovara.",
+ "Never mark in {folder}": "Nikad ne označavaj u {folder}",
+ "In a folder where nothing is marked by a button": "U mapi u kojoj nijedan gumb ništa ne označava",
+ "Folders where no button marks anything": "Mape u kojima nijedan gumb ništa ne označava"
 }

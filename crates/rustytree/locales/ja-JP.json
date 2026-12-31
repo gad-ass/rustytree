@@ -286,5 +286,13 @@
  "about {n} min left": "残り約 {n} 分",
  "less than a minute left": "残り 1 分未満",
  "Still to be moved to the Recycle Bin: {items}": "ごみ箱への移動が残っています: {items}",
- "Waiting: {n}": "待機中: {n}"
+ "Waiting: {n}": "待機中: {n}",
+ "Find in this list": "このリスト内を検索",
+ "Mark what was found": "見つかったものをマーク",
+ "Unmark what was found": "見つかったもののマークを外す",
+ "Marked but not in the list now: {n}": "マーク済みで今はリストにないもの: {n}",
+ "Nothing in this list fits.": "このリストに一致するものはありません。",
+ "Never mark in {folder}": "{folder} では決してマークしない",
+ "In a folder where nothing is marked by a button": "どのボタンでもマークされないフォルダー内です",
+ "Folders where no button marks anything": "どのボタンでもマークされないフォルダー"
 }

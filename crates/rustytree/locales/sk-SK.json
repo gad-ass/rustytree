@@ -286,5 +286,13 @@
  "about {n} min left": "zostáva asi {n} min",
  "less than a minute left": "zostáva menej ako minúta",
  "Still to be moved to the Recycle Bin: {items}": "Do Koša treba ešte presunúť: {items}",
- "Waiting: {n}": "Čaká: {n}"
+ "Waiting: {n}": "Čaká: {n}",
+ "Find in this list": "Nájsť v tomto zozname",
+ "Mark what was found": "Označiť nájdené",
+ "Unmark what was found": "Zrušiť označenie nájdených",
+ "Marked but not in the list now: {n}": "Označené, ale teraz nie je v zozname: {n}",
+ "Nothing in this list fits.": "V tomto zozname nič nevyhovuje.",
+ "Never mark in {folder}": "Nikdy neoznačovať v {folder}",
+ "In a folder where nothing is marked by a button": "V priečinku, kde tlačidlá nič neoznačujú",
+ "Folders where no button marks anything": "Priečinky, kde tlačidlá nič neoznačujú"
 }

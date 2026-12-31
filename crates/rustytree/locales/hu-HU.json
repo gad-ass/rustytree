@@ -286,5 +286,13 @@
  "about {n} min left": "még kb. {n} perc",
  "less than a minute left": "még kevesebb mint egy perc",
  "Still to be moved to the Recycle Bin: {items}": "Még áthelyezendő a Lomtárba: {items}",
- "Waiting: {n}": "Várakozik: {n}"
+ "Waiting: {n}": "Várakozik: {n}",
+ "Find in this list": "Keresés ebben a listában",
+ "Mark what was found": "A találatok megjelölése",
+ "Unmark what was found": "A találatok jelölésének törlése",
+ "Marked but not in the list now: {n}": "Megjelölve, de most nincs a listában: {n}",
+ "Nothing in this list fits.": "Ebben a listában semmi sem felel meg.",
+ "Never mark in {folder}": "Soha ne jelöljön itt: {folder}",
+ "In a folder where nothing is marked by a button": "Olyan mappában, ahol egyik gomb sem jelöl meg semmit",
+ "Folders where no button marks anything": "Mappák, ahol egyik gomb sem jelöl meg semmit"
 }

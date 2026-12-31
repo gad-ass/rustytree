@@ -286,5 +286,13 @@
  "about {n} min left": "noch etwa {n} Min.",
  "less than a minute left": "noch weniger als eine Minute",
  "Still to be moved to the Recycle Bin: {items}": "Noch in den Papierkorb zu verschieben: {items}",
- "Waiting: {n}": "Wartet: {n}"
+ "Waiting: {n}": "Wartet: {n}",
+ "Find in this list": "In dieser Liste suchen",
+ "Mark what was found": "Gefundene markieren",
+ "Unmark what was found": "Markierung der gefundenen aufheben",
+ "Marked but not in the list now: {n}": "Markiert, aber gerade nicht in der Liste: {n}",
+ "Nothing in this list fits.": "Nichts in dieser Liste passt.",
+ "Never mark in {folder}": "Nie markieren in {folder}",
+ "In a folder where nothing is marked by a button": "In einem Ordner, in dem keine Schaltfläche etwas markiert",
+ "Folders where no button marks anything": "Ordner, in denen keine Schaltfläche etwas markiert"
 }

@@ -286,5 +286,13 @@
  "about {n} min left": "còn khoảng {n} phút",
  "less than a minute left": "còn chưa đến một phút",
  "Still to be moved to the Recycle Bin: {items}": "Còn phải chuyển vào Thùng rác: {items}",
- "Waiting: {n}": "Đang chờ: {n}"
+ "Waiting: {n}": "Đang chờ: {n}",
+ "Find in this list": "Tìm trong danh sách này",
+ "Mark what was found": "Đánh dấu những mục tìm thấy",
+ "Unmark what was found": "Bỏ đánh dấu những mục tìm thấy",
+ "Marked but not in the list now: {n}": "Đã đánh dấu nhưng hiện không có trong danh sách: {n}",
+ "Nothing in this list fits.": "Không có gì trong danh sách này khớp.",
+ "Never mark in {folder}": "Không bao giờ đánh dấu trong {folder}",
+ "In a folder where nothing is marked by a button": "Trong thư mục mà không nút nào đánh dấu gì",
+ "Folders where no button marks anything": "Thư mục mà không nút nào đánh dấu gì"
 }

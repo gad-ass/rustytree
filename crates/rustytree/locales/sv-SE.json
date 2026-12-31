@@ -286,5 +286,13 @@
  "about {n} min left": "ca {n} min kvar",
  "less than a minute left": "mindre än en minut kvar",
  "Still to be moved to the Recycle Bin: {items}": "Återstår att flytta till Papperskorgen: {items}",
- "Waiting: {n}": "Väntar: {n}"
+ "Waiting: {n}": "Väntar: {n}",
+ "Find in this list": "Sök i den här listan",
+ "Mark what was found": "Markera det som hittades",
+ "Unmark what was found": "Avmarkera det som hittades",
+ "Marked but not in the list now: {n}": "Markerade men inte i listan nu: {n}",
+ "Nothing in this list fits.": "Inget i den här listan passar.",
+ "Never mark in {folder}": "Markera aldrig i {folder}",
+ "In a folder where nothing is marked by a button": "I en mapp där ingen knapp markerar något",
+ "Folders where no button marks anything": "Mappar där ingen knapp markerar något"
 }

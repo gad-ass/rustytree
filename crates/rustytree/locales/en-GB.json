@@ -286,5 +286,13 @@
  "about {n} min left": "about {n} min left",
  "less than a minute left": "less than a minute left",
  "Still to be moved to the Recycle Bin: {items}": "Still to be moved to the Recycle Bin: {items}",
- "Waiting: {n}": "Waiting: {n}"
+ "Waiting: {n}": "Waiting: {n}",
+ "Find in this list": "Find in this list",
+ "Mark what was found": "Mark what was found",
+ "Unmark what was found": "Unmark what was found",
+ "Marked but not in the list now: {n}": "Marked but not in the list now: {n}",
+ "Nothing in this list fits.": "Nothing in this list fits.",
+ "Never mark in {folder}": "Never mark in {folder}",
+ "In a folder where nothing is marked by a button": "In a folder where nothing is marked by a button",
+ "Folders where no button marks anything": "Folders where no button marks anything"
 }

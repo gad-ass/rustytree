@@ -7,6 +7,7 @@ mod basket;
 mod copies;
 mod fetch;
 mod flow;
+mod folders;
 mod kept;
 mod lang;
 mod look;

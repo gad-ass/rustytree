@@ -286,5 +286,13 @@
  "about {n} min left": "يتبقى نحو {n} دقيقة",
  "less than a minute left": "يتبقى أقل من دقيقة",
  "Still to be moved to the Recycle Bin: {items}": "ما زال يجب نقله إلى سلة المحذوفات: {items}",
- "Waiting: {n}": "في الانتظار: {n}"
+ "Waiting: {n}": "في الانتظار: {n}",
+ "Find in this list": "بحث في هذه القائمة",
+ "Mark what was found": "تحديد ما عُثر عليه",
+ "Unmark what was found": "إلغاء تحديد ما عُثر عليه",
+ "Marked but not in the list now: {n}": "محدد لكنه ليس في القائمة الآن: {n}",
+ "Nothing in this list fits.": "لا شيء في هذه القائمة يطابق.",
+ "Never mark in {folder}": "عدم التحديد أبدًا في {folder}",
+ "In a folder where nothing is marked by a button": "في مجلد لا يحدد فيه أي زر شيئًا",
+ "Folders where no button marks anything": "مجلدات لا يحدد فيها أي زر شيئًا"
 }

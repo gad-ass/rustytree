@@ -12,6 +12,7 @@ use std::sync::Arc;
 use rustytree_scan::versions::{self, Contents, Group, Warning};
 use rustytree_scan::{NodeId, State, Totals, Tree};
 
+use crate::folders::{Sought, Things};
 use crate::lang::say;
 use crate::queue::Lock;
 use crate::recycle;
@@ -153,6 +154,11 @@ pub struct Back {
     keep: usize,
 }
 
+/// All versions of what was found, each by its first entry.
+pub fn things(found: &[Found]) -> Things {
+    found.iter().flat_map(|f| &f.group.versions).filter_map(|v| Some((*v.ids.first()?, v.ids.clone()))).collect()
+}
+
 /// One number for all that is in a version: the name, size and time of every file, all levels down. `None` where a folder in it was not
 /// read: then nobody can say that it is the same.
 fn print_of(tree: &Tree, ids: &[NodeId]) -> Option<u64> {
@@ -276,6 +282,11 @@ pub struct Older {
     pub note: Option<String>,
     /// What is on its way to the bin: it has no mark and gets none, and it is none of the versions that stay.
     lock: Rc<Lock>,
+    /// What the field over the list found, by the first entry of a version; `None` with nothing in the field. It is about the lines alone:
+    /// what is marked stays so, listed or not.
+    hits: Option<Rc<HashSet<NodeId>>>,
+    /// In the folders where no button marks anything, by the first entry of a version.
+    spared: Rc<HashSet<NodeId>>,
     /// Forgotten whenever the list or a mark changes.
     sums: RefCell<Option<Rc<Sums>>>,
 }
@@ -289,9 +300,98 @@ pub struct Sums {
     pub to_mark: Option<(u64, u64)>,
     /// All entries marked, for the map; `None` when nothing is.
     pub on_map: Option<Rc<HashSet<NodeId>>>,
+    /// `None` with nothing in the field over the list.
+    pub sought: Option<Sought>,
 }
 
 impl Older {
+    /// All versions found, for whoever looks where they lie.
+    pub fn things(&self) -> Things {
+        things(&self.found)
+    }
+
+    /// Lists only the groups with one of these in them. No mark comes or goes with it.
+    pub fn narrow(&mut self, hits: Option<Rc<HashSet<NodeId>>>) {
+        self.aim(hits);
+        self.fold();
+    }
+
+    /// The same for something that is listed only after this.
+    pub fn aim(&mut self, hits: Option<Rc<HashSet<NodeId>>>) {
+        self.hits = hits;
+        self.sums.take();
+    }
+
+    /// In these no button marks anything. What is marked in them was marked by hand and stays so.
+    pub fn spare(&mut self, spared: HashSet<NodeId>) {
+        self.spared = Rc::new(spared);
+        self.sums.take();
+    }
+
+    /// Somebody has just said that nothing is to be marked there.
+    pub fn unmark_spared(&mut self) {
+        self.marks.retain(|n| !self.spared.contains(n));
+        self.sums.take();
+    }
+
+    pub fn is_spared(&self, g: usize, v: usize) -> bool {
+        self.first(g, v).is_some_and(|n| self.spared.contains(&n))
+    }
+
+    fn is_hit(&self, g: usize, v: usize) -> bool {
+        self.hits.as_ref().is_none_or(|h| self.first(g, v).is_some_and(|n| h.contains(&n)))
+    }
+
+    fn has_hit(&self, g: usize) -> bool {
+        self.hits.is_none() || (0..self.group(g).map_or(0, |g| g.versions.len())).any(|v| self.is_hit(g, v))
+    }
+
+    /// What was found of a group, the marked ones or those that its box would mark.
+    fn found_in(&self, g: usize, keep: Option<usize>) -> Vec<NodeId> {
+        let hit = |n: &NodeId| self.hits.as_ref().is_none_or(|h| h.contains(n));
+        match keep {
+            // (where something does not fit it has no box until somebody looks into it)
+            Some(keep) if self.ticked(g, keep).is_some() => self.older_in(g, keep).into_iter().filter(|n| hit(n) && !self.marks.contains(n)).collect(),
+            Some(_) => Vec::new(),
+            None => (0..self.group(g).map_or(0, |g| g.versions.len())).filter_map(|v| self.first(g, v)).filter(|n| hit(n) && self.marks.contains(n)).collect(),
+        }
+    }
+
+    /// Marks of what was found the versions that the button would mark.
+    pub fn mark_found(&mut self, keep: usize) {
+        for g in self.in_view().to_vec() {
+            let these = self.found_in(g, Some(keep));
+            if !these.is_empty() {
+                self.marks.extend(these);
+                self.remember(g);
+            }
+        }
+        self.sums.take();
+    }
+
+    pub fn unmark_found(&mut self) {
+        for g in self.in_view().to_vec() {
+            let these = self.found_in(g, None);
+            if !these.is_empty() {
+                these.iter().for_each(|n| _ = self.marks.remove(n));
+                self.remember(g);
+            }
+        }
+        self.sums.take();
+    }
+
+    fn sought(&self, keep: usize) -> Option<Sought> {
+        self.hits.as_ref()?;
+        let shown: Vec<usize> = self.in_view().iter().copied().filter(|&g| self.has_hit(g)).collect();
+        let marked: usize = shown.iter().map(|&g| self.marked_in(g)).sum();
+        Some(Sought {
+            groups: (shown.len(), self.in_view().len()),
+            hidden: self.marked().0.saturating_sub(marked as u64),
+            marks: shown.iter().any(|&g| !self.found_in(g, Some(keep)).is_empty()),
+            unmarks: shown.iter().any(|&g| !self.found_in(g, None).is_empty()),
+        })
+    }
+
     /// These are on their way to the bin, or not any more.
     pub fn lock(&mut self, lock: Rc<Lock>) {
         self.lock = lock;
@@ -342,7 +442,7 @@ impl Older {
     pub fn sums(&self, keep: usize) -> Rc<Sums> {
         let mut now = self.sums.borrow_mut();
         now.take_if(|s| s.keep != keep);
-        now.get_or_insert_with(|| Rc::new(Sums { keep, frees: self.frees(keep), marked: self.marked(), to_mark: self.left_to_mark(keep), on_map: self.on_map().map(Rc::new) })).clone()
+        now.get_or_insert_with(|| Rc::new(Sums { keep, frees: self.frees(keep), marked: self.marked(), to_mark: self.left_to_mark(keep), on_map: self.on_map().map(Rc::new), sought: self.sought(keep) })).clone()
     }
 
     /// What is marked and unfolded, to find it again after another scan.
@@ -395,6 +495,11 @@ impl Older {
         self.let_go.retain(|n| there.contains(n));
         self.chosen_by_hand.retain(|n| there.contains(n));
         (self.found, self.done) = (found, true);
+        // (`lay` lists it, and until then nothing is: the old places are other groups now, or none)
+        (self.listed, self.sure, self.quiet) = (Vec::new(), 0, 0);
+        (self.lines, self.group_of) = (Vec::new(), HashMap::new());
+        // (whoever hands this over says both anew: another scan has other numbers)
+        (self.hits, self.spared) = (None, Rc::default());
         self.sums.take();
     }
 
@@ -455,10 +560,12 @@ impl Older {
         self.sums.take();
         let reason = |i: usize| Reason::of(&self.found[i].group);
         let mut lines = Vec::new();
-        for of in self.in_view().chunk_by(|a, b| reason(*a) == reason(*b)) {
+        let shown: Vec<usize> = self.in_view().iter().copied().filter(|&g| self.has_hit(g)).collect();
+        for of in shown.chunk_by(|a, b| reason(*a) == reason(*b)) {
             if let Some(r) = reason(of[0]) {
                 lines.push(Line::Reason(r, of.len()));
-                if self.is_folded(r) {
+                // (what somebody looks for is not to be under a heading)
+                if self.is_folded(r) && self.hits.is_none() {
                     continue;
                 }
             }
@@ -479,6 +586,9 @@ impl Older {
             }
         }
         self.lines = lines;
+        if self.hits.is_some() {
+            return;
+        }
         if self.quiet > 0 {
             self.lines.push(Line::Quiet(self.quiet));
         }
@@ -669,10 +779,11 @@ impl Older {
         }
     }
 
-    /// What its box marks: all but the `keep` newest, and none that is needed. (In a doubtful one too: there somebody looks at it.)
+    /// What its box marks: all but the `keep` newest, and none that is needed or in a folder that is spared. (In a doubtful one too: there
+    /// somebody looks at it.)
     fn older_in(&self, g: usize, keep: usize) -> Vec<NodeId> {
         let Some(f) = self.found.get(g) else { return Vec::new() };
-        self.older_ones(g, keep).into_iter().filter(|&v| f.kept.get(v) == Some(&false)).filter_map(|v| f.group.versions[v].ids.first().copied()).collect()
+        self.older_ones(g, keep).into_iter().filter(|&v| f.kept.get(v) == Some(&false)).filter_map(|v| f.group.versions[v].ids.first().copied()).filter(|n| !self.spared.contains(n)).collect()
     }
 
     /// The box of a group. `None` where it has none: nothing in it may go, or something does not fit and nobody has unfolded it.
@@ -717,7 +828,8 @@ impl Older {
         for g in self.listed.clone() {
             let Some(n) = self.key(g) else { continue };
             if self.chosen_by_hand.contains(&n) {
-                let older = self.older_in(g, keep);
+                // (also what somebody marked by hand in a folder that is spared)
+                let older: Vec<NodeId> = self.older_ones(g, keep).into_iter().filter_map(|v| self.first(g, v)).collect();
                 let stay: Vec<NodeId> = self.group(g).into_iter().flat_map(|g| &g.versions).filter_map(|v| v.ids.first().copied()).filter(|n| !older.contains(n)).collect();
                 stay.iter().for_each(|n| _ = self.marks.remove(n));
                 self.sums.take();
@@ -1144,6 +1256,62 @@ mod tests {
         o.lock(Rc::default());
         o.mark_these(&HashSet::from([1, 7]));
         assert_eq!(marks(&o), [1, 7]);
+    }
+
+    #[test]
+    fn looking_for_something_only_narrows_the_list() {
+        let mut o = older(vec![found(&[1, 2, 3], vec![], &[]), found(&[4, 5, 6], vec![], &[])], 1);
+        let look = |o: &mut Older, n: &[NodeId]| {
+            o.narrow(Some(Rc::new(n.iter().copied().collect())));
+            o.sums(1).sought.unwrap()
+        };
+        let heads = |o: &Older| [0, 1].map(|g| o.lines.contains(&Line::Head(g)));
+        o.mark_all(1);
+        assert_eq!(look(&mut o, &[6]), Sought { groups: (1, 2), hidden: 2, marks: false, unmarks: true });
+        assert_eq!((marks(&o), heads(&o), o.marked().0), (vec![2, 3, 5, 6], [false, true], 4));
+        // the buttons are about what was found alone
+        o.unmark_found();
+        assert_eq!((marks(&o), o.sums(1).sought.unwrap().marks), (vec![2, 3, 5], true));
+        o.mark_found(1);
+        assert_eq!(marks(&o), [2, 3, 5, 6]);
+        // the newest is found, and is nothing that a button marks
+        assert_eq!(look(&mut o, &[4]), Sought { groups: (1, 2), hidden: 2, marks: false, unmarks: false });
+        assert_eq!(look(&mut o, &[]), Sought { groups: (0, 2), hidden: 4, marks: false, unmarks: false });
+        o.narrow(None);
+        assert_eq!((marks(&o), heads(&o), o.sums(1).sought), (vec![2, 3, 5, 6], [true, true], None));
+    }
+
+    #[test]
+    fn a_shorter_result_is_not_listed_by_the_places_of_the_one_before() {
+        let mut o = older(vec![found(&[1, 2], vec![], &[]), found(&[3, 4], vec![], &[]), found(&[5, 6], vec![], &[])], 1);
+        o.take(vec![found(&[5, 6], vec![], &[])]);
+        o.narrow(None);
+        assert!(!o.lines.iter().any(|l| matches!(l, Line::Head(_))) && !o.has_marks());
+        o.lay(1, |_| true);
+        assert!(o.lines.contains(&Line::Head(0)));
+    }
+
+    #[test]
+    fn no_button_marks_in_a_folder_that_is_spared() {
+        let mut o = older(vec![found(&[1, 2, 3], vec![], &[]), found(&[4, 5, 6], vec![], &[])], 1);
+        o.spare(HashSet::from([3, 5, 6]));
+        o.mark_all(1);
+        assert_eq!((marks(&o), o.ticked(0, 1), o.ticked(1, 1)), (vec![2], Some(Ticked::All), None));
+        o.set_group(1, 1, true);
+        o.lay(2, |_| true);
+        o.mark_again(2);
+        assert!(!o.has_marks());
+        o.lay(1, |_| true);
+        o.mark_again(1);
+        o.narrow(Some(Rc::new(HashSet::from([3, 5]))));
+        o.mark_found(1);
+        assert!(marks(&o).iter().all(|n| *n == 2));
+        // a hand does, and what it marked stays until somebody spares its folder
+        assert!(o.set(0, 2, true) && o.is_spared(0, 2) && !o.is_spared(0, 1));
+        o.spare(HashSet::from([3, 5, 6]));
+        assert!(marks(&o).contains(&3));
+        o.unmark_spared();
+        assert!(!marks(&o).contains(&3));
     }
 
     #[test]

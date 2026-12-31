@@ -286,5 +286,13 @@
  "about {n} min left": "حدود {n} دقیقه مانده",
  "less than a minute left": "کمتر از یک دقیقه مانده",
  "Still to be moved to the Recycle Bin: {items}": "هنوز باید به سطل بازیافت منتقل شود: {items}",
- "Waiting: {n}": "در انتظار: {n}"
+ "Waiting: {n}": "در انتظار: {n}",
+ "Find in this list": "یافتن در این فهرست",
+ "Mark what was found": "علامت‌گذاری یافته‌ها",
+ "Unmark what was found": "برداشتن علامت یافته‌ها",
+ "Marked but not in the list now: {n}": "علامت‌دار اما اکنون خارج از فهرست: {n}",
+ "Nothing in this list fits.": "چیزی در این فهرست مطابقت ندارد.",
+ "Never mark in {folder}": "هرگز در {folder} علامت نزن",
+ "In a folder where nothing is marked by a button": "در پوشه‌ای که هیچ دکمه‌ای در آن چیزی را علامت نمی‌زند",
+ "Folders where no button marks anything": "پوشه‌هایی که هیچ دکمه‌ای در آن‌ها چیزی را علامت نمی‌زند"
 }

@@ -286,5 +286,13 @@
  "about {n} min left": "au rămas aproximativ {n} min",
  "less than a minute left": "a rămas mai puțin de un minut",
  "Still to be moved to the Recycle Bin: {items}": "Încă de mutat în Coșul de reciclare: {items}",
- "Waiting: {n}": "În așteptare: {n}"
+ "Waiting: {n}": "În așteptare: {n}",
+ "Find in this list": "Caută în această listă",
+ "Mark what was found": "Marchează ce s-a găsit",
+ "Unmark what was found": "Demarchează ce s-a găsit",
+ "Marked but not in the list now: {n}": "Marcate, dar acum nu în listă: {n}",
+ "Nothing in this list fits.": "Nimic din această listă nu se potrivește.",
+ "Never mark in {folder}": "Nu marca niciodată în {folder}",
+ "In a folder where nothing is marked by a button": "Într-un folder în care niciun buton nu marchează nimic",
+ "Folders where no button marks anything": "Foldere în care niciun buton nu marchează nimic"
 }

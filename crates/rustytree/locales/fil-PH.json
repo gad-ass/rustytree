@@ -286,5 +286,13 @@
  "about {n} min left": "mga {n} min pa",
  "less than a minute left": "wala nang isang minuto",
  "Still to be moved to the Recycle Bin: {items}": "Ililipat pa sa Recycle Bin: {items}",
- "Waiting: {n}": "Naghihintay: {n}"
+ "Waiting: {n}": "Naghihintay: {n}",
+ "Find in this list": "Maghanap sa listahang ito",
+ "Mark what was found": "Markahan ang mga nahanap",
+ "Unmark what was found": "Alisin ang marka ng mga nahanap",
+ "Marked but not in the list now: {n}": "May marka pero wala sa listahan ngayon: {n}",
+ "Nothing in this list fits.": "Walang tumutugma sa listahang ito.",
+ "Never mark in {folder}": "Huwag kailanman magmarka sa {folder}",
+ "In a folder where nothing is marked by a button": "Sa folder kung saan walang button na nagmamarka",
+ "Folders where no button marks anything": "Mga folder kung saan walang button na nagmamarka"
 }
