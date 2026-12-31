@@ -101,21 +101,28 @@ impl View {
         if self.tab == Tab::Older { self.older.sums(self.settings.keep_newest as usize).sought } else { self.copies.sums().sought }
     }
 
-    /// The field, and with something in it how much of the list is there and the two buttons that are about that alone.
-    pub(super) fn seek_row(&self, cx: &Context<Self>) -> Div {
+    /// The field, and with something in it how much of the list is there.
+    pub(super) fn seek_row(&self) -> Div {
         let l = &self.look;
         let on = !self.sought.is_empty();
         let field = h_flex().flex_1().min_w(self.px(150.)).h(self.px(32.)).pl(px(8.)).gap(px(2.)).rounded(px(7.)).bg(l.hover).border_1().border_color(if self.seeking || on { l.accent } else { l.divider }).overflow_hidden()
             .child(Icon::new(I::Search).size(self.px(15.)).text_color(if on { l.accent } else { l.ink3 }))
             .child(div().flex_1().min_w_0().child(Input::new(&self.seek_field, |_, _, _, _| {}).appearance(false).clear_button(say("Clear")).px(px(4.)).text_size(self.px(13.))));
         let Some(s) = self.sought_now().filter(|_| on) else { return h_flex().child(field) };
-        let button = |id: &'static str, name: &'static str, on: bool| self.button(id, None, name, on).border_1().border_color(if on { l.border } else { l.divider });
         let count = text::part_of(&text::count(s.groups.0 as u64), &text::count(s.groups.1 as u64));
+        h_flex().gap(px(10.)).child(field).child(div().flex_shrink_0().text_color(l.ink2).child(count))
+    }
+
+    /// With something in the field the two buttons that are about that alone. (Where room is dear they take the place of another row, so
+    /// that nothing moves while somebody writes.)
+    pub(super) fn seek_buttons(&self, cx: &Context<Self>) -> Option<Div> {
+        let l = &self.look;
+        let s = self.sought_now().filter(|_| !self.sought.is_empty() && !self.admin && self.has_seek_field())?;
+        let button = |id: &'static str, name: &'static str, on: bool| self.button(id, None, name, on).border_1().border_color(if on { l.border } else { l.divider });
         let (marks, unmarks) = (s.marks && self.sees_lines(), s.unmarks);
-        v_flex().gap(px(6.)).child(h_flex().gap(px(10.)).child(field).child(div().flex_shrink_0().text_color(l.ink2).child(count)))
-            .when(!self.admin, |d| d.child(h_flex().flex_wrap().gap(px(6.))
-                .child(button("seek-mark", say("Mark what was found"), marks).when(marks, |d| d.on_click(cx.listener(|v, _, _, cx| v.mark_found(true, cx)))))
-                .child(button("seek-unmark", say("Unmark what was found"), unmarks).when(unmarks, |d| d.on_click(cx.listener(|v, _, _, cx| v.mark_found(false, cx)))))))
+        Some(h_flex().flex_wrap().gap(px(6.))
+            .child(button("seek-mark", say("Mark what was found"), marks).when(marks, |d| d.on_click(cx.listener(|v, _, _, cx| v.mark_found(true, cx)))))
+            .child(button("seek-unmark", say("Unmark what was found"), unmarks).when(unmarks, |d| d.on_click(cx.listener(|v, _, _, cx| v.mark_found(false, cx))))))
     }
 
     fn mark_found(&mut self, on: bool, cx: &mut Context<Self>) {

@@ -171,6 +171,8 @@ pub struct Said {
     pub numbers: Vec<usize>,
     pub spare: u64,
     pub check: u64,
+    /// On its way to the bin: in the colours of what could go, and no longer counted with it.
+    pub going: u64,
 }
 
 impl Said {
@@ -455,7 +457,7 @@ fn of_older(tree: &Tree, look: &Look, colors: OlderColors, list: &Older, keep: u
             let spare = leaves[i] && sure;
             // (nothing that somebody has to look at first is red, unless it is on its way)
             let color = if !sure && !list.is_going(at, i) { doubtful } else if leaves[i] { olders[(i - from).min(2)] } else { newest };
-            if spare { s.spare += v.size } else if leaves[i] { s.check += v.size }
+            *(if list.is_going(at, i) { &mut s.going } else if spare { &mut s.spare } else { &mut s.check }) += if leaves[i] { v.size } else { 0 };
             entries.extend(v.ids.iter().enumerate().map(|(k, &n)| (n, if k == 0 { v.size } else { 0 }, Is { color, spare })));
         }
     }
@@ -478,7 +480,7 @@ fn of_copies(tree: &Tree, look: &Look, colors: CopyColors, list: &Copies) -> Sai
                 _ if spare => spares,
                 _ => one_stays,
             };
-            s.spare += if spare { g.size } else { 0 };
+            *(if list.is_going(x) { &mut s.going } else { &mut s.spare }) += if spare { g.size } else { 0 };
             entries.extend(x.nodes().map(|n| (n, if n == x.node { g.size } else { 0 }, Is { color, spare })));
             if numbered {
                 x.nodes().for_each(|n| _ = s.marks.insert((n, false), k));

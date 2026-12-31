@@ -543,6 +543,12 @@ pub struct View {
     /// How high the place under the tabs is, about, and how high that of the lines alone in a list of "Clean up", as they were last drawn.
     tidy_high: f32,
     lines_high: f32,
+    /// How high "Older versions" and "Duplicates" are, each with all that stands over and under its lines, and what of that is not lines.
+    column_high: f32,
+    around_lines: [f32; 2],
+    /// How high the rows of tabs are, and how high over each of those two when the map is there: without it one row less is.
+    tabs_high: f32,
+    tabs_over: [f32; 2],
     /// While files go to the bin the map keeps its places for a while: when it was laid out last, whether something has gone from it since,
     /// and whether nothing but that was the reason to work out the window anew.
     map_since: std::time::Instant,
@@ -793,6 +799,10 @@ impl View {
             on_head: false,
             tidy_high: 0.,
             lines_high: f32::MAX,
+            column_high: 0.,
+            around_lines: AROUND_LINES,
+            tabs_high: 0.,
+            tabs_over: [TABS_HIGH; 2],
             map_since: std::time::Instant::now(),
             map_waits: false,
             only_gone: false,
@@ -3979,7 +3989,8 @@ impl View {
         if self.tab == Tab::Changes || !self.earlier.is_empty() {
             tabs.push((Tab::Changes, say("Changes")));
         }
-        let head = h_flex().flex_shrink_0().flex_wrap().min_h(self.px(42.)).py(px(6.)).px(px(10.)).gap(px(8.))
+        let head = h_flex().relative().flex_shrink_0().flex_wrap().min_h(self.px(42.)).py(px(6.)).px(px(10.)).gap(px(8.))
+            .child(self.height(|v| &mut v.tabs_high, Self::note_tabs, cx))
             .child(self.choice("tab", &tabs, self.tab, Self::go_to, cx))
             .when(self.tab == tidy, |d| {
                 let none = self.older.is_empty().then(|| (Tab::Older, say("No older versions.")));
@@ -4114,7 +4125,11 @@ impl View {
         let amount = |v: u64| if self.settings.by == By::Files { text::files(v) } else { text::size(v) };
         let names = || [say("up to a month"), say("up to half a year"), say("up to a year"), say("up to 2 years"), say("older"), say("no date")].into_iter().enumerate();
         let to_check = |c: Hsla| (s.said.check > 0).then(|| one(c, say("{size} to check").replace("{size}", &text::size(s.said.check))));
-        let frees = |c: Hsla| one(c, say("{size} could be freed").replace("{size}", &text::size(s.said.spare)));
+        let frees = |c: Hsla| {
+            let spare = (s.said.spare > 0 || s.said.going == 0).then(|| say("{size} could be freed").replace("{size}", &text::size(s.said.spare)));
+            let going = (s.said.going > 0).then(|| format!("{} {}", say("Moving to Recycle Bin:"), text::size(s.said.going)));
+            one(c, spare.into_iter().chain(going).collect::<Vec<_>>().join(" · "))
+        };
         Some((match (self.tab, self.settings.age_colors, self.settings.older_colors, self.settings.copy_colors) {
             (Tab::Map, AgeColors::Scale, ..) => {
                 let (sums, from) = (self.model.ages.as_ref()?.sums, self.age_from);
@@ -4544,45 +4559,83 @@ impl View {
             _ => Some(say("{n} files could not be read (in use, no access, online only, or changed)")),
         };
         let skipped = skipped.map(|s| s.replace("{n}", &text::count(found.skipped as u64)));
+        let tight = self.is_tight();
+        let mut seeks = self.seek_buttons(cx);
         let head = v_flex().flex_shrink_0().px(px(14.)).pt(px(6.)).pb(px(8.)).gap(px(6.)).border_b_1().border_color(l.divider)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-            .when(!self.is_low() || note.is_some(), |d| d.child(self.place_or_note("copies-note", place(self.copies.folder), note)))
+            .when(!tight || note.is_some(), |d| d.child(self.place_or_note("copies-note", place(self.copies.folder), note)))
             .children(skipped.map(|s| div().text_color(l.ink2).child(s)))
-            .child(h_flex().flex_wrap().gap(px(6.)).child(self.copies_from(cx))
-                .child(self.button("copies-again", Some(I::RefreshCw), "", true).tooltip(Self::tip(say("Search again"))).on_click(cx.listener(|v, _, _, cx| v.find_copies(true, cx)))))
+            .child(seeks.take_if(|_| tight).unwrap_or_else(|| h_flex().flex_wrap().gap(px(6.)).child(self.copies_from(cx))
+                .child(self.button("copies-again", Some(I::RefreshCw), "", true).tooltip(Self::tip(say("Search again"))).on_click(cx.listener(|v, _, _, cx| v.find_copies(true, cx))))))
             .when(has && recycle::DELETING && !self.admin, |d| d.child(self.copies_marks(cx)))
-            .when(self.has_seek_field(), |d| d.child(self.seek_row(cx)));
+            .when(self.has_seek_field(), |d| d.child(self.seek_row())).children(seeks);
         let list = uniform_list("copies", self.copies.lines.len(), cx.processor(|v, range: std::ops::Range<usize>, _, cx| {
             let lit = v.lit_lines();
             range.filter_map(|i| v.copies_line(i, &lit, cx)).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.copies_list);
-        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("copies-bar", &self.copies_list, ScrollbarMode::Scrolling)))
+        whole.relative().child(self.height(|v| &mut v.column_high, |_| {}, cx)).child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, Self::note_around, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("copies-bar", &self.copies_list, ScrollbarMode::Scrolling)))
             .children(self.copies_parts(cx))
             .when((has || self.moves_here()) && recycle::DELETING && !self.admin, |d| d.child(self.go_row("copies-go", marked, frees, cx, |v, cx| v.ask_delete_copies(None, cx))))
     }
 
     /// Lies over what it is put in and notes how high that is. When it is another height than before, the window is drawn once more.
-    fn height(&self, of: fn(&mut Self) -> &mut f32, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn height(&self, of: fn(&mut Self) -> &mut f32, then: fn(&mut Self), cx: &Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         canvas(move |b, _, cx| this.update(cx, |v, cx| {
             let (was, now) = (of(v), f32::from(b.size.height));
-            if (*was - now).abs() > 0.5 {
-                *was = now;
+            let differs = (*was - now).abs() > 0.5;
+            *was = now;
+            then(v);
+            if differs {
                 // (what is asked for while it is drawn is not heard)
                 cx.spawn(async move |this, cx| _ = this.update(cx, |_, cx| cx.notify())).detach();
             }
         }), |_, _, _, _| {}).absolute().size_full()
     }
 
-    /// The width of the right side where it has room for the list beside the map.
+    /// After both heights of a list of "Clean up": what in it is not lines. (What is said of a click goes again: nothing else moves for it.)
+    fn note_around(&mut self) {
+        let older = self.tab == Tab::Older;
+        if (if older { &self.older.note } else { &self.copies.note }).is_none() {
+            self.around_lines[usize::from(!older)] = (self.column_high - self.lines_high).max(0.);
+        }
+    }
+
+    fn note_tabs(&mut self) {
+        if matches!(self.tab, Tab::Older | Tab::Copies) && !self.is_low() {
+            self.tabs_over[usize::from(self.tab == Tab::Copies)] = self.tabs_high;
+        }
+    }
+
+    /// How high the map over the list is, `None` where it is not there.
+    fn map_high(&self) -> Option<f32> {
+        let part = if self.settings.map_part > 0. { self.settings.map_part } else { 0.42 };
+        // (in a narrow window there are more rows of tabs; and the few lines between the bars)
+        let whole = self.tidy_high + TABS_HIGH * self.look.text - self.tabs_over[usize::from(self.tab == Tab::Copies)] - 6.;
+        map_over_list(whole, part, self.list_least(), self.look.text)
+    }
+
+    /// The width of the right side where it has room for the list beside the map. (In a low window what stands over the lines, in a column
+    /// that narrow, would leave no room for them. What goes to the bin meanwhile changes nothing of it.)
     fn room_beside(&self) -> Option<f32> {
-        Some(self.wide * (1. - self.split())).filter(|r| *r >= 740. * self.look.text)
+        let l = &self.look;
+        Some(self.wide * (1. - self.split())).filter(|r| *r >= 740. * l.text && self.tidy_high + self.lines_over() >= BESIDE_LEAST * l.text)
+    }
+
+    /// Over the lines of "Clean up" only what is needed there: else a window that is not large shows two or three of them.
+    fn is_tight(&self) -> bool {
+        self.room_beside().is_none() || self.tidy_high + self.lines_over() < 540. * self.look.text
+    }
+
+    /// How high a list of "Clean up" is at least, with what stands over and under its lines.
+    fn list_least(&self) -> f32 {
+        let around = self.around_lines[usize::from(self.tab == Tab::Copies)];
+        list_least(around, self.look.text)
     }
 
     /// The window is so low that a list of "Clean up" is there without the map, and with as little as can be over its lines.
     fn is_low(&self) -> bool {
-        let part = if self.settings.map_part > 0. { self.settings.map_part } else { 0.42 };
-        self.room_beside().is_none() && map_over_list(self.tidy_high, part, self.look.text).is_none()
+        self.room_beside().is_none() && self.map_high().is_none()
     }
 
     /// Whether at least one line of the list beside the map can be read: nothing marks all of what nobody sees.
@@ -4593,7 +4646,6 @@ impl View {
     /// A tab of "Clean up": the map shows where the files are, the list beside it which they are. In a narrow window the map is above.
     /// (The order of the two is here and nowhere else.)
     fn beside_map(&self, legend: Div, list: Div, window: &Window, cx: &mut Context<Self>) -> Div {
-        let l = &self.look;
         let map = v_flex().min_w_0().min_h_0().child(self.map(window, cx)).when(!self.is_bare(), |d| d.child(legend));
         if let Some(room) = self.room_beside() {
             h_flex().flex_1().min_h_0().items_stretch().child(map.flex_1())
@@ -4607,12 +4659,11 @@ impl View {
                 }))
                 .on_drop(cx.listener(|v, _: &Edge, _, cx| v.save(cx)))
         } else {
-            let part = if self.settings.map_part > 0. { self.settings.map_part } else { 0.42 };
             // (in a low window the list is what one came for)
-            let Some(high) = map_over_list(self.tidy_high, part, l.text) else { return v_flex().flex_1().min_h_0().child(list) };
+            let Some(high) = self.map_high() else { return v_flex().flex_1().min_h_0().child(list) };
             v_flex().flex_1().min_h_0().child(map.flex_shrink_0().h(px(high))).child(self.edge(Edge::Map, cx)).child(list)
                 .on_drag_move(cx.listener(|v, e: &DragMoveEvent<Edge>, _, cx| if *e.drag(cx) == Edge::Map {
-                    let part = edge_at(f32::from(e.event.position.y - e.bounds.top()), f32::from(e.bounds.size.height), MAP_LEAST * v.look.text, LIST_LEAST * v.look.text);
+                    let part = edge_at(f32::from(e.event.position.y - e.bounds.top()), f32::from(e.bounds.size.height), MAP_LEAST * v.look.text, v.list_least());
                     v.set_edge(Edge::Map, part, cx);
                 }))
                 .on_drop(cx.listener(|v, _: &Edge, _, cx| v.save(cx)))
@@ -4818,7 +4869,8 @@ impl View {
             _ => say("{size} could be freed").replace("{size}", &text::size(sums.frees.0)),
         };
         // (a side with nothing on it cannot be chosen; both are there all the same, or what is below would move with the number to keep)
-        let low = self.is_low();
+        let tight = self.is_tight();
+        let mut seeks = self.seek_buttons(cx);
         let mut sides = (!self.older.is_empty()).then(|| {
             let n = |s: &str, n: usize| s.replace("{n}", &text::count(n as u64));
             let sides = [(false, n(say("Safe to mark ({n})"), sure)), (true, n(say("Check first ({n})"), doubtful))];
@@ -4839,14 +4891,14 @@ impl View {
         let (before, after) = keep.split_once("{n}").unwrap_or((keep, ""));
         let part = |s: &str| div().text_color(l.ink2).whitespace_nowrap().child(s.trim().to_string());
         let head = v_flex().flex_shrink_0().px(px(14.)).pt(px(6.)).pb(px(8.)).gap(px(6.)).border_b_1().border_color(l.divider)
-            .child(h_flex().flex_wrap().gap_x(px(14.)).gap_y(px(6.)).child(div().font_weight(FontWeight::SEMIBOLD).child(title)).children(sides.take_if(|_| low)))
-            .when(!low || self.older.note.is_some(), |d| d.child(self.place_or_note("older-note", tree.path(self.view).to_string_lossy().replace(char::is_control, " "), self.older.note.clone())))
+            .child(h_flex().flex_wrap().gap_x(px(14.)).gap_y(px(6.)).child(div().font_weight(FontWeight::SEMIBOLD).child(title)).children(sides.take_if(|_| tight)))
+            .when(!tight || self.older.note.is_some(), |d| d.child(self.place_or_note("older-note", tree.path(self.view).to_string_lossy().replace(char::is_control, " "), self.older.note.clone())))
             .children(sides.map(|s| h_flex().child(s)))
-            .when(checking && !self.admin && !low, |d| d.child(div().text_color(l.ink2).child(say("Something does not fit here. Open a group, then mark what may go."))))
-            .child(h_flex().id("keep-row").min_h(self.px(32.)).flex_wrap().gap(px(6.)).tooltip(Self::tip(keep_example(self.settings.keep_newest)))
+            .when(checking && !self.admin && !tight, |d| d.child(div().text_color(l.ink2).child(say("Something does not fit here. Open a group, then mark what may go."))))
+            .child(seeks.take_if(|_| tight).map(|s| s.id("seek-row")).unwrap_or_else(|| h_flex().id("keep-row").min_h(self.px(32.)).flex_wrap().gap(px(6.)).tooltip(Self::tip(keep_example(self.settings.keep_newest)))
                 .when(!before.trim().is_empty(), |d| d.child(part(before)))
                 .child(self.choice("keep", &[(1, "1"), (2, "2"), (3, "3")], self.settings.keep_newest, |v, n, cx| v.keep_newest(n, cx), cx))
-                .when(!after.trim().is_empty(), |d| d.child(part(after))))
+                .when(!after.trim().is_empty(), |d| d.child(part(after)))))
             // (both are there also when there is nothing for them to do: else the list would move under the pointer with the first mark, and
             // one button would come to where the other one was pressed)
             .when(!self.admin && !self.older.is_empty(), |d| d.child(h_flex().flex_wrap().gap(px(6.))
@@ -4861,12 +4913,12 @@ impl View {
                     v.older.note = None;
                     cx.notify();
                 })))))
-            .when(self.has_seek_field(), |d| d.child(self.seek_row(cx)));
+            .when(self.has_seek_field(), |d| d.child(self.seek_row())).children(seeks);
         let list = uniform_list("older", self.older.lines.len(), cx.processor(|v, range: std::ops::Range<usize>, _, cx| {
             let (lit, group) = (v.lit_lines(), v.pointed_versions());
             range.filter_map(|i| v.older_line(i, &lit, group, cx)).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.older_list);
-        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("older-bar", &self.older_list, ScrollbarMode::Scrolling)))
+        whole.relative().child(self.height(|v| &mut v.column_high, |_| {}, cx)).child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, Self::note_around, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("older-bar", &self.older_list, ScrollbarMode::Scrolling)))
             .when((self.older.groups() > 0 || self.moves_here()) && recycle::DELETING && !self.admin, |d| d.child(self.go_row("older-go", marked, size, cx, |v, cx| v.ask_delete_older(None, cx))))
     }
 
@@ -5897,7 +5949,7 @@ impl Render for View {
         self.preview_follows();
         self.wide = f32::from(window.viewport_size().width);
         // (the bars over and under it, and two rows of tabs: reckoned and not measured, for in a low window one of the rows goes)
-        self.tidy_high = f32::from(window.viewport_size().height) - rf_ui_bar() - (44. + 84. + 44. + 28.) * l.text - self.lines_over();
+        self.tidy_high = f32::from(window.viewport_size().height) - rf_ui_bar() - (44. + TABS_HIGH + 44. + 28.) * l.text - self.lines_over();
         if let Some(text) = self.refill.take() {
             self.field.update(cx, |f, cx| f.set_value(text, window, cx));
         }
@@ -5967,12 +6019,25 @@ impl Render for View {
 const ROOMY: f32 = 1100.;
 
 /// The least height of the map over a list of "Clean up", and of that list with all that stands over and under its lines.
-const MAP_LEAST: f32 = 110.;
+const MAP_LEAST: f32 = 100.;
 const LIST_LEAST: f32 = 340.;
+/// Two rows of tabs.
+const TABS_HIGH: f32 = 84.;
+/// So many lines of a list of "Clean up" are there before the map gets any room.
+const LINES_LEAST: f32 = 5.;
+/// What stands around those lines, until it was measured: in "Older versions", and in "Duplicates".
+const AROUND_LINES: [f32; 2] = [210., 270.];
+/// The list is beside the map only where it is as high as that.
+const BESIDE_LEAST: f32 = 480.;
 
-/// How high the map over the list is when it is to have this part of `whole`; `None` where the list needs the room itself.
-fn map_over_list(whole: f32, part: f32, text: f32) -> Option<f32> {
-    let high = (whole * part).min(whole - LIST_LEAST * text);
+/// How high a list has to be with `around` in it that is not lines.
+fn list_least(around: f32, text: f32) -> f32 {
+    (around + (LINES_LEAST * ROW + 8.) * text).max(LIST_LEAST * text)
+}
+
+/// How high the map over the list is when it is to have this part of `whole`; `None` where the list, which takes `least`, needs the room itself.
+fn map_over_list(whole: f32, part: f32, least: f32, text: f32) -> Option<f32> {
+    let high = (whole * part).min(whole - least);
     (high >= MAP_LEAST * text).then_some(high)
 }
 
@@ -6099,10 +6164,12 @@ mod tests {
 
     #[test]
     fn in_a_small_window_the_list_and_the_size_stay() {
-        assert_eq!([map_over_list(0., 0.42, 1.), map_over_list(290., 0.42, 1.), map_over_list(449., 0.9, 1.)], [None; 3]);
-        assert_eq!([map_over_list(500., 0.42, 1.), map_over_list(1000., 0.42, 1.), map_over_list(1000., 0.9, 1.)], [Some(160.), Some(420.), Some(660.)]);
+        assert_eq!([map_over_list(0., 0.42, 340., 1.), map_over_list(290., 0.42, 340., 1.), map_over_list(439., 0.9, 340., 1.)], [None; 3]);
+        assert_eq!([map_over_list(500., 0.42, 340., 1.), map_over_list(1000., 0.42, 340., 1.), map_over_list(1000., 0.9, 340., 1.)], [Some(160.), Some(420.), Some(660.)]);
         // (with larger letters the list needs more)
-        assert_eq!(map_over_list(500., 0.42, 1.25), None);
+        assert_eq!(map_over_list(500., 0.42, 425., 1.25), None);
+        // (five lines are there with whatever stands around them)
+        assert_eq!([list_least(0., 1.), list_least(270., 1.), list_least(270., 1.5)], [340., 428., 510.]);
         let all = || [(Column::Size, 76.), (Column::Share, 118.), (Column::Files, 78.)].into_iter();
         assert_eq!([fitting(-200., all()), fitting(100., all()), fitting(200., all())], [vec![Column::Size], vec![Column::Size], vec![Column::Size, Column::Share]]);
         // (it can be turned off by hand)

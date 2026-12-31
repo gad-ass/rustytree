@@ -141,7 +141,7 @@ called Downloads is taken for it only when there is no other.
 On the map beside the list the copy that stays is blue, the spare ones are red and everything else is grey; what is marked has a white frame. "A
 colour for each file" gives the eight files that would free the most a colour and a number, on the map and in the list. A click on a
 tile opens its group in the list, and the tree has a column with what the duplicates in each folder take. In a narrow window the map is above the
-list.
+list, and where that leaves no room for five lines the list is there alone.
 
 The smallest size can be changed after the search. A larger one only hides the smaller files. For a smaller one only the files not read yet are
 read. "Search again" reads everything anew.
