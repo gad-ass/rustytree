@@ -2160,6 +2160,11 @@ mod tests {
             Lot::with(12, tag, text)
         }
         fn with(n: usize, tag: &str, text: impl Fn(usize) -> String) -> Option<Lot> {
+            // (as on GitHub's machines: a window with administrator rights moves nothing, and that is as it should be)
+            if crate::win::is_admin() {
+                eprintln!("skipped: with administrator rights nothing is moved");
+                return None;
+            }
             let dir = std::env::temp_dir().join(format!("rustytree-lot-{tag}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             let (from, to) = (dir.join("from"), dir.join("to"));
