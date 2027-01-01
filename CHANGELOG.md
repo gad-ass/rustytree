@@ -2,7 +2,7 @@
 
 The newest version comes first. A version's number is its date: year and month, day, and which one of that day. Not every version here was published as a release.
 
-## 2612.31.1 (31 December 2026)
+## 2701.1.1 (1 January 2027)
 
 New
 - The first screen shows all your drives by size, with what is used and free. Click one to scan it.
