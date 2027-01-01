@@ -348,5 +348,12 @@
  "Close, open": "Згорнути, розгорнути",
  "Mark": "Позначити",
  "Next area": "Наступна частина",
- "Preview": "Перегляд"
+ "Preview": "Перегляд",
+ "Update": "Оновити",
+ "RustyTree could not be updated": "Не вдалося оновити RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "Нічого не змінено. Нова версія є також на сторінці випусків.",
+ "Another window of RustyTree is open. Close it first.": "Відкрито інше вікно RustyTree. Спочатку закрийте його.",
+ "Only a file named “{name}” is updated.": "Оновлюється лише файл із назвою «{name}».",
+ "GitHub could not be reached. Try again later.": "Не вдалося зв’язатися з GitHub. Спробуйте пізніше.",
+ "Downloading RustyTree {v}": "Завантаження RustyTree {v}"
 }

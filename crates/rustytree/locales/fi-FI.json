@@ -348,5 +348,12 @@
  "Close, open": "Sulje, avaa",
  "Mark": "Merkitse",
  "Next area": "Seuraava alue",
- "Preview": "Esikatselu"
+ "Preview": "Esikatselu",
+ "Update": "Päivitä",
+ "RustyTree could not be updated": "RustyTreetä ei voitu päivittää",
+ "Nothing was changed. The new version is also on the releases page.": "Mitään ei muutettu. Uusi versio on myös julkaisusivulla.",
+ "Another window of RustyTree is open. Close it first.": "Toinen RustyTree-ikkuna on auki. Sulje se ensin.",
+ "Only a file named “{name}” is updated.": "Vain tiedosto nimeltä ”{name}” päivitetään.",
+ "GitHub could not be reached. Try again later.": "GitHubiin ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+ "Downloading RustyTree {v}": "Ladataan RustyTree {v}"
 }

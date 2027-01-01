@@ -339,11 +339,26 @@ Closed without an answer, the question comes once more at a later start and then
 the right-click menu. "Tell me when there is a newer version" in the settings has the same answer and changes it at any time.
 
 After "Yes" it asks GitHub for the number of the newest release: a few seconds after the start, in the background, once a day at most over all its
-windows. Of the answer only that number is taken. Is it higher than yours, the line at the bottom says so, and a click opens the releases page. Without a
-network nothing is said and it waits until the next day. Nothing is downloaded.
+windows. Of the answer only that number is taken. Is it higher than yours, the line at the bottom says so, with the button "Update" and the way to the
+releases page. Without a network nothing is said and it waits until the next day. Nothing is downloaded until you press "Update".
 
-"Releases page" beside the version in the settings opens [the list of releases](https://github.com/gad-ass/rustytree/releases) in your browser. Download the
-new zip there and unpack it.
+"Update" downloads the new version, checks it, puts it in the place of the old one and opens it with the folder you were looking at. You see how far it is
+and can stop it. While something goes to the Recycle Bin or comes back from there, the button waits for that.
+
+- The address is made in RustyTree from the number of the version and the kind of your processor: always HTTPS, always the releases of
+  `gad-ass/rustytree`, and only GitHub's own servers are followed from there.
+- Before anything is replaced, the size and the SHA-256 have to be those GitHub names for the file, and the program in it has to be for your processor and
+  have just the version that was announced, newer than yours. Out of the zip only `rustytree.exe` is taken.
+- The new program is written beside the old one as `rustytree.exe.new`, then takes its name, and the old one is `rustytree.exe.old` until the new one has
+  shown its window. If anything fails, the old one stays or comes back. On an ordinary Windows drive there is no moment without a `rustytree.exe`. On a
+  memory stick there is a very short one: should the power fail just then, rename `rustytree.exe.old` back.
+- It does not update, and says why, when another window of the same RustyTree is open, when the folder cannot be written to (it never asks for administrator
+  rights), and when the program has another name than `rustytree.exe`. Then take the new zip from the releases page.
+
+The check finds a damaged or exchanged download. It cannot help if somebody took over the place the releases come from: the releases are not signed yet.
+
+"Releases page" beside the version in the settings opens [the list of releases](https://github.com/gad-ass/rustytree/releases) in your browser. You can always
+download the new zip there and unpack it yourself.
 
 The version you have is at the bottom of RustyTree's settings, with "What's new" beside it: the list of changes, also in
 [CHANGELOG.md](../CHANGELOG.md).

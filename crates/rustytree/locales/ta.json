@@ -348,5 +348,12 @@
  "Close, open": "மூடு, திற",
  "Mark": "குறியிடு",
  "Next area": "அடுத்த பகுதி",
- "Preview": "முன்னோட்டம்"
+ "Preview": "முன்னோட்டம்",
+ "Update": "புதுப்பி",
+ "RustyTree could not be updated": "RustyTree ஐப் புதுப்பிக்க முடியவில்லை",
+ "Nothing was changed. The new version is also on the releases page.": "எதுவும் மாற்றப்படவில்லை. புதிய பதிப்பு வெளியீடுகள் பக்கத்திலும் உள்ளது.",
+ "Another window of RustyTree is open. Close it first.": "RustyTree இன் மற்றொரு சாளரம் திறந்துள்ளது. முதலில் அதை மூடவும்.",
+ "Only a file named “{name}” is updated.": "“{name}” என்ற பெயருள்ள கோப்பு மட்டுமே புதுப்பிக்கப்படும்.",
+ "GitHub could not be reached. Try again later.": "GitHub ஐ அணுக முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.",
+ "Downloading RustyTree {v}": "RustyTree {v} பதிவிறக்கப்படுகிறது"
 }

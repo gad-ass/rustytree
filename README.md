@@ -52,6 +52,8 @@ RustyTree remembers the last five scans of each folder. After the next one, the 
 
 On its own RustyTree is light or dark, as Windows is set, and asks at its first start whether it should look for newer versions. As an add-on it takes the theme, font and language of rustyfiles, and updates come through the add-on list.
 
+When there is a newer version, RustyTree on its own says so in the line at the bottom. "Update" downloads it, checks it and starts it in the place of the old one. [How that works](docs/details.md#updates-and-the-files-of-a-release).
+
 The preview is a part of rustyfiles 1.3.3 or later. If RustyTree finds none, it offers to download the official portable one (about 45 MB, 109 MB on the disk) and uses it for the preview only.
 
 rustyfiles also has a Disk usage page of its own. If that is enough for you, you do not need RustyTree. In a rustyfiles whose tabs can show add-ons, RustyTree can take its place: turn on "Show disk usage in a RustyTree tab" in its settings. [How that works](docs/details.md#in-a-tab-of-rustyfiles).
@@ -65,7 +67,7 @@ rustyfiles also has a Disk usage page of its own. If that is enough for you, you
 - If a file is also in OneDrive, Dropbox, Google Drive or another cloud that RustyTree knows, the question says that it is deleted there too. You can add other cloud folders in the settings.
 - RustyTree refuses, and says why, when the bin has no room, on network drives and memory sticks, and for Windows' own folders.
 - In "Clean up" at least one version, or one copy, always stays.
-- It uses the network only after you say yes: to download the preview, and once a day to ask GitHub for the number of the newest version. Nothing about you or your files is sent.
+- It uses the network only after you say yes: to download the preview, and once a day to ask GitHub for the number of the newest version. A newer RustyTree is downloaded only when you press "Update". Nothing about you or your files is sent.
 
 Where it keeps its settings and how to remove everything: [What it changes on your computer](docs/what-it-changes.md).
 

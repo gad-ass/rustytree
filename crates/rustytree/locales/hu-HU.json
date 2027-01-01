@@ -348,5 +348,12 @@
  "Close, open": "Becsukás, kinyitás",
  "Mark": "Megjelölés",
  "Next area": "Következő rész",
- "Preview": "Előnézet"
+ "Preview": "Előnézet",
+ "Update": "Frissítés",
+ "RustyTree could not be updated": "A RustyTree frissítése nem sikerült",
+ "Nothing was changed. The new version is also on the releases page.": "Semmi sem változott. Az új verzió a kiadások oldalán is megtalálható.",
+ "Another window of RustyTree is open. Close it first.": "Nyitva van egy másik RustyTree-ablak. Először azt zárja be.",
+ "Only a file named “{name}” is updated.": "Csak a „{name}” nevű fájl frissül.",
+ "GitHub could not be reached. Try again later.": "A GitHub nem érhető el. Próbálja újra később.",
+ "Downloading RustyTree {v}": "A RustyTree {v} letöltése folyamatban"
 }

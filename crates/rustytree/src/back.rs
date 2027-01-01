@@ -60,7 +60,7 @@ impl View {
     }
 
     /// Why nothing can be put back now, in words.
-    fn why_not_back(&self) -> Option<&'static str> {
+    pub(super) fn why_not_back(&self) -> Option<&'static str> {
         (self.is_moving() || self.is_putting_back() || self.emptying).then(|| say("Possible again once nothing is on its way to the Recycle Bin or back."))
     }
 

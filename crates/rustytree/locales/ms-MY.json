@@ -348,5 +348,12 @@
  "Close, open": "Tutup, buka",
  "Mark": "Tanda",
  "Next area": "Bahagian seterusnya",
- "Preview": "Pratonton"
+ "Preview": "Pratonton",
+ "Update": "Kemas kini",
+ "RustyTree could not be updated": "RustyTree tidak dapat dikemas kini",
+ "Nothing was changed. The new version is also on the releases page.": "Tiada apa-apa diubah. Versi baharu juga ada di halaman keluaran.",
+ "Another window of RustyTree is open. Close it first.": "Satu lagi tetingkap RustyTree sedang dibuka. Tutup dahulu.",
+ "Only a file named “{name}” is updated.": "Hanya fail bernama “{name}” dikemas kini.",
+ "GitHub could not be reached. Try again later.": "GitHub tidak dapat dihubungi. Cuba lagi nanti.",
+ "Downloading RustyTree {v}": "Memuat turun RustyTree {v}"
 }

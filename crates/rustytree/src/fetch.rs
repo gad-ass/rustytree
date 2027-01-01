@@ -1,5 +1,6 @@
 //! The preview for a computer without rustyfiles: the official portable rustyfiles, fetched once the user said yes, into a folder of our
-//! own. Nothing here runs before that. It is also what all in this program that uses the network goes through: besides this only `updates`.
+//! own. Nothing here runs before that. It is also what all in this program that uses the network goes through: besides this only `updates`
+//! and `swap`.
 //!
 //! WHAT IS TRUSTED: only a file of a release of `gelenmedya/rustyfiles`, asked for over HTTPS, whose size and SHA-256 are those GitHub
 //! names for it. Without that sum nothing is fetched, and what does not fit it is never unpacked or started. A portable copy keeps its
@@ -64,7 +65,21 @@ impl Fetch {
         self.checking.load(Relaxed)
     }
 
-    fn go_on(&self) -> Result<(), Bad> {
+    /// So much will come, of that version.
+    pub fn expects(&self, version: String, all: u64) {
+        *self.version.lock().unwrap_or_else(|e| e.into_inner()) = version;
+        self.all.store(all, Relaxed);
+    }
+
+    pub fn came(&self, n: u64) {
+        self.done.store(n, Relaxed);
+    }
+
+    pub fn checks(&self) {
+        self.checking.store(true, Relaxed);
+    }
+
+    pub fn go_on(&self) -> Result<(), Bad> {
         if self.is_stopped() { Err(Bad::Stopped) } else { Ok(()) }
     }
 }
@@ -167,14 +182,13 @@ fn fetch_into(folder: &Path, f: &Fetch, fits: impl Fn(&Path) -> bool, get: impl 
         if page.len() > 8 << 20 { Err(Bad::Damaged(NEWEST.into())) } else { f.go_on() }
     })?;
     let o = offer(&page).ok_or_else(|| Bad::Damaged(format!("{FILE}, SHA-256")))?;
-    *f.version.lock().unwrap_or_else(|e| e.into_inner()) = o.version.clone();
-    f.all.store(o.size, Relaxed);
+    f.expects(o.version.clone(), o.size);
     fs::create_dir_all(folder)?;
     // (one window at a time: what an earlier one left behind here is then nobody's)
     let _turn = OpenOptions::new().write(true).create(true).truncate(true).share_mode(0).open(folder.join("lock"))?;
     let (zip, unpacking) = (folder.join("download.zip"), folder.join(UNPACKING));
     let r = bring(&o, &zip, f, &get).and_then(|_| {
-        f.checking.store(true, Relaxed);
+        f.checks();
         put(&zip, &unpacking, &folder.join(&o.version), f, fits)
     });
     let _ = fs::remove_file(&zip);
@@ -194,7 +208,7 @@ fn bring(o: &Offer, zip: &Path, f: &Fetch, get: impl Fn(&str, Part) -> Result<()
         }
         sum.add(part)?;
         file.write_all(part)?;
-        f.done.store(n, Relaxed);
+        f.came(n);
         f.go_on()
     })?;
     file.sync_all()?;
@@ -204,15 +218,18 @@ fn bring(o: &Offer, zip: &Path, f: &Fetch, get: impl Fn(&str, Part) -> Result<()
     Ok(())
 }
 
+/// What Windows unpacks with. (Its full path: another `tar` may come first in the user's.)
+pub fn tar() -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join(r"System32\tar.exe")
+}
+
 /// Unpacks what was checked, with the program Windows has for it, and takes it only when the preview is in it.
 fn put(zip: &Path, unpacking: &Path, to: &Path, f: &Fetch, fits: impl Fn(&Path) -> bool) -> Result<(), Bad> {
     if unpacking.exists() {
         fs::remove_dir_all(unpacking)?;
     }
     fs::create_dir(unpacking)?;
-    // (its full path: another `tar` may come first in the user's)
-    let tar = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into())).join(r"System32\tar.exe");
-    let mut c = Command::new(tar).arg("-xf").arg(zip).arg("-C").arg(unpacking).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(0x0800_0000).spawn()?;
+    let mut c = Command::new(tar()).arg("-xf").arg(zip).arg("-C").arg(unpacking).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(0x0800_0000).spawn()?;
     let end = loop {
         if let Some(end) = c.try_wait()? {
             break end;
@@ -243,10 +260,10 @@ fn put(zip: &Path, unpacking: &Path, to: &Path, f: &Fetch, fits: impl Fn(&Path) 
 }
 
 /// A SHA-256, by Windows.
-struct Sum(BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE);
+pub struct Sum(BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE);
 
 impl Sum {
-    fn new() -> io::Result<Sum> {
+    pub fn new() -> io::Result<Sum> {
         let mut s = Sum(null_mut(), null_mut());
         unsafe {
             done(BCryptOpenAlgorithmProvider(&mut s.0, BCRYPT_SHA256_ALGORITHM, null(), 0))?;
@@ -255,11 +272,11 @@ impl Sum {
         Ok(s)
     }
 
-    fn add(&mut self, part: &[u8]) -> io::Result<()> {
+    pub fn add(&mut self, part: &[u8]) -> io::Result<()> {
         done(unsafe { BCryptHashData(self.1, part.as_ptr(), part.len() as u32, 0) })
     }
 
-    fn end(self) -> io::Result<String> {
+    pub fn end(self) -> io::Result<String> {
         let mut out = [0u8; 32];
         done(unsafe { BCryptFinishHash(self.1, out.as_mut_ptr(), 32, 0) })?;
         Ok(out.iter().map(|b| format!("{b:02x}")).collect())
@@ -299,26 +316,69 @@ impl Drop for Net {
 
 /// One GET over HTTPS. Windows checks the certificate, and never follows a way that leads out of HTTPS.
 fn get(url: &str, part: Part) -> Result<(), Bad> {
-    get_by(url, 1, true, part)
+    get_by(url, 1, true, part).map(|_| ())
 }
 
 /// The same for a short answer nobody waits for: sooner given up, and from that very address or not at all.
 pub fn ask(url: &str, part: Part) -> Result<(), Bad> {
     let from = std::time::Instant::now();
-    get_by(url, 3, false, &mut |p| if from.elapsed() > Duration::from_secs(20) { Err(Bad::NoServer) } else { part(p) })
+    match get_by(url, 3, false, &mut |p| if from.elapsed() > Duration::from_secs(20) { Err(Bad::NoServer) } else { part(p) })? {
+        None => Ok(()),
+        Some(_) => Err(Bad::Refused),
+    }
 }
 
-/// `hurry`: so many times sooner it is given up when nothing comes. `follow`: where GitHub sends us on to.
-fn get_by(url: &str, hurry: i32, follow: bool, part: Part) -> Result<(), Bad> {
+/// A file of a release on GitHub. It sends on to the servers where its files lie, and only to those it is followed.
+pub fn from_github(url: &str, part: Part) -> Result<(), Bad> {
+    follow(url, is_githubs, part)
+}
+
+fn follow(url: &str, may: impl Fn(&str) -> bool, part: Part) -> Result<(), Bad> {
+    let mut url = url.to_string();
+    for _ in 0..4 {
+        if !may(&url) {
+            break;
+        }
+        match get_by(&url, 1, false, &mut *part)? {
+            None => return Ok(()),
+            Some(on) => url = on,
+        }
+    }
+    Err(Bad::Refused)
+}
+
+/// An address at GitHub, or at the servers of its files. Anything odd before the path (a name, a port) is no such address.
+fn is_githubs(url: &str) -> bool {
+    url.strip_prefix("https://").and_then(|u| u.split_once('/')).is_some_and(|(host, _)| {
+        let plain = host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-'));
+        plain && (host == "github.com" || host.strip_suffix(".githubusercontent.com").is_some_and(|h| !h.is_empty()))
+    })
+}
+
+/// Whose it is, where it listens, what is asked for there, and whether over HTTPS: always.
+fn parts_of(url: &str) -> Option<(&str, u16, &str, bool)> {
+    // (a test has a server of its own, which nothing else can ask for)
+    #[cfg(test)]
+    if let Some(u) = url.strip_prefix("http://127.0.0.1:") {
+        let (port, path) = u.split_at_checked(u.find('/')?)?;
+        return Some(("127.0.0.1", port.parse().ok()?, path, false));
+    }
+    let u = url.strip_prefix("https://")?;
+    let (host, path) = u.split_at_checked(u.find('/')?)?;
+    Some((host, 443, path, true))
+}
+
+/// `hurry`: so many times sooner it is given up when nothing comes. `follow`: where GitHub sends us on to; else that address is handed back.
+fn get_by(url: &str, hurry: i32, follow: bool, part: Part) -> Result<Option<String>, Bad> {
     let wide = |s: &str| std::ffi::OsStr::new(s).encode_wide().chain([0]).collect::<Vec<u16>>();
     let ok = |r: i32| if r != 0 { Ok(()) } else { Err(io::Error::last_os_error()) };
-    let (host, path) = url.strip_prefix("https://").and_then(|u| u.split_at_checked(u.find('/')?)).ok_or_else(|| Bad::Other(url.into()))?;
+    let (host, port, path, secure) = parts_of(url).ok_or_else(|| Bad::Other(url.into()))?;
     unsafe {
         // (GitHub wants a name of whoever asks: only the program's, nothing of the user or the computer)
         let session = Net::of(WinHttpOpen(wide("RustyTree").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
         ok(WinHttpSetTimeouts(session.0, 15_000 / hurry, 15_000 / hurry, 30_000 / hurry, 30_000 / hurry))?;
-        let server = Net::of(WinHttpConnect(session.0, wide(host).as_ptr(), 443, 0))?;
-        let r = Net::of(WinHttpOpenRequest(server.0, wide("GET").as_ptr(), wide(path).as_ptr(), null(), null(), null(), WINHTTP_FLAG_SECURE))?;
+        let server = Net::of(WinHttpConnect(session.0, wide(host).as_ptr(), port, 0))?;
+        let r = Net::of(WinHttpOpenRequest(server.0, wide("GET").as_ptr(), wide(path).as_ptr(), null(), null(), null(), if secure { WINHTTP_FLAG_SECURE } else { 0 }))?;
         if !follow {
             let off = WINHTTP_DISABLE_REDIRECTS;
             ok(WinHttpSetOption(r.0, WINHTTP_OPTION_DISABLE_FEATURE, (&raw const off).cast(), 4))?;
@@ -327,6 +387,12 @@ fn get_by(url: &str, hurry: i32, follow: bool, part: Part) -> Result<(), Bad> {
         ok(WinHttpReceiveResponse(r.0, null_mut()))?;
         let (mut code, mut n) = (0u32, 4u32);
         ok(WinHttpQueryHeaders(r.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, null(), (&raw mut code).cast(), &mut n, null_mut()))?;
+        if !follow && matches!(code, 301 | 302 | 303 | 307 | 308) {
+            // (in bytes, with the zero at its end; an address is never longer than that)
+            let (mut to, mut n) = (vec![0u16; 8192], 16_384u32);
+            ok(WinHttpQueryHeaders(r.0, WINHTTP_QUERY_LOCATION, null(), to.as_mut_ptr().cast(), &mut n, null_mut()))?;
+            return Ok(Some(String::from_utf16_lossy(&to[..n as usize / 2])));
+        }
         if code != 200 {
             return Err(no(host, code));
         }
@@ -335,7 +401,7 @@ fn get_by(url: &str, hurry: i32, follow: bool, part: Part) -> Result<(), Bad> {
             let mut n = 0;
             ok(WinHttpReadData(r.0, some.as_mut_ptr().cast(), some.len() as u32, &mut n))?;
             if n == 0 {
-                return Ok(());
+                return Ok(None);
             }
             part(&some[..n as usize])?;
         }
@@ -378,6 +444,65 @@ mod tests {
         assert!([403, 429, 500, 503].iter().all(|&c| no("api.github.com", c) == Bad::Refused));
         assert_eq!(no("api.github.com", 404), Bad::Other("api.github.com: HTTP 404".into()));
         assert!(matches!(Bad::from(io::Error::from_raw_os_error(112)), Bad::Other(_)), "a full disk is no matter of the server");
+    }
+
+    #[test]
+    fn only_github_is_followed_to_where_its_files_lie() {
+        for good in ["https://github.com/a/b", "https://release-assets.githubusercontent.com/x?y=https://z/", "https://objects.githubusercontent.com/"] {
+            assert!(is_githubs(good), "{good}");
+        }
+        for bad in ["http://github.com/a", "https://github.com", "https://github.com.example.com/", "https://example.com/github.com/", "https://github.com@example.com/", "https://github.com:444/", "https://githubusercontent.com/", "https://.githubusercontent.com/", "https://xgithubusercontent.com/", "https://GITHUB.com/", "//github.com/x", "/x", ""] {
+            assert!(!is_githubs(bad), "{bad}");
+        }
+    }
+
+    /// Answers so many questions on a port of this computer, and says what was asked for.
+    fn server(answers: Vec<Vec<u8>>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        use std::io::Read;
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+        (at, std::thread::spawn(move || answers.into_iter().map(|a| {
+            let (mut c, _) = l.accept().unwrap();
+            let mut asked = Vec::new();
+            let mut some = [0; 1024];
+            while !asked.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = c.read(&mut some).unwrap();
+                asked.extend_from_slice(&some[..n]);
+            }
+            let _ = c.write_all(&a);
+            String::from_utf8_lossy(&asked).lines().next().unwrap_or_default().to_string()
+        }).collect()))
+    }
+
+    #[test]
+    fn a_way_on_is_gone_only_where_it_may_go() {
+        let on = |to: &str| format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes();
+        let file = b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello".to_vec();
+        let go = |url: &str, may: &dyn Fn(&str) -> bool| {
+            let mut all = Vec::new();
+            follow(url, may, &mut |p| { all.extend_from_slice(p); Ok(()) }).map(|_| all)
+        };
+        // to the next server and its file
+        let (b, second) = server(vec![file.clone()]);
+        let (a, first) = server(vec![on(&format!("{b}/file?x=1"))]);
+        assert_eq!(go(&format!("{a}/start"), &|_| true), Ok(b"hello".to_vec()));
+        assert_eq!((first.join().unwrap(), second.join().unwrap()), (vec!["GET /start HTTP/1.1".to_string()], vec!["GET /file?x=1 HTTP/1.1".to_string()]));
+        // somewhere else: nobody is asked there
+        let (a, first) = server(vec![on("https://example.com/file")]);
+        assert_eq!(go(&format!("{a}/"), &|u| u.starts_with(&a) || is_githubs(u)), Err(Bad::Refused));
+        first.join().unwrap();
+        // round and round
+        let (a, first) = server(vec![on("/"), vec![], vec![]]);
+        assert_eq!(go(&format!("{a}/"), &|u| u.starts_with("http")), Err(Bad::Refused), "only whole addresses");
+        drop(first);
+        // (a file that ends in the middle is no error of WinHTTP's: whoever asks for one counts it and sums it up)
+        let (a, first) = server(vec![b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\nConnection: close\r\n\r\nhello".to_vec()]);
+        assert_eq!(go(&format!("{a}/"), &|_| true).unwrap_or(b"hello".to_vec()), b"hello".to_vec());
+        first.join().unwrap();
+        // and the short question never goes on
+        let (a, first) = server(vec![on(&format!("{b}/"))]);
+        assert_eq!(ask(&format!("{a}/"), &mut |_| Ok(())), Err(Bad::Refused));
+        first.join().unwrap();
     }
 
     #[test]

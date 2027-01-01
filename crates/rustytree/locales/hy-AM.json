@@ -348,5 +348,12 @@
  "Close, open": "Ծալել, բացել",
  "Mark": "Նշել",
  "Next area": "Հաջորդ մասը",
- "Preview": "Նախադիտում"
+ "Preview": "Նախադիտում",
+ "Update": "Թարմացնել",
+ "RustyTree could not be updated": "Չհաջողվեց թարմացնել RustyTree-ն",
+ "Nothing was changed. The new version is also on the releases page.": "Ոչինչ չի փոխվել։ Նոր տարբերակը կա նաև թողարկումների էջում։",
+ "Another window of RustyTree is open. Close it first.": "Բաց է RustyTree-ի մեկ այլ պատուհան։ Նախ փակեք այն։",
+ "Only a file named “{name}” is updated.": "Թարմացվում է միայն «{name}» անունով ֆայլը։",
+ "GitHub could not be reached. Try again later.": "GitHub-ի հետ կապ չկա։ Փորձեք ավելի ուշ։",
+ "Downloading RustyTree {v}": "RustyTree {v}-ը ներբեռնվում է"
 }

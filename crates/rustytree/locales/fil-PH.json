@@ -348,5 +348,12 @@
  "Close, open": "Isara, buksan",
  "Mark": "Markahan",
  "Next area": "Susunod na bahagi",
- "Preview": "Preview"
+ "Preview": "Preview",
+ "Update": "I-update",
+ "RustyTree could not be updated": "Hindi na-update ang RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "Walang binago. Nasa page ng mga release din ang bagong bersyon.",
+ "Another window of RustyTree is open. Close it first.": "May isa pang bukas na window ng RustyTree. Isara muna iyon.",
+ "Only a file named “{name}” is updated.": "File na may pangalang “{name}” lang ang ina-update.",
+ "GitHub could not be reached. Try again later.": "Hindi maabot ang GitHub. Subukan ulit mamaya.",
+ "Downloading RustyTree {v}": "Dina-download ang RustyTree {v}"
 }

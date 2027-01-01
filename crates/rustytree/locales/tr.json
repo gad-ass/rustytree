@@ -348,5 +348,12 @@
  "Close, open": "Kapat, aç",
  "Mark": "İşaretle",
  "Next area": "Sonraki bölüm",
- "Preview": "Önizleme"
+ "Preview": "Önizleme",
+ "Update": "Güncelle",
+ "RustyTree could not be updated": "RustyTree güncellenemedi",
+ "Nothing was changed. The new version is also on the releases page.": "Hiçbir şey değişmedi. Yeni sürüm, sürümler sayfasında da var.",
+ "Another window of RustyTree is open. Close it first.": "Başka bir RustyTree penceresi açık. Önce onu kapatın.",
+ "Only a file named “{name}” is updated.": "Yalnızca “{name}” adlı dosya güncellenir.",
+ "GitHub could not be reached. Try again later.": "GitHub'a ulaşılamadı. Daha sonra yeniden deneyin.",
+ "Downloading RustyTree {v}": "RustyTree {v} indiriliyor"
 }

@@ -348,5 +348,12 @@
  "Close, open": "收合、展開",
  "Mark": "標記",
  "Next area": "下一區域",
- "Preview": "預覽"
+ "Preview": "預覽",
+ "Update": "更新",
+ "RustyTree could not be updated": "無法更新 RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "沒有任何變更。新版本也可在發行頁面取得。",
+ "Another window of RustyTree is open. Close it first.": "另一個 RustyTree 視窗已開啟。請先關閉它。",
+ "Only a file named “{name}” is updated.": "只更新名為「{name}」的檔案。",
+ "GitHub could not be reached. Try again later.": "無法連線到 GitHub。請稍後再試。",
+ "Downloading RustyTree {v}": "正在下載 RustyTree {v}"
 }

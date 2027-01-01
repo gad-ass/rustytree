@@ -348,5 +348,12 @@
  "Close, open": "折叠、展开",
  "Mark": "标记",
  "Next area": "下一区域",
- "Preview": "预览"
+ "Preview": "预览",
+ "Update": "更新",
+ "RustyTree could not be updated": "无法更新 RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "没有任何更改。新版本也可在发布页面获取。",
+ "Another window of RustyTree is open. Close it first.": "另一个 RustyTree 窗口已打开。请先关闭它。",
+ "Only a file named “{name}” is updated.": "只更新名为“{name}”的文件。",
+ "GitHub could not be reached. Try again later.": "无法连接到 GitHub。请稍后再试。",
+ "Downloading RustyTree {v}": "正在下载 RustyTree {v}"
 }

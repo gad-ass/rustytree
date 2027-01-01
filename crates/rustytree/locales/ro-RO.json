@@ -348,5 +348,12 @@
  "Close, open": "Restrânge, extinde",
  "Mark": "Marchează",
  "Next area": "Zona următoare",
- "Preview": "Previzualizare"
+ "Preview": "Previzualizare",
+ "Update": "Actualizează",
+ "RustyTree could not be updated": "RustyTree nu a putut fi actualizat",
+ "Nothing was changed. The new version is also on the releases page.": "Nu s-a schimbat nimic. Versiunea nouă este și pe pagina de lansări.",
+ "Another window of RustyTree is open. Close it first.": "Este deschisă altă fereastră RustyTree. Închide-o mai întâi.",
+ "Only a file named “{name}” is updated.": "Se actualizează numai un fișier cu numele „{name}”.",
+ "GitHub could not be reached. Try again later.": "GitHub nu a putut fi contactat. Încearcă din nou mai târziu.",
+ "Downloading RustyTree {v}": "Se descarcă RustyTree {v}"
 }

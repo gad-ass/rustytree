@@ -348,5 +348,12 @@
  "Close, open": "Vou toe, vou oop",
  "Mark": "Merk",
  "Next area": "Volgende deel",
- "Preview": "Voorskou"
+ "Preview": "Voorskou",
+ "Update": "Werk by",
+ "RustyTree could not be updated": "RustyTree kon nie bygewerk word nie",
+ "Nothing was changed. The new version is also on the releases page.": "Niks is verander nie. Die nuwe weergawe is ook op die vrystellingsblad.",
+ "Another window of RustyTree is open. Close it first.": "’n Ander venster van RustyTree is oop. Maak dit eers toe.",
+ "Only a file named “{name}” is updated.": "Slegs ’n lêer met die naam “{name}” word bygewerk.",
+ "GitHub could not be reached. Try again later.": "GitHub kon nie bereik word nie. Probeer later weer.",
+ "Downloading RustyTree {v}": "RustyTree {v} word afgelaai"
 }

@@ -348,5 +348,12 @@
  "Close, open": "Plega, desplega",
  "Mark": "Marca",
  "Next area": "Àrea següent",
- "Preview": "Previsualització"
+ "Preview": "Previsualització",
+ "Update": "Actualitza",
+ "RustyTree could not be updated": "No s'ha pogut actualitzar RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "No s'ha canviat res. La versió nova també és a la pàgina de versions.",
+ "Another window of RustyTree is open. Close it first.": "Hi ha una altra finestra de RustyTree oberta. Tanca-la primer.",
+ "Only a file named “{name}” is updated.": "Només s'actualitza un fitxer anomenat «{name}».",
+ "GitHub could not be reached. Try again later.": "No s'ha pogut contactar amb GitHub. Torna-ho a provar més tard.",
+ "Downloading RustyTree {v}": "S'està baixant RustyTree {v}"
 }

@@ -348,5 +348,12 @@
  "Close, open": "Suskleisti, išskleisti",
  "Mark": "Pažymėti",
  "Next area": "Kita sritis",
- "Preview": "Peržiūra"
+ "Preview": "Peržiūra",
+ "Update": "Atnaujinti",
+ "RustyTree could not be updated": "Nepavyko atnaujinti „RustyTree“",
+ "Nothing was changed. The new version is also on the releases page.": "Niekas nepakeista. Nauja versija yra ir leidimų puslapyje.",
+ "Another window of RustyTree is open. Close it first.": "Atidarytas kitas „RustyTree“ langas. Pirmiausia jį uždarykite.",
+ "Only a file named “{name}” is updated.": "Atnaujinamas tik failas pavadinimu „{name}“.",
+ "GitHub could not be reached. Try again later.": "Nepavyko pasiekti „GitHub“. Bandykite vėliau.",
+ "Downloading RustyTree {v}": "Atsisiunčiama RustyTree {v}"
 }

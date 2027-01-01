@@ -348,5 +348,12 @@
  "Close, open": "बंद करें, खोलें",
  "Mark": "चिह्नित करें",
  "Next area": "अगला भाग",
- "Preview": "पूर्वावलोकन"
+ "Preview": "पूर्वावलोकन",
+ "Update": "अपडेट करें",
+ "RustyTree could not be updated": "RustyTree अपडेट नहीं हो सका",
+ "Nothing was changed. The new version is also on the releases page.": "कुछ नहीं बदला गया. नया संस्करण रिलीज़ पेज पर भी है.",
+ "Another window of RustyTree is open. Close it first.": "RustyTree की दूसरी विंडो खुली है. पहले उसे बंद करें.",
+ "Only a file named “{name}” is updated.": "केवल “{name}” नाम की फ़ाइल अपडेट होती है.",
+ "GitHub could not be reached. Try again later.": "GitHub तक नहीं पहुँचा जा सका. बाद में फिर कोशिश करें.",
+ "Downloading RustyTree {v}": "RustyTree {v} डाउनलोड हो रहा है"
 }

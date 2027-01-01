@@ -348,5 +348,12 @@
  "Close, open": "Mbyll, hap",
  "Mark": "Shëno",
  "Next area": "Zona tjetër",
- "Preview": "Pamja paraprake"
+ "Preview": "Pamja paraprake",
+ "Update": "Përditëso",
+ "RustyTree could not be updated": "RustyTree nuk mund të përditësohej",
+ "Nothing was changed. The new version is also on the releases page.": "Asgjë nuk u ndryshua. Versioni i ri gjendet edhe në faqen e versioneve.",
+ "Another window of RustyTree is open. Close it first.": "Është hapur një dritare tjetër e RustyTree. Mbylle atë më parë.",
+ "Only a file named “{name}” is updated.": "Përditësohet vetëm një skedar me emrin “{name}”.",
+ "GitHub could not be reached. Try again later.": "GitHub nuk mund të arrihej. Provo përsëri më vonë.",
+ "Downloading RustyTree {v}": "Po shkarkohet RustyTree {v}"
 }

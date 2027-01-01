@@ -20,7 +20,8 @@
 - Going from the window with administrator rights to a normal one ("Normal window"). How it looks was seen, the step itself was not.
 - The remembered scans of a whole real drive: they were tried with a demo folder, and with damaged files.
 - The question for a newer version behind a proxy, and over several days: the day was tried with a clock of our own.
-- The translations: 240 of the 350 texts were translated by machine, and no speaker has read them.
+- Updating RustyTree on its own ("Update") with a real release on GitHub: it was tried with a release in a folder on the disk, and the way through the redirects with a server on this computer. Not tried at all: on a memory stick, where the program cannot be replaced in one step, and on Windows on ARM.
+- The translations: 246 of the 357 texts were translated by machine, and no speaker has read them.
 - Most of the 49 languages on the screen: seen were English, Polish, German, Finnish and Arabic.
 
 **Good to know:** RustyTree puts back only what it moved to the Recycle Bin itself. Everything else is put back in Windows, from the bin itself: "Open" in RustyTree's list of the bin leads there.

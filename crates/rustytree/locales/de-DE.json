@@ -348,5 +348,12 @@
  "Close, open": "Zuklappen, aufklappen",
  "Mark": "Markieren",
  "Next area": "Nächster Bereich",
- "Preview": "Vorschau"
+ "Preview": "Vorschau",
+ "Update": "Aktualisieren",
+ "RustyTree could not be updated": "RustyTree konnte nicht aktualisiert werden",
+ "Nothing was changed. The new version is also on the releases page.": "Nichts wurde geändert. Die neue Version gibt es auch auf der Seite mit den Veröffentlichungen.",
+ "Another window of RustyTree is open. Close it first.": "Ein anderes RustyTree-Fenster ist offen. Schließen Sie es zuerst.",
+ "Only a file named “{name}” is updated.": "Nur eine Datei mit dem Namen „{name}“ wird aktualisiert.",
+ "GitHub could not be reached. Try again later.": "GitHub war nicht erreichbar. Versuchen Sie es später noch einmal.",
+ "Downloading RustyTree {v}": "RustyTree {v} wird heruntergeladen"
 }

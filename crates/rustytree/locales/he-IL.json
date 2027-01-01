@@ -348,5 +348,12 @@
  "Close, open": "סגור, פתח",
  "Mark": "סמן",
  "Next area": "האזור הבא",
- "Preview": "תצוגה מקדימה"
+ "Preview": "תצוגה מקדימה",
+ "Update": "עדכן",
+ "RustyTree could not be updated": "לא ניתן היה לעדכן את RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "שום דבר לא השתנה. הגרסה החדשה נמצאת גם בדף הגרסאות.",
+ "Another window of RustyTree is open. Close it first.": "חלון אחר של RustyTree פתוח. סגור אותו קודם.",
+ "Only a file named “{name}” is updated.": "רק קובץ בשם ”{name}“ מתעדכן.",
+ "GitHub could not be reached. Try again later.": "לא ניתן היה להתחבר אל GitHub. נסה שוב מאוחר יותר.",
+ "Downloading RustyTree {v}": "מוריד את RustyTree {v}"
 }

@@ -348,5 +348,12 @@
  "Close, open": "Thu gọn, mở rộng",
  "Mark": "Đánh dấu",
  "Next area": "Khu vực tiếp theo",
- "Preview": "Xem trước"
+ "Preview": "Xem trước",
+ "Update": "Cập nhật",
+ "RustyTree could not be updated": "Không thể cập nhật RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "Không có gì thay đổi. Phiên bản mới cũng có trên trang phát hành.",
+ "Another window of RustyTree is open. Close it first.": "Một cửa sổ RustyTree khác đang mở. Hãy đóng nó trước.",
+ "Only a file named “{name}” is updated.": "Chỉ tệp có tên “{name}” được cập nhật.",
+ "GitHub could not be reached. Try again later.": "Không thể kết nối tới GitHub. Hãy thử lại sau.",
+ "Downloading RustyTree {v}": "Đang tải RustyTree {v}"
 }

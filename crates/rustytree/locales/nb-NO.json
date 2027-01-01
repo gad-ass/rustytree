@@ -348,5 +348,12 @@
  "Close, open": "Lukk, åpne",
  "Mark": "Merk",
  "Next area": "Neste område",
- "Preview": "Forhåndsvisning"
+ "Preview": "Forhåndsvisning",
+ "Update": "Oppdater",
+ "RustyTree could not be updated": "RustyTree kunne ikke oppdateres",
+ "Nothing was changed. The new version is also on the releases page.": "Ingenting ble endret. Den nye versjonen er også på utgivelsessiden.",
+ "Another window of RustyTree is open. Close it first.": "Et annet RustyTree-vindu er åpent. Lukk det først.",
+ "Only a file named “{name}” is updated.": "Bare en fil med navnet «{name}» oppdateres.",
+ "GitHub could not be reached. Try again later.": "Fikk ikke kontakt med GitHub. Prøv igjen senere.",
+ "Downloading RustyTree {v}": "Laster ned RustyTree {v}"
 }

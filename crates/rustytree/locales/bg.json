@@ -348,5 +348,12 @@
  "Close, open": "Свиване, разгъване",
  "Mark": "Маркиране",
  "Next area": "Следваща част",
- "Preview": "Преглед"
+ "Preview": "Преглед",
+ "Update": "Актуализиране",
+ "RustyTree could not be updated": "RustyTree не можа да се актуализира",
+ "Nothing was changed. The new version is also on the releases page.": "Нищо не е променено. Новата версия е и на страницата с издания.",
+ "Another window of RustyTree is open. Close it first.": "Отворен е друг прозорец на RustyTree. Първо го затворете.",
+ "Only a file named “{name}” is updated.": "Актуализира се само файл с име „{name}“.",
+ "GitHub could not be reached. Try again later.": "Няма връзка с GitHub. Опитайте отново по-късно.",
+ "Downloading RustyTree {v}": "Изтегляне на RustyTree {v}"
 }

@@ -348,5 +348,12 @@
  "Close, open": "დაკეცვა, გაშლა",
  "Mark": "მონიშვნა",
  "Next area": "შემდეგი ნაწილი",
- "Preview": "გადახედვა"
+ "Preview": "გადახედვა",
+ "Update": "განახლება",
+ "RustyTree could not be updated": "RustyTree ვერ განახლდა",
+ "Nothing was changed. The new version is also on the releases page.": "არაფერი შეცვლილა. ახალი ვერსია გამოშვებების გვერდზეც არის.",
+ "Another window of RustyTree is open. Close it first.": "გახსნილია RustyTree-ის სხვა ფანჯარა. ჯერ ის დახურეთ.",
+ "Only a file named “{name}” is updated.": "განახლდება მხოლოდ ფაილი სახელით „{name}“.",
+ "GitHub could not be reached. Try again later.": "GitHub-თან დაკავშირება ვერ მოხერხდა. სცადეთ მოგვიანებით.",
+ "Downloading RustyTree {v}": "იტვირთება RustyTree {v}"
 }

@@ -348,5 +348,12 @@
  "Close, open": "Sbalit, rozbalit",
  "Mark": "Označit",
  "Next area": "Další část",
- "Preview": "Náhled"
+ "Preview": "Náhled",
+ "Update": "Aktualizovat",
+ "RustyTree could not be updated": "RustyTree se nepodařilo aktualizovat",
+ "Nothing was changed. The new version is also on the releases page.": "Nic se nezměnilo. Nová verze je také na stránce vydání.",
+ "Another window of RustyTree is open. Close it first.": "Je otevřené jiné okno RustyTree. Nejdřív ho zavřete.",
+ "Only a file named “{name}” is updated.": "Aktualizuje se jen soubor s názvem „{name}“.",
+ "GitHub could not be reached. Try again later.": "GitHub není dostupný. Zkuste to později.",
+ "Downloading RustyTree {v}": "Stahuje se RustyTree {v}"
 }

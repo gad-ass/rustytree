@@ -348,5 +348,12 @@
  "Close, open": "Dichtklappen, openklappen",
  "Mark": "Markeren",
  "Next area": "Volgend deel",
- "Preview": "Voorbeeld"
+ "Preview": "Voorbeeld",
+ "Update": "Bijwerken",
+ "RustyTree could not be updated": "RustyTree kon niet worden bijgewerkt",
+ "Nothing was changed. The new version is also on the releases page.": "Er is niets veranderd. De nieuwe versie staat ook op de pagina met uitgaven.",
+ "Another window of RustyTree is open. Close it first.": "Er is nog een venster van RustyTree open. Sluit dat eerst.",
+ "Only a file named “{name}” is updated.": "Alleen een bestand met de naam “{name}” wordt bijgewerkt.",
+ "GitHub could not be reached. Try again later.": "GitHub is niet bereikbaar. Probeer het later opnieuw.",
+ "Downloading RustyTree {v}": "RustyTree {v} wordt gedownload"
 }

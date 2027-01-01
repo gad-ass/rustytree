@@ -348,5 +348,12 @@
  "Close, open": "طي، فتح",
  "Mark": "تحديد",
  "Next area": "المنطقة التالية",
- "Preview": "معاينة"
+ "Preview": "معاينة",
+ "Update": "تحديث",
+ "RustyTree could not be updated": "تعذر تحديث RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "لم يتغير شيء. الإصدار الجديد موجود أيضًا في صفحة الإصدارات.",
+ "Another window of RustyTree is open. Close it first.": "هناك نافذة أخرى من RustyTree مفتوحة. أغلقها أولًا.",
+ "Only a file named “{name}” is updated.": "لا يُحدَّث إلا ملف باسم “{name}”.",
+ "GitHub could not be reached. Try again later.": "تعذر الوصول إلى GitHub. حاول مرة أخرى لاحقًا.",
+ "Downloading RustyTree {v}": "جارٍ تنزيل RustyTree {v}"
 }

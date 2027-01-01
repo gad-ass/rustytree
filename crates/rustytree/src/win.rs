@@ -319,6 +319,13 @@ impl Process {
     }
 }
 
+/// Whether another process runs that very program.
+pub fn others_of(exe: &Path) -> bool {
+    let me = std::process::id();
+    let name = exe.file_name().unwrap_or_default().to_string_lossy();
+    processes().into_iter().filter(|p| p.id != me && p.name.eq_ignore_ascii_case(&name)).any(|p| Process::open(p.id).and_then(|p| p.path()).is_some_and(|p| p.as_os_str().eq_ignore_ascii_case(exe)))
+}
+
 /// The programs called `name` that run for this user in this sign-in, with the same rights as this one. Another user's, or one with more
 /// or less rights, is none to start anything with.
 fn running(name: &str) -> Vec<PathBuf> {

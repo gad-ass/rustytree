@@ -348,5 +348,12 @@
  "Close, open": "閉じる、開く",
  "Mark": "マーク",
  "Next area": "次の領域",
- "Preview": "プレビュー"
+ "Preview": "プレビュー",
+ "Update": "更新",
+ "RustyTree could not be updated": "RustyTree を更新できませんでした",
+ "Nothing was changed. The new version is also on the releases page.": "何も変更されていません。新しいバージョンはリリースページにもあります。",
+ "Another window of RustyTree is open. Close it first.": "RustyTree の別のウィンドウが開いています。先に閉じてください。",
+ "Only a file named “{name}” is updated.": "更新されるのは「{name}」という名前のファイルだけです。",
+ "GitHub could not be reached. Try again later.": "GitHub に接続できませんでした。後でもう一度お試しください。",
+ "Downloading RustyTree {v}": "RustyTree {v} をダウンロード中"
 }

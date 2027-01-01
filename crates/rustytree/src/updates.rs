@@ -37,6 +37,11 @@ impl Number {
         (month.len() == 4 && (1..=12).contains(&(v.0 % 100)) && (1..=31).contains(&v.1) && v.2 > 0).then_some(v)
     }
 
+    /// From what a file says about itself.
+    pub fn of([month, day, n]: [u16; 3]) -> Option<Number> {
+        Number::read(&format!("{month}.{day}.{n}"))
+    }
+
     /// Of this program.
     pub fn own() -> Number {
         Number::read(env!("CARGO_PKG_VERSION")).unwrap_or(Number(0, 0, 0))
@@ -58,9 +63,24 @@ struct Told {
     newest: String,
     /// So often the question was on the screen.
     shown: u8,
+    /// The programs an update has put files beside (`swap`): only what is written down here is ever taken away again.
+    swapped: Vec<String>,
+}
+
+#[cfg(test)]
+thread_local!(static IN: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) });
+
+/// Another file, for the tests of this thread.
+#[cfg(test)]
+pub fn tests_note_in(f: Option<PathBuf>) {
+    IN.set(f);
 }
 
 fn file() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(f) = IN.with_borrow(|f| f.clone()) {
+        return Some(f);
+    }
     Some(crate::settings::file()?.with_file_name("updates.json"))
 }
 
@@ -87,6 +107,21 @@ pub fn was_shown() {
     let mut t = read(&f);
     t.shown = t.shown.saturating_add(1);
     write(&f, &t);
+}
+
+/// Writes down that there are files of ours beside the program `exe`, or that there are none any more.
+pub fn note(exe: &Path, on: bool) -> Option<()> {
+    let (f, _turn) = (file()?, Turn::take(5_000)?);
+    let (mut t, name) = (read(&f), exe.to_string_lossy());
+    t.swapped.retain(|s| !s.eq_ignore_ascii_case(&name));
+    if on {
+        t.swapped.push(name.into_owned());
+    }
+    write(&f, &t)
+}
+
+pub fn is_noted(exe: &Path) -> bool {
+    file().is_some_and(|f| read(&f).swapped.iter().any(|s| exe.as_os_str().eq_ignore_ascii_case(s)))
 }
 
 /// The newer version, if there is one: asks when that was not done for a day, else what came of it then. Silent when it did not work.
@@ -165,6 +200,22 @@ mod tests {
             assert_eq!(Number::read(bad), None, "{bad:?}");
         }
         assert!(Number::own() > n("2612.1.1"), "the version of this program is one");
+    }
+
+    #[test]
+    fn what_an_update_left_is_written_down() {
+        let d = std::env::temp_dir().join(format!("rustytree-noted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        tests_note_in(Some(d.join("updates.json")));
+        let (a, b) = (Path::new(r"C:\a\rustytree.exe"), Path::new(r"C:\b\rustytree.exe"));
+        note(a, true).unwrap();
+        note(b, true).unwrap();
+        was_shown();
+        note(Path::new(r"c:\A\RustyTree.exe"), false).unwrap();
+        assert_eq!((is_noted(a), is_noted(Path::new(r"c:\B\RUSTYTREE.exe")), is_noted(Path::new(r"C:\b\other.exe")), read(&file().unwrap()).shown), (false, true, false, 1));
+        tests_note_in(None);
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!((Number::of([2701, 5, 1]), Number::of([0, 0, 0])), (Some(n("2701.5.1")), None));
     }
 
     #[test]

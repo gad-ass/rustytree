@@ -348,5 +348,12 @@
  "Close, open": "Σύμπτυξη, ανάπτυξη",
  "Mark": "Σήμανση",
  "Next area": "Επόμενη περιοχή",
- "Preview": "Προεπισκόπηση"
+ "Preview": "Προεπισκόπηση",
+ "Update": "Ενημέρωση",
+ "RustyTree could not be updated": "Δεν ήταν δυνατή η ενημέρωση του RustyTree",
+ "Nothing was changed. The new version is also on the releases page.": "Τίποτα δεν άλλαξε. Η νέα έκδοση υπάρχει και στη σελίδα εκδόσεων.",
+ "Another window of RustyTree is open. Close it first.": "Είναι ανοιχτό ένα άλλο παράθυρο του RustyTree. Κλείστε το πρώτα.",
+ "Only a file named “{name}” is updated.": "Ενημερώνεται μόνο αρχείο με όνομα «{name}».",
+ "GitHub could not be reached. Try again later.": "Δεν ήταν δυνατή η σύνδεση με το GitHub. Δοκιμάστε ξανά αργότερα.",
+ "Downloading RustyTree {v}": "Λήψη του RustyTree {v}"
 }

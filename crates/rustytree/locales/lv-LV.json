@@ -348,5 +348,12 @@
  "Close, open": "Sakļaut, izvērst",
  "Mark": "Atzīmēt",
  "Next area": "Nākamā daļa",
- "Preview": "Priekšskatījums"
+ "Preview": "Priekšskatījums",
+ "Update": "Atjaunināt",
+ "RustyTree could not be updated": "RustyTree neizdevās atjaunināt",
+ "Nothing was changed. The new version is also on the releases page.": "Nekas netika mainīts. Jaunā versija ir arī laidienu lapā.",
+ "Another window of RustyTree is open. Close it first.": "Ir atvērts cits RustyTree logs. Vispirms aizveriet to.",
+ "Only a file named “{name}” is updated.": "Tiek atjaunināts tikai fails ar nosaukumu “{name}”.",
+ "GitHub could not be reached. Try again later.": "Neizdevās sasniegt GitHub. Mēģiniet vēlāk.",
+ "Downloading RustyTree {v}": "Lejupielādē RustyTree {v}"
 }

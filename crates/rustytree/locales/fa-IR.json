@@ -348,5 +348,12 @@
  "Close, open": "بستن، باز کردن",
  "Mark": "علامت زدن",
  "Next area": "بخش بعدی",
- "Preview": "پیش‌نمایش"
+ "Preview": "پیش‌نمایش",
+ "Update": "به‌روزرسانی",
+ "RustyTree could not be updated": "به‌روزرسانی RustyTree ممکن نشد",
+ "Nothing was changed. The new version is also on the releases page.": "چیزی تغییر نکرد. نسخهٔ جدید در صفحهٔ انتشارها هم هست.",
+ "Another window of RustyTree is open. Close it first.": "پنجرهٔ دیگری از RustyTree باز است. نخست آن را ببندید.",
+ "Only a file named “{name}” is updated.": "تنها فایلی با نام «{name}» به‌روزرسانی می‌شود.",
+ "GitHub could not be reached. Try again later.": "دسترسی به GitHub ممکن نشد. بعداً دوباره تلاش کنید.",
+ "Downloading RustyTree {v}": "در حال دانلود RustyTree {v}"
 }

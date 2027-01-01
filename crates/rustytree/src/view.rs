@@ -165,6 +165,8 @@ enum Over {
     GetPreview,
     /// It could not be fetched, because of the network or of GitHub: why, with a way to its page.
     NotFetched(&'static str),
+    /// RustyTree itself could not be updated: why, with a way to its page.
+    NotUpdated(String),
     /// What was collected for the bin, with a way to take it out again.
     Basket,
     /// It is being looked at whether the bin takes all of that, and then whether it goes.
@@ -193,7 +195,7 @@ enum Over {
 impl Over {
     /// Enter closes it: "OK" under a message, and "Cancel" under a question before the bin, never what the question is about.
     fn enter_closes(&self) -> bool {
-        matches!(self, Over::Problem(_) | Over::NotFetched(_) | Over::Check(..) | Over::Delete(..) | Over::DeleteNumbered(_) | Over::Hidden(..) | Over::DeleteCopies(..) | Over::CheckOlder | Over::DeleteOlder(_)
+        matches!(self, Over::Problem(_) | Over::NotFetched(_) | Over::NotUpdated(_) | Over::Check(..) | Over::Delete(..) | Over::DeleteNumbered(_) | Over::Hidden(..) | Over::DeleteCopies(..) | Over::CheckOlder | Over::DeleteOlder(_)
             | Over::CheckBasket | Over::DeleteBasket(_) | Over::EmptyBin(..) | Over::Forget(..) | Over::Closing | Over::Taken(_))
     }
 
@@ -921,6 +923,16 @@ impl View {
         v.read_menu(cx);
         v.read_folders(cx);
         v.begin_newer(a.folder.is_none() && !a.settings, cx);
+        let by = a.updated;
+        // (it can show itself, so the version before it is not needed any more)
+        window.on_next_frame(move |_, cx| {
+            let timer = cx.background_executor().timer(Duration::from_secs(3));
+            cx.background_spawn(async move {
+                by.into_iter().for_each(crate::swap::shown);
+                timer.await;
+                crate::swap::tidy();
+            }).detach();
+        });
         if let Some(f) = a.folder {
             v.start(f, cx);
         }
@@ -5733,6 +5745,7 @@ impl View {
                 Card { text: vec![what, say("If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.").into()], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
             }
             Over::NotFetched(why) => Card { text: vec![(*why).into()], main: Some((say("Releases page"), false)), ..Card::new(Tone::Warning, say("Preview (Space)"), "OK") },
+            Over::NotUpdated(why) => Card { text: vec![why.clone(), say("Nothing was changed. The new version is also on the releases page.").into()], main: Some((say("Releases page"), false)), ..Card::new(Tone::Warning, say("RustyTree could not be updated"), "OK") },
             Over::Problem(p) => {
                 let text = if p.text.is_empty() { Vec::new() } else { vec![p.text.clone()] };
                 Card { text, list: (!p.rows.is_empty()).then(|| List::of(p.rows.clone())), ..Card::new(p.tone, p.title.clone(), "OK") }
@@ -5771,6 +5784,10 @@ impl View {
             Some(Over::NotFetched(_)) => {
                 self.close_over(cx);
                 cx.background_spawn(async { win::open_page(fetch::PAGE) }).detach();
+            }
+            Some(Over::NotUpdated(_)) => {
+                self.close_over(cx);
+                cx.background_spawn(async { win::open_page(crate::updates::PAGE) }).detach();
             }
             _ => {}
         }

@@ -348,5 +348,12 @@
  "Close, open": "ยุบ, ขยาย",
  "Mark": "ทำเครื่องหมาย",
  "Next area": "ส่วนถัดไป",
- "Preview": "แสดงตัวอย่าง"
+ "Preview": "แสดงตัวอย่าง",
+ "Update": "อัปเดต",
+ "RustyTree could not be updated": "อัปเดต RustyTree ไม่สำเร็จ",
+ "Nothing was changed. The new version is also on the releases page.": "ไม่มีอะไรเปลี่ยนแปลง เวอร์ชันใหม่มีอยู่ในหน้ารุ่นเผยแพร่ด้วย",
+ "Another window of RustyTree is open. Close it first.": "มีหน้าต่าง RustyTree อื่นเปิดอยู่ โปรดปิดก่อน",
+ "Only a file named “{name}” is updated.": "อัปเดตเฉพาะไฟล์ที่ชื่อ “{name}” เท่านั้น",
+ "GitHub could not be reached. Try again later.": "ติดต่อ GitHub ไม่ได้ ลองอีกครั้งภายหลัง",
+ "Downloading RustyTree {v}": "กำลังดาวน์โหลด RustyTree {v}"
 }

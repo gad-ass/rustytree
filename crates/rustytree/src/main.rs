@@ -27,6 +27,7 @@ mod recycle;
 mod settings;
 mod shade;
 mod spots;
+mod swap;
 mod text;
 mod updates;
 mod view;
@@ -52,6 +53,8 @@ pub struct Args {
     pub page: Option<String>,
     /// Only put the entry into the right-click menu ("on") or take it out ("off"), without a window.
     pub menu: Option<String>,
+    /// Started by the version before it, by that process, which waits until the window is there.
+    pub updated: Option<u32>,
 }
 
 fn args(list: impl Iterator<Item = std::ffi::OsString>) -> Args {
@@ -66,6 +69,7 @@ fn args(list: impl Iterator<Item = std::ffi::OsString>) -> Args {
             Some("--settings") => a.settings = true,
             Some("--rustyfiles-page-v1") => a.page = Some(list.next().unwrap_or_default().to_string_lossy().into_owned()),
             Some("--menu") => a.menu = Some(list.next().map(|v| v.to_string_lossy().into_owned()).unwrap_or_default()),
+            Some(s) if s.starts_with("--updated=") => a.updated = s["--updated=".len()..].parse().ok(),
             Some(s) if s.starts_with("--") => {}
             // (`C:` alone would be the folder a program is in on that drive; `.` at the end comes from the menu entry)
             Some(s) if s.len() == 2 && s.ends_with(':') => a.folder = Some(format!("{s}\\").into()),
@@ -186,6 +190,8 @@ mod tests {
         assert!(read(&["--uninstall"]).uninstall);
         assert_eq!(read(&["--settings"]), Args { settings: true, ..Default::default() });
         assert_eq!(read(&["--menu", "on", "--lang", "pl"]), Args { menu: Some("on".into()), lang: Some("pl".into()), ..Default::default() });
+        assert_eq!(read(&[r"C:\a", "--updated=12"]), Args { folder: Some(r"C:\a".into()), updated: Some(12), ..Default::default() });
+        assert_eq!(read(&["--updated=x"]), Args::default());
         // (with nothing after it there is still no window)
         assert_eq!(read(&["--menu"]).menu.as_deref(), Some(""));
         assert!(!change_menu("", None) && !change_menu("maybe", None));

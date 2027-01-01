@@ -348,5 +348,12 @@
  "Close, open": "បិទ, បើក",
  "Mark": "សម្គាល់",
  "Next area": "ផ្នែកបន្ទាប់",
- "Preview": "មើលជាមុន"
+ "Preview": "មើលជាមុន",
+ "Update": "ធ្វើបច្ចុប្បន្នភាព",
+ "RustyTree could not be updated": "មិនអាចធ្វើបច្ចុប្បន្នភាព RustyTree បានទេ",
+ "Nothing was changed. The new version is also on the releases page.": "គ្មានអ្វីត្រូវបានផ្លាស់ប្តូរទេ។ កំណែថ្មីក៏មាននៅលើទំព័រចេញផ្សាយដែរ។",
+ "Another window of RustyTree is open. Close it first.": "បង្អួចផ្សេងរបស់ RustyTree កំពុងបើក។ សូមបិទវាជាមុនសិន។",
+ "Only a file named “{name}” is updated.": "មានតែឯកសារឈ្មោះ “{name}” ប៉ុណ្ណោះដែលត្រូវបានធ្វើបច្ចុប្បន្នភាព។",
+ "GitHub could not be reached. Try again later.": "មិនអាចភ្ជាប់ទៅ GitHub បានទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ។",
+ "Downloading RustyTree {v}": "កំពុងទាញយក RustyTree {v}"
 }

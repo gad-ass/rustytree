@@ -348,5 +348,12 @@
  "Close, open": "Fäll ihop, fäll ut",
  "Mark": "Markera",
  "Next area": "Nästa område",
- "Preview": "Förhandsgranska"
+ "Preview": "Förhandsgranska",
+ "Update": "Uppdatera",
+ "RustyTree could not be updated": "RustyTree kunde inte uppdateras",
+ "Nothing was changed. The new version is also on the releases page.": "Inget ändrades. Den nya versionen finns också på utgivningssidan.",
+ "Another window of RustyTree is open. Close it first.": "Ett annat RustyTree-fönster är öppet. Stäng det först.",
+ "Only a file named “{name}” is updated.": "Endast en fil med namnet ”{name}” uppdateras.",
+ "GitHub could not be reached. Try again later.": "GitHub kunde inte nås. Försök igen senare.",
+ "Downloading RustyTree {v}": "Hämtar RustyTree {v}"
 }
