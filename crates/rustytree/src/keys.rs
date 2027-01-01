@@ -40,6 +40,8 @@ impl Area {
 
 /// As many buttons as one frame may bring that were not there before. More of them wait for the next frame.
 const SPARE: usize = 160;
+/// An arrow that is held comes again sooner than that.
+const RESTS: Duration = Duration::from_millis(150);
 
 pub(super) struct Keys {
     /// Somebody uses the keyboard.
@@ -72,12 +74,14 @@ pub(super) struct Keys {
     /// What was chosen in the folders that were shown, of this tree.
     chosen: HashMap<(NodeId, bool), (NodeId, bool)>,
     chosen_of: Option<Arc<Tree>>,
+    /// How many steps the arrows made, to know whether one was the last.
+    steps: u64,
 }
 
 impl Keys {
     pub(super) fn new() -> Keys {
         Keys {
-            on: false, map: false, level: None, drawn: Cell::new(Area::Top), handles: RefCell::default(), spare: RefCell::default(), short: Cell::new(false), focused: None, last: std::array::from_fn(|_| None),
+            on: false, steps: 0, map: false, level: None, drawn: Cell::new(Area::Top), handles: RefCell::default(), spare: RefCell::default(), short: Cell::new(false), focused: None, last: std::array::from_fn(|_| None),
             before: None, over: None, lost: None, bring: Rc::default(), scroll: RefCell::default(), panel_at: ScrollHandle::new(), types_at: ScrollHandle::new(), chosen: HashMap::new(), chosen_of: None,
         }
     }
@@ -269,6 +273,9 @@ impl View {
     }
 
     fn mouse_takes_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.hand.presses() {
+            cx.notify();
+        }
         if !self.keys.on {
             return;
         }
@@ -282,6 +289,10 @@ impl View {
     /// The keyboard is used: from now on it is seen where it is.
     pub(super) fn keys_used(&mut self) {
         (self.keys.on, self.keys.lost) = (true, None);
+        self.hand.types();
+        // (what the pointer happens to rest on is not meant any more. A line that goes out of sight with this key would not say that the
+        // pointer left it)
+        (self.hover, self.hover_map, self.over_group, self.over_files) = (None, false, None, None);
     }
 
     // ---- where it is
@@ -355,7 +366,6 @@ impl View {
             _ => window.focused(cx).as_ref().and_then(Area::of).or(lost).unwrap_or_else(|| self.own_area()),
         };
         let Some(to) = next_area(&areas, now, back) else { return };
-        (self.hover, self.hover_map) = (None, false);
         match to {
             Area::Tree => {
                 (self.keys.map, self.in_list) = (false, false);
@@ -484,7 +494,7 @@ impl View {
         };
         if let Some(t) = to.map(|i| &m.tiles[i]) {
             self.keys.level = Some((t.node, level));
-            self.reveal(t.node, false, cx);
+            self.come_to(t.node, false, false, cx);
         }
     }
 
@@ -517,9 +527,56 @@ impl View {
 
     fn choose_line(&mut self, line: usize, cx: &mut Context<Self>) {
         let Some((_, n, alone, head)) = self.steps().into_iter().find(|x| x.0 == line) else { return };
-        self.pick(n, alone, cx);
+        self.step_to(line, n, alone, head, cx);
+    }
+
+    /// An arrow came to that line.
+    pub(super) fn step_to(&mut self, line: usize, n: NodeId, alone: bool, head: bool, cx: &mut Context<Self>) {
+        self.come_to(n, alone, true, cx);
         self.on_head = head && self.in_list;
+        if let (Tab::Older, Some(older::Line::Head(g) | older::Line::Version(g, _) | older::Line::Inside(g, ..))) = (self.tab, self.older.lines.get(line)) {
+            self.older.choose(*g);
+        }
         self.list_handle().scroll_to_item(line, ScrollStrategy::Nearest);
+    }
+
+    /// An arrow in the tree or on the map came to that: what the list had chosen no longer has frames beside it.
+    pub(super) fn leave_group(&mut self, n: NodeId) {
+        if self.tab == Tab::Older {
+            let to = self.tree.as_ref().and_then(|t| self.outwards(t, n).find_map(|n| self.older.group_of(n)));
+            self.older.leave(to);
+        }
+    }
+
+    /// Chooses what an arrow came to. The tree goes along at once where it has a row for it. To open it down to there the rows and the tiles
+    /// are worked out anew: that waits until the arrow rests, or a key held down in a large scan would drag all that behind it.
+    fn come_to(&mut self, n: NodeId, alone: bool, in_list: bool, cx: &mut Context<Self>) {
+        if !self.age.takes_clicks() {
+            return;
+        }
+        (self.selected, self.alone, self.in_list, self.on_head, self.seek, self.looked_at) = (Some(n), alone, in_list, false, None, None);
+        if !in_list {
+            self.leave_group(n);
+        }
+        self.keys.steps += 1;
+        let rows = &self.model.rows;
+        if let Some(i) = rows.iter().position(|r| self.is_row_of(r, n)) {
+            self.rows.scroll_to_item(i, ScrollStrategy::Nearest);
+        } else {
+            if let Some(i) = self.lit_row().and_then(|n| rows.iter().position(|r| r.node == n && !r.files)) {
+                self.rows.scroll_to_item(i, ScrollStrategy::Nearest);
+            }
+            let (step, scan) = (self.keys.steps, self.number);
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(RESTS).await;
+                let _ = this.update(cx, |v, cx| if (v.keys.steps, v.number, v.selected) == (step, scan, Some(n)) {
+                    let (in_list, on_head) = (v.in_list, v.on_head);
+                    v.reveal(n, alone, cx);
+                    (v.in_list, v.on_head) = (in_list, on_head);
+                });
+            }).detach();
+        }
+        cx.notify();
     }
 
     /// In the lists of "Clean up" the arrows to the sides open a group and close it, and go from its lines to the group. False elsewhere.
@@ -546,6 +603,7 @@ impl View {
                 older::Line::Head(g) => {
                     if self.older.is_open(g) != on {
                         self.older.open(g, on);
+                        self.older.choose(g);
                         self.anchor = None;
                     }
                     return true;

@@ -640,6 +640,18 @@ impl Older {
         self.fold();
     }
 
+    /// The arrow keys came to the group, or to a line in it: the map shows its versions.
+    pub fn choose(&mut self, g: usize) {
+        self.chosen = self.key(g);
+    }
+
+    /// An arrow went on outside the list, to something of this group or of none: the map shows the versions of no other one then.
+    pub fn leave(&mut self, to: Option<usize>) {
+        if self.chosen() != to {
+            self.chosen = None;
+        }
+    }
+
     /// What a version holds, when it is a folder with something in it.
     pub fn contents(&self, g: usize, v: usize) -> Option<&Contents<NodeId>> {
         self.found.get(g)?.contents.get(v)?.as_ref().filter(|c| !c.largest.is_empty())
@@ -1578,6 +1590,15 @@ mod tests {
         // what is marked elsewhere stays in sight beside it
         o.set(1, 2, true);
         assert_eq!(o.on_map(), Some(HashSet::from([6])));
+        // the arrows go on to another group, which stays folded: the map goes along
+        o.choose(1);
+        assert_eq!((o.chosen(), o.is_open(1)), (Some(1), false));
+        // in the tree they go to one of its versions, then to something else: one thing is chosen, not two
+        o.leave(Some(1));
+        assert_eq!(o.chosen(), Some(1));
+        o.leave(None);
+        assert_eq!(o.chosen(), None);
+        o.choose(0);
         o.open(0, false);
         o.clear();
         assert_eq!((o.on_map(), o.chosen()), (None, None));

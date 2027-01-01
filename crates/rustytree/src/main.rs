@@ -11,6 +11,7 @@ mod copies;
 mod fetch;
 mod flow;
 mod folders;
+mod hand;
 mod kept;
 mod lang;
 mod look;

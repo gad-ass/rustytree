@@ -229,7 +229,7 @@ impl View {
     fn go_first(&mut self, to: To, cx: &mut Context<Self>) {
         let all = stops(self.asks_for_newer(), self.drives.iter().map(|d| (d.root.clone(), self.is_fast(d))), self.recent().cloned(), self.admin);
         self.first.at = step(&all, self.first.at.as_ref(), to);
-        self.by_keys = true;
+        self.hand.types();
         // (between the drives and the folders are the drives waited for, and a title)
         let line = match &self.first.at {
             Some(Stop::Drive(p) | Stop::Fast(p)) => self.drives.iter().position(|d| d.root == *p),
@@ -276,7 +276,7 @@ impl View {
 
     /// The keys came to it.
     pub(super) fn is_first_at(&self, s: &Stop) -> bool {
-        self.by_keys && self.first.at.as_ref() == Some(s)
+        self.hand.by_keys() && self.first.at.as_ref() == Some(s)
     }
 
     /// It is lit under the pointer.

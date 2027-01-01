@@ -297,6 +297,9 @@ new RustyTree once; the switch stays on.
 Everything but the right-click menus can be done without the mouse. Tab goes from one part of the window to the next, Shift+Tab back. A frame shows
 where you are, and the last line names the keys that do something there. Both are seen only while the keyboard is used: a press of a mouse button takes them away.
 
+The one used last, the keyboard or the mouse, says what is lit in the tree, on the map, in the list and in the line at the bottom. After an arrow what the pointer happens to rest on
+is not lit, also when a list goes by under it; it is again as soon as the mouse is really moved. With an arrow held down the tree opens down to the file when the key is let go.
+
 | Key | What it does |
 |---|---|
 | Tab, Shift+Tab | the next part: tree, map, list, buttons, tabs |

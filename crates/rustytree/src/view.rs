@@ -32,6 +32,7 @@ use crate::cloud::{self, Here};
 use crate::copies::{self, Copies, Line, Stay};
 use crate::fetch::{self, Bad, Fetch};
 use crate::folders::Folders;
+use crate::hand::Hand;
 use crate::kept::{self, Compare, Kept};
 use crate::flow::{Drawn, Flow};
 use crate::lang::{self, LANGS, say};
@@ -566,11 +567,10 @@ pub struct View {
     only_gone: bool,
     /// What Space showed because the pointer was on it. It is not chosen; whatever is chosen after it takes its place in the preview.
     looked_at: Option<(NodeId, bool)>,
-    /// An arrow key was pressed after the pointer last moved, and where that was: then Space means what is chosen.
-    by_keys: bool,
+    /// Whether the keys were used last, or the pointer: after an arrow Space means what is chosen, and nothing under the pointer is lit.
+    hand: Hand,
     /// Space was the last key: what is under the pointer stays so meanwhile.
     by_space: bool,
-    pointer_was: Point<Pixels>,
     preview: Preview,
     /// The preview is on its way from the network.
     fetching: Option<Arc<Fetch>>,
@@ -822,9 +822,8 @@ impl View {
             map_waits: false,
             only_gone: false,
             looked_at: None,
-            by_keys: false,
+            hand: Hand::default(),
             by_space: false,
-            pointer_was: Point::default(),
             preview,
             fetching: None,
             fetched: None,
@@ -1521,12 +1520,12 @@ impl View {
         let cut = || div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap();
         let second = [how, if c.what.pile > 0 { text::files(c.what.pile as u64) } else { String::new() }, folder.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let tip = if folder.is_empty() { clean(&c.name) } else { format!("{folder}\\{}", clean(&c.name)) };
-        let row = h_flex().id(("change", i)).w_full().h(self.px(CHANGED_ROW)).px(px(10.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+        let row = self.lights_up(h_flex().id(("change", i))).w_full().h(self.px(CHANGED_ROW)).px(px(10.)).gap(px(10.)).rounded(px(5.))
             .when(!gone && self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).when(!gone && self.selected == Some(n), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
             .child(Icon::new(icon).size(self.px(16.)).text_color(if c.dir && !gone { folder_ink(l) } else { l.ink2 }))
             .child(v_flex().flex_1().min_w_0().child(cut().text_color(if gone { l.ink2 } else { l.ink }).child(clean(&c.name))).child(cut().text_size(self.px(12.)).text_color(l.ink3).child(second)))
-            .child(div().flex_shrink_0().whitespace_nowrap().text_color(self.change_ink(d)).child(text::change(d, files)))
-            .tooltip(Self::tip(tip));
+            .child(div().flex_shrink_0().whitespace_nowrap().text_color(self.change_ink(d)).child(text::change(d, files)));
+        let row = self.tells(row, tip);
         if gone {
             // (it is nowhere: a click shows where it was. Nothing can be done with it, and it has no menu.)
             return Some(row.on_click(cx.listener(move |v, _, _, cx| v.pick(around, false, cx))));
@@ -2040,7 +2039,7 @@ impl View {
         let is_there = |n: &NodeId| !t.is_gone(*n);
         let chosen = self.selected.map(|n| (n, self.alone)).filter(|x| is_there(&x.0));
         let pointed = self.pointed().filter(|x| points && is_there(&x.0));
-        self.looked_at = look_at(pointed, chosen, self.by_keys);
+        self.looked_at = look_at(pointed, chosen, self.hand.by_keys());
         let n = match (self.looked_at, chosen) {
             (Some((n, _)), _) | (None, Some((n, _))) => n,
             // (nothing chosen: the first line, else the folder shown; the key never does nothing)
@@ -2238,7 +2237,7 @@ impl View {
                     }
                     // (held, it goes along with the pointer; not to all that is passed over, nor on the way into the preview)
                     match aim.means(std::time::Instant::now(), win::pointer(), v.pointed(), &v.preview.places(), v.scale) {
-                        Means::Show(n) if v.space_hold == Some(since) && (v.peek || !v.by_keys) && v.looked_at != Some(n) => {
+                        Means::Show(n) if v.space_hold == Some(since) && (v.peek || !v.hand.by_keys()) && v.looked_at != Some(n) => {
                             v.looked_at = Some(n);
                             cx.notify();
                         }
@@ -2364,10 +2363,7 @@ impl View {
         // (a group and its newest have one preview: that is not shown twice)
         let other = |x: &&(usize, NodeId, bool, bool)| self.preview.shown().is_none() || !is_it(x);
         if let Some(&(line, n, alone, head)) = if on { all[at + 1..].iter().find(other) } else { all[..at].iter().rev().find(other) } {
-            self.pick(n, alone, cx);
-            self.on_head = head && self.in_list;
-            let list = match self.tab { Tab::Largest => &self.list, Tab::Copies => &self.copies_list, Tab::Changes => &self.changes_list, _ => &self.older_list };
-            list.scroll_to_item(line, ScrollStrategy::Nearest);
+            self.step_to(line, n, alone, head, cx);
         }
         true
     }
@@ -2717,7 +2713,7 @@ impl View {
         };
         let list = list.0.borrow().base_handle.clone();
         let (at, bounds) = (-f32::from(list.offset().y), list.bounds());
-        let under = if bounds.contains(&self.pointer_was) { f32::from(self.pointer_was.y - bounds.top()) } else { 0. };
+        let under = if bounds.contains(&self.hand.at()) { f32::from(self.hand.at().y - bounds.top()) } else { 0. };
         let first = ((at + under) / f32::from(self.px(ROW))).max(0.) as usize;
         Some((first, (first..lines.min(first + 400)).map(|i| self.line_is(i)).collect()))
     }
@@ -2937,14 +2933,31 @@ impl View {
     /// The row of the tree that stands for what is under the pointer: its own, or that of the nearest folder around it that has one. Nothing
     /// is opened or scrolled for it.
     fn lit_row(&self) -> Option<NodeId> {
-        let (tree, n) = (self.tree.as_ref()?, self.hover?);
+        // (after an arrow also that of what it chose, until the tree is open down to it)
+        let (tree, n) = (self.tree.as_ref()?, self.hovered().or(self.selected.filter(|_| self.hand.by_keys()))?);
         let about = self.about(tree);
         self.outwards(tree, n).find(|n| about.rows.contains(n))
     }
 
+    /// What is under the pointer, unless the keys were used after it.
+    fn hovered(&self) -> Option<NodeId> {
+        self.hand.points(self.hover)
+    }
+
+    /// A row is lit under the pointer; while the keys are used it is not, wherever that rests.
+    fn lights_up<E: InteractiveElement + FluentBuilder>(&self, row: E) -> E {
+        let c = self.look.hover;
+        row.when(!self.hand.by_keys(), |d| d.hover(|s| s.bg(c)))
+    }
+
+    /// The same for the words beside the pointer.
+    fn tells(&self, row: Stateful<Div>, words: String) -> Stateful<Div> {
+        row.when(!self.hand.by_keys(), |d| d.tooltip(Self::tip(words)))
+    }
+
     /// The tile with the frame of the pointer: with the pointer in the tree or in a list that of the entry, or the nearest one around it.
     fn lit_tile(&self, tree: &Tree) -> Option<map::Key> {
-        let n = self.hover?;
+        let n = self.hovered()?;
         if self.hover_map {
             return Some((n, self.hover_rest));
         }
@@ -2988,7 +3001,7 @@ impl View {
 
     /// What is under the pointer and all around it: a line of the list that is one of these is lit.
     fn lit_lines(&self) -> Vec<NodeId> {
-        self.tree.as_ref().zip(self.hover).map_or_else(Vec::new, |(tree, n)| self.outwards(tree, n).collect())
+        self.tree.as_ref().zip(self.hovered()).map_or_else(Vec::new, |(tree, n)| self.outwards(tree, n).collect())
     }
 
     fn is_lit_line(&self, tree: &Tree, lit: &[NodeId], n: NodeId) -> bool {
@@ -2998,7 +3011,7 @@ impl View {
     /// After a key nothing counts as pointed at until the pointer moves, and a held key is pressed again and again: with Space held
     /// the preview would lose what the pointer rests on. So for Space it still counts.
     fn hover_mode(&self) -> HoverListenerMode {
-        if self.by_space && !self.by_keys { HoverListenerMode::InputModalityIndependent } else { HoverListenerMode::InputModalityAware }
+        if self.by_space && !self.hand.by_keys() { HoverListenerMode::InputModalityIndependent } else { HoverListenerMode::InputModalityAware }
     }
 
     /// The pointer comes to a row of the tree or a line of the list, or leaves it.
@@ -3014,13 +3027,13 @@ impl View {
 
     /// The group that stands out on the map: of the tile, the row or the line under the pointer, else of what is chosen.
     fn lit_group(&self) -> Option<usize> {
-        let pointed = self.hover.filter(|_| !(self.hover_map && self.hover_rest)).and_then(|n| self.copies.group_of(n));
-        pointed.or(self.over_group.map(|o| o.1)).or_else(|| self.copies.group_of(self.selected?))
+        let pointed = self.hovered().filter(|_| !(self.hover_map && self.hover_rest)).and_then(|n| self.copies.group_of(n));
+        pointed.or(self.hand.points(self.over_group).map(|o| o.1)).or_else(|| self.copies.group_of(self.selected?))
     }
 
     /// The group of versions that what is under the pointer on the map or in the tree lies in.
     fn pointed_versions(&self) -> Option<usize> {
-        let n = self.hover.filter(|_| self.tab == Tab::Older && !(self.hover_map && self.hover_rest))?;
+        let n = self.hovered().filter(|_| self.tab == Tab::Older && !(self.hover_map && self.hover_rest))?;
         self.outwards(self.tree.as_ref()?, n).find_map(|n| self.older.group_of(n))
     }
 
@@ -3607,12 +3620,7 @@ impl View {
             key => key,
         };
         if matches!(key, "up" | "down" | "left" | "right") {
-            self.by_keys = true;
             self.keys_used();
-        }
-        // (whoever goes on with the arrows means what they choose, not what the pointer happens to rest on)
-        if self.hover_map && matches!(key, "up" | "down" | "left" | "right") {
-            self.hover = None;
         }
         // (a map is never turned around)
         if self.is_on_map() && matches!(key, "up" | "down" | "left" | "right") && !k.modifiers.modified() {
@@ -3651,7 +3659,9 @@ impl View {
                 };
                 let Some(i) = around().or_else(|| model::step(&self.model.rows, at, k.key == "down", first)) else { return };
                 let Some(r) = self.model.rows.get(i) else { return };
-                (self.selected, self.alone, self.in_list) = (Some(r.node), !r.pile, false);
+                let n = r.node;
+                (self.selected, self.alone, self.in_list) = (Some(n), !r.pile, false);
+                self.leave_group(n);
                 self.rows.scroll_to_item(i, ScrollStrategy::Nearest);
             }
             "right" if row.is_some_and(|r| (r.pile || dir(self, r.node)) && !self.open.contains(&r.node)) => return row.iter().for_each(|r| self.toggle(r, cx)),
@@ -3660,7 +3670,10 @@ impl View {
                 Some(r) if r.node != self.view => {
                     let piles = self.model.totals.piles();
                     let first = self.tree.as_ref().and_then(|t| piles.around(t, r.node)).or_else(|| piles.of(r.node).filter(|_| !r.pile).map(|_| r.node));
-                    return first.or_else(|| self.tree.as_ref()?.parent(r.node)).into_iter().for_each(|p| self.reveal(p, false, cx));
+                    return first.or_else(|| self.tree.as_ref()?.parent(r.node)).into_iter().for_each(|p| {
+                        self.leave_group(p);
+                        self.reveal(p, false, cx);
+                    });
                 }
                 _ => return,
             },
@@ -3976,7 +3989,7 @@ impl View {
         };
         let row = h_flex().id(("row", i)).relative().w_full().h(self.px(ROW)).pl(px(8. + 18. * (r.depth.min(24)) as f32)).pr(px(12.)).rounded(px(5.))
             .when(selected, |d| d.bg(l.selection).child(at_start(div().absolute(), px(0.)).top(self.px(7.)).bottom(self.px(7.)).w(px(3.)).rounded_full().bg(l.accent)))
-            .when(lit && !selected, |d| d.bg(l.hover)).hover(|s| s.bg(l.hover)).children(self.line_frame(Area::Tree).filter(|_| selected))
+            .when(lit && !selected, |d| d.bg(l.hover)).map(|d| self.lights_up(d)).children(self.line_frame(Area::Tree).filter(|_| selected))
             .child(div().id(("twist", i)).w(px(20.)).h_full().flex().items_center().justify_center().flex_shrink_0().when(dir || r.files || r.pile, |d| {
                 d.child(Icon::new(if open { I::ChevronDown } else { I::ChevronRight.along_reading(gpui::layout_rtl()) }).size(px(14.)).text_color(l.ink3)).on_click(cx.listener(move |v, _, _, cx| {
                     cx.stop_propagation();
@@ -4281,6 +4294,8 @@ impl View {
         let about = self.about(&tree);
         let way = self.flow.as_ref().and_then(|f| f.at(std::time::Instant::now()).map(|at| (f, at)));
         let pointed = self.lit_tile(&tree);
+        // (too small for a tile of its own, it is in the one of the small things around it)
+        let selected = self.selected.and_then(|n| self.tile_of(&tree, n));
         let spot = |n: Option<NodeId>, rest: bool| {
             // (one of the numbered files has no tile of its own)
             let n = n.map(|n| self.model.totals.piles().around(&tree, n).unwrap_or(n));
@@ -4307,14 +4322,16 @@ impl View {
         let versions = |g: Option<usize>| -> HashSet<map::Key> {
             g.filter(|_| self.tab == Tab::Older).and_then(|g| self.older.group(g)).into_iter().flat_map(|g| g.versions.iter().take(200)).filter_map(|v| self.tile_of(&tree, *v.ids.first()?)).collect()
         };
-        let (above, chosen_ones) = (versions(self.over_group.map(|o| o.1)), versions(self.older.chosen()));
+        let (above, chosen_ones) = (versions(self.hand.points(self.over_group).map(|o| o.1)), versions(self.older.chosen()));
         // (with marks on the map a white frame is that of a marked one)
         let marks = self.has_marks_here();
-        let chosen = if marks || self.usual_paint() == Paint::Kind && !is_shaded { l.accent } else { white };
+        // (among the changes nothing is marked, and the accent colour can be as red as what grew)
+        let plain = self.tab == Tab::Changes;
+        let chosen = if !plain && (marks || self.usual_paint() == Paint::Kind && !is_shaded) { l.accent } else { white };
         let of_group = if marks { l.accent } else { white };
         // around what is too small for a frame of its own size to catch the eye a larger one
         let rings = {
-            let all = [(self.selected.map(|n| (n, false)), chosen), (pointed, white)].into_iter()
+            let all = [(selected, chosen), (pointed, white)].into_iter()
                 .chain(lit.iter().take(200).chain(&chosen_ones).map(|k| (Some(*k), of_group))).chain(above.iter().map(|k| (Some(*k), of_group)));
             let mut at: Vec<map::Rect> = Vec::new();
             all.filter_map(|(k, c)| {
@@ -4347,14 +4364,14 @@ impl View {
                 .child(say("Nothing here takes up space on the disk. Choose “{name}” to see the map.").replace("{name}", say("Size"))))))
             // (as many as anybody can look at)
             .children(lit.iter().take(200).filter_map(|k| frame(Some(k.0), k.1, false, of_group)).map(|d| d.bg(white.opacity(0.14))).collect::<Vec<_>>())
-            .children(frame(self.selected, false, false, if self.lights_tile() { white } else { chosen }).map(|d| if self.lights_tile() { d.border_3() } else { d }))
+            .children(selected.and_then(|k| frame(Some(k.0), k.1, false, if self.lights_tile() { white } else { chosen })).map(|d| if self.lights_tile() { d.border_3() } else { d }))
             // (from beside the map a fine line around a folder is looked for in vain: it is lit as a whole)
             .children(pointed.and_then(|k| frame(Some(k.0), k.1, self.hover_map, white)).map(|d| d.when(!self.hover_map, |d| d.bg(white.opacity(0.14)))))
             // (the ones of the chosen group too: they can be too small for tiles of their own, and then nothing else shows where they are)
             .children(chosen_ones.iter().filter_map(|k| frame(Some(k.0), k.1, false, of_group)).collect::<Vec<_>>())
             .children(above.iter().filter(|k| Some(**k) != pointed).filter_map(|k| frame(Some(k.0), k.1, false, of_group)).map(|d| d.bg(white.opacity(0.14))).collect::<Vec<_>>())
             .children(together(self.chosen_files.filter(|_| self.selected.is_none()), chosen, 0.))
-            .children(together(self.over_files, white, 0.14))
+            .children(together(self.hand.points(self.over_files), white, 0.14))
             .children(rings)
             .children(self.map_tip(&tree).filter(|_| self.carrying.is_none()))
             .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
@@ -4407,7 +4424,7 @@ impl View {
 
     /// The tile with the frame of the pointer.
     fn lit(&self) -> Option<map::Key> {
-        self.hover.filter(|_| self.hover_map).map(|n| (n, self.hover_rest))
+        self.hovered().filter(|_| self.hover_map).map(|n| (n, self.hover_rest))
     }
 
     /// The tile the pointer means at `p`, coming from the one that is lit.
@@ -4520,7 +4537,7 @@ impl View {
                 // (from the scanned folder on: what lies before it is the same in every row)
                 let folder = tree.parent(n).map(|p| tree.path(p)).map(|p| p.strip_prefix(tree.root()).unwrap_or(&p).to_string_lossy().into_owned()).unwrap_or_default();
                 let cut = |d: Div| d.flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap();
-                let row = h_flex().id(("big", i)).w_full().h(v.px(ROW)).px(px(12.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(v.is_lit_line(&tree, &lit, n), |d| d.bg(l.hover)).when(v.selected == Some(n), |d| d.bg(l.selection).children(v.line_frame(Area::List)))
+                let row = v.lights_up(h_flex().id(("big", i))).w_full().h(v.px(ROW)).px(px(12.)).gap(px(10.)).rounded(px(5.)).when(v.is_lit_line(&tree, &lit, n), |d| d.bg(l.hover)).when(v.selected == Some(n), |d| d.bg(l.selection).children(v.line_frame(Area::List)))
                     .hover_listener_mode(v.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, false, *on, cx)))
                     .child(div().size(px(10.)).flex_shrink_0().rounded(px(3.)).bg(v.settings.color(tree.kind(n))))
                     .child(match m.pile(n, false) {
@@ -4838,7 +4855,7 @@ impl View {
         let clean = |s: String| s.replace(char::is_control, " ");
         // (its copies stand out on the map meanwhile)
         let file = match *line { Line::File(_, i) => Some(found.groups.get(group)?.files.get(i)?.node), Line::Head(_) => None };
-        let row = row.rounded(px(5.)).hover(|s| s.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| {
+        let row = self.lights_up(row).rounded(px(5.)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| {
             if let Some(n) = file {
                 v.point_at(n, true, *on, cx);
             }
@@ -4856,6 +4873,7 @@ impl View {
                 let arrow = if open { I::ChevronDown } else { I::ChevronRight.along_reading(gpui::layout_rtl()) };
                 let first = self.entry_at(at);
                 let names = self.copies.names_in(tree, group);
+                let row = self.tells(row, say("{size} could be freed").replace("{size}", &text::size(g.wasted())));
                 return Some(row.child(Icon::new(arrow).size(px(14.)).text_color(l.ink3))
                     .when(!self.admin, |d| d.child(self.group_tick("tick-all", at, g.files.iter().all(|c| c.kept || c.in_run), cx)))
                     .children(self.group_number(tree, group))
@@ -4866,7 +4884,6 @@ impl View {
                     .child(div().flex_1())
                     .when(marked > 0, |d| d.child(div().flex_shrink_0().text_color(l.accent).child(text::part_of(&text::count(marked as u64), &text::count(g.files.len() as u64)))))
                     .child(div().flex_shrink_0().child(text::size(g.wasted())))
-                    .tooltip(Self::tip(say("{size} could be freed").replace("{size}", &text::size(g.wasted()))))
                     .when(self.lit_group() == Some(group), |d| d.bg(l.hover))
                     .when((!open || self.at_head()) && first.is_some_and(|f| self.selected == Some(f.0)), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
                     .when(!self.admin, |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| v.open_group_menu(group, e.position, cx))))
@@ -4901,13 +4918,12 @@ impl View {
         };
         let why: Option<fn() -> &'static str> = if c.kept { Some(needed) } else { c.in_run.then_some(|| say("A frame of a numbered sequence: it stays, or the sequence would have a gap.")) };
         let tick = if self.copies.is_going(c) { self.going_sign("tick", at) } else { self.tick("tick", at, why, on.into(), cx) };
-        let row = self.carries(row, n, true, true, cx);
+        let row = self.carries(self.tells(row, clean(whole)), n, true, true, cx);
         Some(row.child(div().w(self.inset()).flex_shrink_0()).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
             .when(!self.admin, |d| d.child(tick))
             .children(self.line_dot(tree, n))
             .child(cut(div()).child(clean(name)))
             .child(cut(div()).flex_1().text_color(l.ink3).child(clean(place)))
-            .tooltip(Self::tip(clean(whole)))
             .children(self.cloud_sign("cloud", at, n).or_else(|| self.copies.is_spared(c).then(|| self.spared_sign("spared", at))))
             .children(links.map(|s| div().flex_shrink_0().text_color(l.ink3).child(s)))
             .when(!on && self.copies.marked_in(group) > 0, |d| d.child(div().flex_shrink_0().text_color(l.ink2).child(say("stays"))))
@@ -5029,6 +5045,7 @@ impl View {
                         v.older.fold_reason(r, !folded);
                         // (the lines below have other places now)
                         (v.anchor, v.over_group) = (None, None);
+                        v.in_list = true;
                         cx.notify();
                     })));
             }
@@ -5046,11 +5063,11 @@ impl View {
                 let (n, alone) = (*p.ids.first()?, p.ids.len() == 1);
                 let icon = if alone { kind_icon(tree.kind(n)) } else { I::Files };
                 let whole = if p.place.is_empty() { p.name.clone() } else { format!("{}\\{}", p.place, p.name) };
-                return Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
+                let row = self.tells(self.lights_up(row), clean(&whole));
+                return Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
                     .child(div().w(self.inset_inside()).flex_shrink_0()).child(Icon::new(icon).size(self.px(14.)).text_color(l.ink3))
                     .child(cut(div()).text_color(l.ink2).child(clean(&p.name))).child(cut(div()).flex_1().text_color(l.ink3).child(clean(&p.place)))
                     .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().text_color(l.ink2).child(text::size(p.size)))
-                    .tooltip(Self::tip(clean(&whole)))
                     .on_click(cx.listener(move |v, _, _, cx| v.pick(n, alone, cx)))
                     .on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| {
                         v.open_menu(n, alone, e.position, true, cx);
@@ -5070,7 +5087,8 @@ impl View {
             0 => group.versions.first().is_some_and(|f| f.number == v.number).then(|| say("newest")),
             _ => (!on).then(|| say("stays")),
         };
-        Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
+        let row = self.tells(self.lights_up(row), clean(&v.name));
+        Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
             // (the arrow of a folder has its place in front of the box, where the lines are set in)
             .child(h_flex().w(self.inset()).h_full().flex_shrink_0().justify_end().children(self.older.contents(g, i).map(|_| {
                 let open = self.older.is_unfolded(g, i);
@@ -5087,7 +5105,6 @@ impl View {
             .children(beside.map(|s| div().flex_shrink_0().text_color(l.ink2).child(s)))
             .child(div().w(self.px(76.)).flex_shrink_0().text_right().text_color(l.ink3).child(text::date(v.mtime)))
             .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().child(text::size(v.size)))
-            .tooltip(Self::tip(clean(&v.name)))
             .on_click(cx.listener(move |v, e: &ClickEvent, _, cx| v.press_line(at, n, alone, e, cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| {
                 v.open_menu(n, alone, e.position, true, cx);
@@ -5111,7 +5128,7 @@ impl View {
         let (open, marked) = (self.older.is_open(g), self.older.marked_in(g));
         let arrow = if open { I::ChevronDown } else { I::ChevronRight.along_reading(gpui::layout_rtl()) };
         let icon = if newest.is_dir { I::Folder } else if !alone { I::Files } else { kind_icon(tree.kind(n)) };
-        Some(row.rounded(px(5.)).hover(|s| s.bg(l.hover)).when(pointed == Some(g), |d| d.bg(l.hover)).when(if self.at_head() { self.selected == Some(n) } else { self.older.chosen() == Some(g) || !open && self.selected == Some(n) }, |d| d.bg(l.selection).children(self.line_frame(Area::List).filter(|_| self.selected == Some(n) && (self.at_head() || !open))))
+        Some(self.tells(self.lights_up(row), hint).rounded(px(5.)).when(pointed == Some(g), |d| d.bg(l.hover)).when(if self.at_head() { self.selected == Some(n) } else { self.older.chosen() == Some(g) || !open && self.selected == Some(n) }, |d| d.bg(l.selection).children(self.line_frame(Area::List).filter(|_| self.selected == Some(n) && (self.at_head() || !open))))
             .child(Icon::new(arrow).size(px(14.)).text_color(l.ink3))
             .when(!self.admin, |d| d.child(self.group_tick("old-all", at, open || !group.is_doubtful(), cx)))
             .child(Icon::new(icon).size(self.px(15.)).text_color(if newest.is_dir { folder_ink(l) } else { l.ink2 }))
@@ -5119,7 +5136,6 @@ impl View {
             .child(div().flex_shrink_0().text_color(l.ink3).child(format!("× {}", text::count(group.versions.len() as u64)))).children(self.cloud_sign("head-cloud", at, n)).child(div().flex_1())
             .when(marked > 0, |d| d.child(div().flex_shrink_0().text_color(l.accent).child(text::part_of(&text::count(marked as u64), &text::count(group.versions.len() as u64)))))
             .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().child(frees))
-            .tooltip(Self::tip(hint))
             .hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| {
                 v.point_at(n, alone, *on, cx);
                 // (the next line may say so before this one is left)
@@ -5155,7 +5171,7 @@ impl View {
         let left = if let Some(s) = &self.scan {
             div().min_w_0().overflow_hidden().text_ellipsis().child(format!("{} {}", say("Scanning files…"), self.seen(s)))
         } else {
-            let (n, alone) = self.hover.map(|n| (n, self.hover_alone)).or(self.selected.map(|n| (n, self.alone))).filter(|x| m.totals.shows(tree, x.0)).unwrap_or((self.view, true));
+            let (n, alone) = self.hovered().map(|n| (n, self.hover_alone)).or(self.selected.map(|n| (n, self.alone))).filter(|x| m.totals.shows(tree, x.0)).unwrap_or((self.view, true));
             let pile = m.pile(n, alone);
             let t = pile.map_or_else(|| tree.total(n, &m.totals), |p| p.total);
             // (a path reads from left to right in every language: beside words that do not, in one text, it would take their numbers along)
@@ -6077,13 +6093,12 @@ impl Render for View {
             .on_mouse_up(MouseButton::Left, cx.listener(|v, e: &gpui::MouseUpEvent, _, cx| v.sweep_ends(e.position.y, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|v, e: &gpui::MouseUpEvent, _, cx| v.sweep_ends(e.position.y, cx)))
             // (let go where nobody told this window)
-            .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, _| {
+            .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
                 if e.pressed_button != Some(MouseButton::Left) {
                     v.sweep = None;
                 }
-                // (Windows sends one also when nothing moved)
-                if v.pointer_was != e.position {
-                    (v.pointer_was, v.by_keys) = (e.position, false);
+                if v.hand.moves(e.position) {
+                    cx.notify();
                 }
             }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|v, _, _, cx| v.back(cx)))
