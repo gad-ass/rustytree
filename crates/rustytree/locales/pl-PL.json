@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Raz dziennie pyta github.com o numer najnowszej wersji. Nic o Tobie nie jest wysyłane i nic się nie pobiera, dopóki o to nie poprosisz.",
  "RustyTree {version} is available": "Jest już RustyTree {version}",
  "New versions": "Nowe wersje",
- "Tell me when there is a newer version": "Powiadamiaj, gdy jest nowsza wersja"
+ "Tell me when there is a newer version": "Powiadamiaj, gdy jest nowsza wersja",
+ "Choose": "Wybierz",
+ "Close, open": "Zwiń, rozwiń",
+ "Mark": "Zaznacz",
+ "Next area": "Następny obszar",
+ "Preview": "Podgląd"
 }

@@ -300,6 +300,7 @@ impl View {
             return None;
         }
         let can = self.may_put_back();
+        self.keys.scrolls(&self.keys.panel_at);
         let rows = self.returns.lots.iter().enumerate().map(|(i, lot)| {
             let (icon, place) = match &lot.single {
                 Some((p, true)) => (I::Folder, p.parent()),
@@ -321,6 +322,6 @@ impl View {
         });
         Some(v_flex().child(div().my(px(4.)).h(px(1.)).bg(l.divider))
             .child(div().px(px(10.)).pt(px(4.)).pb(px(2.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Moved by RustyTree")))
-            .child(v_flex().id("lot-rows").max_h(self.px(290.)).overflow_y_scroll().children(rows)))
+            .child(v_flex().id("lot-rows").max_h(self.px(290.)).overflow_y_scroll().track_scroll(&self.keys.panel_at).children(rows)))
     }
 }

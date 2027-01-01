@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Raz denne sa opýta github.com na číslo najnovšej verzie. Nič o vás sa neposiela a nič sa nestiahne, kým o to nepožiadate.",
  "RustyTree {version} is available": "K dispozícii je RustyTree {version}",
  "New versions": "Nové verzie",
- "Tell me when there is a newer version": "Dať vedieť, keď je novšia verzia"
+ "Tell me when there is a newer version": "Dať vedieť, keď je novšia verzia",
+ "Choose": "Vybrať",
+ "Close, open": "Zbaliť, rozbaliť",
+ "Mark": "Označiť",
+ "Next area": "Ďalšia časť",
+ "Preview": "Náhľad"
 }

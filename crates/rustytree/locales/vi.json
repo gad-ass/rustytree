@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Mỗi ngày một lần, chương trình hỏi github.com số phiên bản mới nhất. Không gửi gì về bạn và không tải gì cho đến khi bạn yêu cầu.",
  "RustyTree {version} is available": "Đã có RustyTree {version}",
  "New versions": "Phiên bản mới",
- "Tell me when there is a newer version": "Báo cho tôi khi có phiên bản mới hơn"
+ "Tell me when there is a newer version": "Báo cho tôi khi có phiên bản mới hơn",
+ "Choose": "Chọn",
+ "Close, open": "Thu gọn, mở rộng",
+ "Mark": "Đánh dấu",
+ "Next area": "Khu vực tiếp theo",
+ "Preview": "Xem trước"
 }

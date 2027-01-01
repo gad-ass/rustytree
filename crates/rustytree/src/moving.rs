@@ -519,6 +519,7 @@ impl View {
     pub(super) fn moving_lines(&self, cx: &Context<Self>) -> Option<Div> {
         let l = &self.look;
         let room = self.wide / l.text;
+        self.keys.draws(Area::Lines);
         let line = || h_flex().flex_shrink_0().w_full().h(self.px(LINE)).px(px(12.)).gap(px(10.)).whitespace_nowrap().border_b_1().border_color(l.divider);
         let cut = |s: String| div().min_w_0().overflow_hidden().text_ellipsis().child(s);
         // (all of it over the words alone: over the whole line it would cover what the buttons open)
@@ -600,13 +601,14 @@ impl View {
 
     pub(super) fn small_button(&self, id: (&'static str, u64), icon: Option<I>, name: String) -> Stateful<Div> {
         let l = &self.look;
-        h_flex().id(id).flex_shrink_0().h(self.px(26.)).px(px(8.)).gap(px(6.)).rounded(px(6.)).border_1().border_color(l.border).bg(l.card).cursor_pointer().hover(|s| s.bg(l.hover))
+        self.reach(h_flex().id(id)).flex_shrink_0().h(self.px(26.)).px(px(8.)).gap(px(6.)).rounded(px(6.)).border_1().border_color(l.border).bg(l.card).cursor_pointer().hover(|s| s.bg(l.hover))
             .children(icon.map(|i| Icon::new(i).size(self.px(14.)).text_color(l.ink2))).when(!name.is_empty(), |d| d.child(name))
     }
 
     /// All that goes and waits, in its order, each with a way out.
     pub(super) fn queue_panel(&self, cx: &Context<Self>) -> Div {
         let l = &self.look;
+        self.keys.scrolls(&self.keys.panel_at);
         let rows = self.jobs.iter().enumerate().map(|(i, j)| {
             let id = j.id;
             let note = if i == 0 { text::part_of(&text::count(j.moving.done()), &text::count(j.moving.all)) } else { text::count(j.moving.all) };
@@ -614,12 +616,12 @@ impl View {
                 .child(Icon::new(if i == 0 { I::Trash } else { I::Clock }).size(self.px(15.)).text_color(if i == 0 { l.accent } else { l.ink2 }))
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(self.job_words(&j.root, Some(j), j.tab)))
                 .child(div().flex_shrink_0().text_color(l.ink2).child(format!("{note} · {}", text::size(j.moving.size))))
-                .child(div().id(("queue-out", id)).size(self.px(24.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(5.)).hover(|s| s.bg(l.selection))
+                .child(self.reach(div().id(("queue-out", id))).size(self.px(24.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(5.)).hover(|s| s.bg(l.selection))
                     .tooltip(Self::tip(if i == 0 { say("Stop") } else { say("Remove from the list") })).child(Icon::new(I::X).size(self.px(14.)).text_color(l.ink2))
                     // (the second click of a double one would take out the next)
                     .on_click(cx.listener(move |v, e: &ClickEvent, _, cx| if e.click_count() == 1 { v.drop_job(id, cx) })))
         });
-        self.panel().p(px(6.)).w(self.px(520.)).child(v_flex().id("queue-rows").max_h(self.px(330.)).overflow_y_scroll().children(rows))
+        self.panel().p(px(6.)).w(self.px(520.)).child(v_flex().id("queue-rows").max_h(self.px(330.)).overflow_y_scroll().track_scroll(&self.keys.panel_at).children(rows))
     }
 
     /// Why nothing more can be done with an entry of the scan shown: it is on its way.

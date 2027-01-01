@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "O dată pe zi întreabă github.com care este numărul celei mai noi versiuni. Nu se trimite nimic despre tine și nu se descarcă nimic până nu ceri.",
  "RustyTree {version} is available": "RustyTree {version} este disponibil",
  "New versions": "Versiuni noi",
- "Tell me when there is a newer version": "Anunță-mă când există o versiune mai nouă"
+ "Tell me when there is a newer version": "Anunță-mă când există o versiune mai nouă",
+ "Choose": "Alege",
+ "Close, open": "Restrânge, extinde",
+ "Mark": "Marchează",
+ "Next area": "Zona următoare",
+ "Preview": "Previzualizare"
 }

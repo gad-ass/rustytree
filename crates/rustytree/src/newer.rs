@@ -1,5 +1,6 @@
 //! In the window: the question whether to look for newer versions, on the first screen, and the word of one in the last line.
 
+use super::start::Stop;
 use super::*;
 use crate::updates::{self, Number};
 
@@ -54,6 +55,19 @@ impl View {
         }).detach();
     }
 
+    /// The answer to the question; `None`: not now.
+    pub(super) fn answer_newer(&mut self, yes: Option<bool>, cx: &mut Context<Self>) {
+        self.newer.asks = false;
+        match yes {
+            Some(yes) => self.tell_of_newer(yes, cx),
+            None => cx.notify(),
+        }
+    }
+
+    fn first_ring(&self, yes: Option<bool>, c: Hsla) -> Option<Div> {
+        self.is_first_at(&Stop::Newer(yes)).then(|| self.key_frame(c))
+    }
+
     fn tell_of_newer(&mut self, yes: bool, cx: &mut Context<Self>) {
         self.newer.asks = false;
         self.settings.updates = Some(yes);
@@ -64,7 +78,7 @@ impl View {
         cx.notify();
     }
 
-    fn asks_for_newer(&self) -> bool {
+    pub(super) fn asks_for_newer(&self) -> bool {
         self.newer.asks && self.is_first() && !matches!(self.over, Some(Over::First))
     }
 
@@ -92,12 +106,9 @@ impl View {
             .child(div().flex_shrink_0().child(Icon::new(I::Info).size(self.px(16.)).text_color(l.accent)))
             .child(v_flex().flex_1().min_w_0().gap(px(2.)).child(div().font_weight(FontWeight::SEMIBOLD).child(title)).child(div().text_size(self.px(12.)).text_color(l.ink2).line_height(self.px(17.)).child(text)))
             .child(h_flex().flex_shrink_0().gap(px(8.))
-                .child(self.strong_button("newer-yes", yes).h(self.px(30.)).on_click(cx.listener(|v, _, _, cx| v.tell_of_newer(true, cx))))
-                .child(self.button("newer-no", None, no, true).border_1().border_color(l.border).on_click(cx.listener(|v, _, _, cx| v.tell_of_newer(false, cx))))
-                .child(self.button("newer-later", Some(I::X), "", true).tooltip(Self::tip(say("Not now"))).on_click(cx.listener(|v, _, _, cx| {
-                    v.newer.asks = false;
-                    cx.notify();
-                }))));
+                .child(self.stops_at(self.strong_button("newer-yes", yes).h(self.px(30.)).children(self.first_ring(Some(true), l.ink)), Stop::Newer(Some(true)), cx))
+                .child(self.stops_at(self.button("newer-no", None, no, true).border_1().border_color(l.border).children(self.first_ring(Some(false), l.accent)), Stop::Newer(Some(false)), cx))
+                .child(self.stops_at(self.button("newer-later", Some(I::X), "", true).tooltip(Self::tip(say("Not now"))).children(self.first_ring(None, l.accent)), Stop::Newer(None), cx)));
         Some((d, high))
     }
 
@@ -105,7 +116,7 @@ impl View {
     pub(super) fn newer_note(&self, cx: &Context<Self>) -> Option<Stateful<Div>> {
         let l = &self.look;
         let n = self.newer.found.filter(|_| self.settings.updates == Some(true))?;
-        Some(h_flex().id("newer").flex_shrink_0().gap(px(5.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+        Some(self.reach(h_flex().id("newer")).flex_shrink_0().gap(px(5.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
             .child(say("RustyTree {version} is available").replace("{version}", &n.to_string())).child("·").child(div().text_color(l.accent).child(say("Releases page")))
             .tooltip(Self::tip(updates::PAGE)).on_click(cx.listener(|_, _, _, cx| cx.background_spawn(async { win::open_page(updates::PAGE) }).detach())))
     }

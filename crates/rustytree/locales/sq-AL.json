@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Një herë në ditë pyet github.com për numrin e versionit më të fundit. Asgjë për ty nuk dërgohet dhe asgjë nuk shkarkohet derisa ta kërkosh.",
  "RustyTree {version} is available": "RustyTree {version} është gati",
  "New versions": "Versione të reja",
- "Tell me when there is a newer version": "Më njofto kur ka një version më të ri"
+ "Tell me when there is a newer version": "Më njofto kur ka një version më të ri",
+ "Choose": "Zgjidh",
+ "Close, open": "Mbyll, hap",
+ "Mark": "Shëno",
+ "Next area": "Zona tjetër",
+ "Preview": "Pamja paraprake"
 }

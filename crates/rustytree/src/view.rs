@@ -62,11 +62,14 @@ mod start;
 mod newer;
 #[path = "tidy.rs"]
 mod tidy;
+#[path = "keys.rs"]
+mod keys;
 
 /// So long the map keeps its places while files go to the bin.
 const MAP_RESTS: Duration = Duration::from_secs(2);
 const ROW: f32 = 30.;
 use clouded::Clouded;
+use keys::{Area, Keys};
 
 /// Why an entry has no box.
 fn needed() -> &'static str {
@@ -715,12 +718,14 @@ pub struct View {
     over_group: Option<(usize, usize)>,
     older_list: UniformListScrollHandle,
     focus: FocusHandle,
+    keys: Keys,
 }
 
 impl View {
     pub fn new(a: Args, settings: Settings, window: &mut Window, cx: &mut Context<Self>) -> View {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        cx.on_focus_lost(window, |v: &mut View, window, cx| v.keys_lost(window, cx)).detach();
         let look = first_look(&a, cx);
         let glass = lay_material(&look, window);
         let field = cx.new(|cx| {
@@ -904,6 +909,7 @@ impl View {
             over_group: None,
             older_list: UniformListScrollHandle::new(),
             focus,
+            keys: Keys::new(),
         };
         cx.observe_window_activation(window, |v, window, cx| if window.is_window_active() {
             v.preview.raise();
@@ -1479,7 +1485,7 @@ impl View {
             range.filter_map(|i| v.change_line(i, &lit, cx)).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.changes_list);
         let more = m.all > m.lines.len();
-        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("changes-bar", &self.changes_list, ScrollbarMode::Scrolling)))
+        whole.child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("changes-bar", &self.changes_list, ScrollbarMode::Scrolling)).children(self.area_frame(Area::List)))
             // (a list that was cut is not called whole)
             .when(more, |d| d.child(div().flex_shrink_0().px(px(14.)).py(px(6.)).border_t_1().border_color(l.divider).text_color(l.ink3).text_size(self.px(12.))
                 .child(text::part_of(&text::count(m.lines.len() as u64), &text::count(m.all as u64)))))
@@ -1504,7 +1510,7 @@ impl View {
         let second = [how, if c.what.pile > 0 { text::files(c.what.pile as u64) } else { String::new() }, folder.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let tip = if folder.is_empty() { clean(&c.name) } else { format!("{folder}\\{}", clean(&c.name)) };
         let row = h_flex().id(("change", i)).w_full().h(self.px(CHANGED_ROW)).px(px(10.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
-            .when(!gone && self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).when(!gone && self.selected == Some(n), |d| d.bg(l.selection))
+            .when(!gone && self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).when(!gone && self.selected == Some(n), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
             .child(Icon::new(icon).size(self.px(16.)).text_color(if c.dir && !gone { folder_ink(l) } else { l.ink2 }))
             .child(v_flex().flex_1().min_w_0().child(cut().text_color(if gone { l.ink2 } else { l.ink }).child(clean(&c.name))).child(cut().text_size(self.px(12.)).text_color(l.ink3).child(second)))
             .child(div().flex_shrink_0().whitespace_nowrap().text_color(self.change_ink(d)).child(text::change(d, files)))
@@ -1528,7 +1534,7 @@ impl View {
         self.panel().p(px(5.)).w(self.px(300.)).child(div().px(px(10.)).pt(px(5.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Earlier scans")))
             .children(self.earlier.iter().map(|k| {
                 let when = k.head.when;
-                h_flex().id(("scan", when)).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover)).when(now == Some(when), |d| d.bg(l.selection))
+                self.reach(h_flex().id(("scan", when))).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover)).when(now == Some(when), |d| d.bg(l.selection))
                     .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(text::moment(when))).child(div().text_color(l.ink3).child(text::size(k.head.size)))
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.over = None;
@@ -2377,6 +2383,7 @@ impl View {
     }
 
     fn go(&mut self, (node, loose): Place, cx: &mut Context<Self>) {
+        self.keep_chosen();
         self.loose = loose;
         (self.view, self.selected, self.hover, self.over) = (node, None, None, None);
         (self.over_files, self.chosen_files) = (None, None);
@@ -3112,13 +3119,8 @@ impl View {
         match self.anchor.filter(|_| range) {
             Some((from, on)) => (from.min(at)..=from.max(at)).for_each(|i| self.sweep_over(from, i, on)),
             None => {
-                // (only a box pressed by itself changes places with another one, and only among copies: of versions it would let the newest go)
-                if let Some(&Line::File(g, i)) = self.copies.lines.get(at).filter(|_| on && self.tab == Tab::Copies) {
-                    self.copies.note = None;
-                    self.copies.press(g, i);
-                }
-                self.set_tick(at, on);
-                (self.sweep, self.anchor) = (Some(Sweep { on, last: at }), Some((at, on)));
+                self.tick_line(at, is);
+                self.sweep = Some(Sweep { on, last: at });
                 self.sweep_on(window, cx);
             }
         }
@@ -3127,6 +3129,18 @@ impl View {
             self.pick(n, alone, cx);
         }
         cx.notify();
+    }
+
+    /// The box of one line alone, which is `is` now.
+    fn tick_line(&mut self, at: usize, is: Ticked) {
+        let on = is != Ticked::All;
+        // (only a box pressed by itself changes places with another one, and only among copies: of versions it would let the newest go)
+        if let Some(&Line::File(g, i)) = self.copies.lines.get(at).filter(|_| on && self.tab == Tab::Copies) {
+            self.copies.note = None;
+            self.copies.press(g, i);
+        }
+        self.set_tick(at, on);
+        self.anchor = Some((at, on));
     }
 
     /// A line of the list is clicked, `at` its place. With Shift all from the one clicked before get a mark, those that may have one.
@@ -3370,7 +3384,7 @@ impl View {
     fn group_menu(&self, group: usize, cx: &Context<Self>) -> Div {
         let l = &self.look;
         let (ticked, marked) = if self.tab == Tab::Older { (self.older.ticked(group, self.settings.keep_newest as usize), self.older.has_marks()) } else { (self.copies.ticked(group), self.copies.marked().0 > 0) };
-        let line = |id: &'static str, icon: I, name: &'static str, what: GroupDo| h_flex().id(id).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
+        let line = |id: &'static str, icon: I, name: &'static str, what: GroupDo| self.reach(h_flex().id(id)).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
             .child(Icon::new(icon).size(self.px(16.)).text_color(l.ink2)).child(name).on_click(cx.listener(move |v, _, _, cx| v.group_do(what, group, cx)));
         self.panel().p(px(5.)).w(self.px(270.))
             .when(ticked.is_some(), |d| d.child(line("g-only", I::Check, say("Mark only this one"), GroupDo::Only)))
@@ -3518,6 +3532,10 @@ impl View {
         if k.key == "escape" && self.over.is_none() && self.leave_seek_field(window, cx) {
             return;
         }
+        // (on the first screen it goes through the drives)
+        if k.key == "tab" && !(gpui::Modifiers { shift: false, ..k.modifiers }).modified() && (self.over.is_some() || !self.is_first()) {
+            return self.tab_key(k.modifiers.shift, window, cx);
+        }
         // (what is typed in the field is none of the window's keys)
         if self.typing || self.seeking {
             match k.key.as_str() {
@@ -3539,6 +3557,9 @@ impl View {
             return self.undo(cx);
         }
         if self.over.is_some() {
+            if self.key_over(k, window, cx) {
+                return;
+            }
             match (k.key.as_str(), self.over.clone()) {
                 ("escape", _) => return self.close_over(cx),
                 (key, _) if !k.modifiers.modified() && self.scroll_question(key) => {
@@ -3558,7 +3579,7 @@ impl View {
                 _ => return,
             }
         }
-        if self.is_first() && self.first_key(e, cx) {
+        if self.is_first() && self.first_key(e, cx) || self.key_on_button(k, window, cx) {
             return;
         }
         if matches!(k.key.as_str(), "up" | "down" | "left" | "right" | "enter" | "delete") {
@@ -3573,17 +3594,25 @@ impl View {
             "right" if gpui::layout_rtl() && !k.modifiers.alt => "left",
             key => key,
         };
-        self.by_keys |= matches!(key, "up" | "down" | "left" | "right");
+        if matches!(key, "up" | "down" | "left" | "right") {
+            self.by_keys = true;
+            self.keys_used();
+        }
         // (whoever goes on with the arrows means what they choose, not what the pointer happens to rest on)
         if self.hover_map && matches!(key, "up" | "down" | "left" | "right") {
             self.hover = None;
         }
+        // (a map is never turned around)
+        if self.is_on_map() && matches!(key, "up" | "down" | "left" | "right") && !k.modifiers.modified() {
+            return self.step_on_map(&k.key, cx);
+        }
         match key {
             "f5" => return self.scan_again(cx),
             "escape" if self.typing || !self.wanted.is_empty() => return self.show_everything(window, cx),
-            "backspace" => return self.back(cx),
-            "left" if k.modifiers.alt => return self.back(cx),
-            "up" if k.modifiers.alt => return self.up(cx),
+            "backspace" => return self.leave_folder(false, cx),
+            "left" if k.modifiers.alt => return self.leave_folder(false, cx),
+            "up" if k.modifiers.alt => return self.leave_folder(true, cx),
+            "space" if !e.is_held && k.modifiers.shift && k.modifiers.number_of_modifiers() == 1 => return self.mark_line(cx),
             // (with Ctrl too: that is how some have learnt it)
             "space" if !e.is_held && !k.modifiers.alt && !k.modifiers.shift && !k.modifiers.platform => {
                 let was_closed = self.preview.shown().is_none();
@@ -3594,6 +3623,7 @@ impl View {
                 return;
             }
             "down" | "up" if self.step_in_list(k.key == "down", cx) => return,
+            "right" | "left" if self.fold_in_list(key == "right", cx) => return,
             "down" | "up" => {
                 let first = (-f32::from(self.rows.0.borrow().base_handle.offset().y) / f32::from(self.px(ROW))).ceil().max(0.) as usize;
                 // (what is marked can lie in a folder that is closed: then it goes on from that folder)
@@ -3658,23 +3688,23 @@ impl View {
             if let Some((_, why)) = off.filter(|o| o.0 == v) {
                 return item.text_color(l.ink3).tooltip(Self::tip(why));
             }
-            item.text_color(if on { l.ink } else { l.ink2 }).when(on, |d| d.bg(l.pressed)).when(!on, |d| d.hover(|s| s.bg(l.hover)))
+            self.reach(item).text_color(if on { l.ink } else { l.ink2 }).when(on, |d| d.bg(l.pressed)).when(!on, |d| d.hover(|s| s.bg(l.hover)))
                 .on_click(cx.listener(move |v2, _, _, cx| set(v2, v, cx)))
         }))
     }
 
-    fn button(&self, id: &'static str, icon: Option<I>, name: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    fn button(&self, id: impl Into<gpui::ElementId>, icon: Option<I>, name: impl Into<SharedString>, on: bool) -> Stateful<Div> {
         let (l, name) = (&self.look, name.into());
         let ink = if on { l.ink } else { l.ink3 };
         h_flex().id(id).flex_shrink_0().h(self.px(30.)).px(px(if name.is_empty() { 7. } else { 10. })).gap(px(7.)).rounded(px(6.)).whitespace_nowrap().text_color(ink)
             .when(on, |d| d.hover(|s| s.bg(l.hover)).active(|s| s.bg(l.pressed)))
             .when_some(icon, |d, i| d.child(Icon::new(i).size(self.px(16.)).text_color(ink)))
-            .when(!name.is_empty(), |d| d.child(name))
+            .when(!name.is_empty(), |d| d.child(name)).when(on, |d| self.reach(d))
     }
 
     fn strong_button(&self, id: &'static str, name: impl Into<SharedString>) -> Stateful<Div> {
         let l = &self.look;
-        h_flex().id(id).h(self.px(32.)).px(px(16.)).rounded(px(6.)).bg(l.accent).text_color(l.on_accent).hover(|s| s.opacity(0.9)).whitespace_nowrap().child(name.into())
+        self.reach_in(h_flex().id(id).h(self.px(32.)).px(px(16.)).rounded(px(6.)).bg(l.accent).text_color(l.on_accent).hover(|s| s.opacity(0.9)).whitespace_nowrap().child(name.into()), l.ink)
     }
 
     fn bar(&self, part: f32, color: Hsla) -> Div {
@@ -3705,6 +3735,7 @@ impl View {
     }
 
     fn top(&self, cx: &Context<Self>) -> Div {
+        self.keys.draws(Area::Top);
         let l = &self.look;
         let s = &self.settings;
         let Some(tree) = &self.tree else { return div() };
@@ -3724,7 +3755,7 @@ impl View {
             let name: SharedString = if n == 0 { self.root_name().into() } else { tree.name(n).into_owned().into() };
             h_flex().min_w_0().when(last, |d| d.flex_shrink_0()).when(i > 0, |d| d.child(Icon::new(I::ChevronRight.along_reading(gpui::layout_rtl())).size(px(13.)).text_color(l.ink3)))
                 .when(i == skip + 1 && skip > 0, |d| d.child(div().px(px(4.)).text_color(l.ink3).child("…")))
-                .child(div().id(("crumb", i)).min_w_0().px(px(5.)).py(px(2.)).rounded(px(5.)).whitespace_nowrap().text_ellipsis().overflow_hidden().max_w(px(320.)).text_color(if last { l.ink } else { l.ink2 })
+                .child(self.reach(div().id(("crumb", i))).min_w_0().px(px(5.)).py(px(2.)).rounded(px(5.)).whitespace_nowrap().text_ellipsis().overflow_hidden().max_w(px(320.)).text_color(if last { l.ink } else { l.ink2 })
                     .when(last, |d| d.font_weight(FontWeight::SEMIBOLD))
                     // (at the top there is nowhere to go up to: its name offers the other drives, as the button before it)
                     .when(last && n == 0, |d| d.hover(|s| s.bg(l.hover)).on_click(cx.listener(|v, _, _, cx| v.open_drives(cx))))
@@ -3777,7 +3808,7 @@ impl View {
         let this = cx.entity();
         let probe = canvas(move |b, _, cx| this.update(cx, |v, _| v.field_at = b), |_, _, _, _| {}).absolute().size_full();
         h_flex().relative().flex_shrink_0().w(self.px(wide)).h(self.px(32.)).rounded(px(7.)).bg(l.hover).border_1().border_color(if self.typing || self.filter.is_some() { l.accent } else { l.divider }).overflow_hidden().child(probe)
-            .child(h_flex().id("filters").flex_shrink_0().h_full().pl(px(8.)).pr(px(2.)).gap(px(2.)).hover(|s| s.bg(l.hover)).tooltip(Self::tip(say("Ready-made filters")))
+            .child(self.reach(h_flex().id("filters")).flex_shrink_0().h_full().pl(px(8.)).pr(px(2.)).gap(px(2.)).hover(|s| s.bg(l.hover)).tooltip(Self::tip(say("Ready-made filters")))
                 .child(Icon::new(I::ListFilter).size(self.px(15.)).text_color(ink)).child(Icon::new(I::ChevronDown).size(px(11.)).text_color(l.ink3))
                 // (the caret stays in the field)
                 .on_mouse_down(MouseButton::Left, |_, window, cx| {
@@ -3797,7 +3828,7 @@ impl View {
         self.panel().w(self.px(300.)).p(px(5.)).child(div().px(px(10.)).pt(px(6.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Ready-made filters")))
             .children(ready::list(win::today()).into_iter().enumerate().map(|(i, (name, word))| {
                 let on = ready::is_on(&self.wanted, &word);
-                h_flex().id(("ready", i)).w_full().h(self.px(30.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
+                self.reach(h_flex().id(("ready", i))).w_full().h(self.px(30.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
                     .child(div().size(self.px(17.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(4.)).border_1().border_color(if on { l.accent } else { l.ink3 })
                         .when(on, |d| d.bg(l.accent).child(Icon::new(I::Check).size(self.px(12.)).text_color(l.on_accent))))
                     .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(name))
@@ -3817,7 +3848,7 @@ impl View {
         Some(h_flex().flex_shrink_0().flex_wrap().px(px(12.)).py(px(6.)).gap_x(px(8.)).border_t_1().border_color(l.divider).text_color(l.ink2)
             .children(odd.map(|s| div().text_color(l.ink).child(s)))
             .when(self.filter.is_some(), |d| d.child(what)
-                .child(div().id("all-note").text_color(l.accent).hover(|s| s.opacity(0.8)).child(format!("{} (Esc)", say("Show everything"))).on_click(cx.listener(|v, _, window, cx| v.show_everything(window, cx))))))
+                .child(self.reach(div().id("all-note")).text_color(l.accent).hover(|s| s.opacity(0.8)).child(format!("{} (Esc)", say("Show everything"))).on_click(cx.listener(|v, _, window, cx| v.show_everything(window, cx))))))
     }
 
     fn root_name(&self) -> String {
@@ -3867,9 +3898,10 @@ impl View {
 
     fn heads(&self, columns: &[(Column, f32)], (change, copies): (bool, bool), cx: &Context<Self>) -> Div {
         let l = &self.look;
+        self.keys.draws(Area::Top);
         let head = |c: Column, name: &'static str| {
             let on = self.settings.sort == c && self.by_change.is_none();
-            h_flex().id(("head", c as usize)).h_full().gap(px(3.)).whitespace_nowrap().text_color(if on { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink)).child(div().min_w_0().overflow_hidden().text_ellipsis().child(name))
+            self.reach(h_flex().id(("head", c as usize))).h_full().gap(px(3.)).whitespace_nowrap().text_color(if on { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink)).child(div().min_w_0().overflow_hidden().text_ellipsis().child(name))
                 .when(on, |d| d.child(Icon::new(if self.settings.descending { I::ArrowDown } else { I::ArrowUp }).size(px(12.)).text_color(l.ink)))
                 .on_click(cx.listener(move |v, _, _, cx| if v.by_change.take().is_some() && v.settings.sort == c { v.ask(cx) } else { v.set(|s| {
                     // (a new column starts with the largest, the names with A)
@@ -3889,7 +3921,7 @@ impl View {
         h_flex().flex_shrink_0().h(self.px(32.)).pl(px(34.)).pr(px(16.)).border_b_1().border_color(l.divider)
             .child(head(Column::Name, name(Column::Name)).flex_1().min_w_0())
             .children(columns.iter().map(|&(c, w)| head(c, name(c)).w(px(w)).pl(px(10.)).flex_shrink_0().justify_end()))
-            .when(change, |d| d.child(h_flex().id("head-change").h_full().w(self.px(CHANGE)).pl(px(10.)).gap(px(3.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(if self.by_change.is_some() { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink))
+            .when(change, |d| d.child(self.reach(h_flex().id("head-change")).h_full().w(self.px(CHANGE)).pl(px(10.)).gap(px(3.)).flex_shrink_0().justify_end().whitespace_nowrap().text_color(if self.by_change.is_some() { l.ink } else { l.ink2 }).hover(|s| s.text_color(l.ink))
                 .child(div().min_w_0().overflow_hidden().text_ellipsis().child(say("Changes")))
                 .when_some(self.by_change, |d, down| d.child(Icon::new(if down { I::ArrowDown } else { I::ArrowUp }).size(px(12.)).text_color(l.ink)))
                 .on_click(cx.listener(|v, _, _, cx| {
@@ -3932,7 +3964,7 @@ impl View {
         };
         let row = h_flex().id(("row", i)).relative().w_full().h(self.px(ROW)).pl(px(8. + 18. * (r.depth.min(24)) as f32)).pr(px(12.)).rounded(px(5.))
             .when(selected, |d| d.bg(l.selection).child(at_start(div().absolute(), px(0.)).top(self.px(7.)).bottom(self.px(7.)).w(px(3.)).rounded_full().bg(l.accent)))
-            .when(lit && !selected, |d| d.bg(l.hover)).hover(|s| s.bg(l.hover))
+            .when(lit && !selected, |d| d.bg(l.hover)).hover(|s| s.bg(l.hover)).children(self.line_frame(Area::Tree).filter(|_| selected))
             .child(div().id(("twist", i)).w(px(20.)).h_full().flex().items_center().justify_center().flex_shrink_0().when(dir || r.files || r.pile, |d| {
                 d.child(Icon::new(if open { I::ChevronDown } else { I::ChevronRight.along_reading(gpui::layout_rtl()) }).size(px(14.)).text_color(l.ink3)).on_click(cx.listener(move |v, _, _, cx| {
                     cx.stop_propagation();
@@ -3995,9 +4027,9 @@ impl View {
                 range.filter_map(|i| m.rows.get(i).map(|r| v.row(i, *r, &columns, more, lit, cx))).collect::<Vec<_>>()
             }
         })).size_full().px(px(4.)).track_scroll(&self.rows);
-        v_flex().size_full().child(self.heads(&columns, more, cx))
+        v_flex().relative().size_full().child(self.heads(&columns, more, cx))
             .child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("rows-bar", &self.rows, ScrollbarMode::Scrolling)))
-            .children(self.filter_note(cx))
+            .children(self.filter_note(cx)).children(self.area_frame(Area::Tree))
     }
 
     // ---- the right side
@@ -4011,6 +4043,7 @@ impl View {
         if self.tab == Tab::Changes || !self.earlier.is_empty() {
             tabs.push((Tab::Changes, say("Changes")));
         }
+        self.keys.draws(Area::Tabs);
         let head = h_flex().relative().flex_shrink_0().flex_wrap().min_h(self.px(42.)).py(px(6.)).px(px(10.)).gap(px(8.))
             .child(self.height(|v| &mut v.tabs_high, Self::note_tabs, cx))
             .child(self.choice("tab", &tabs, self.tab, Self::go_to, cx))
@@ -4030,6 +4063,7 @@ impl View {
                         .child(self.paint_choice(cx)))
                     .children(self.shade_choice(cx).filter(|_| self.tab == Tab::Map || self.room_beside().is_some()))
             });
+        self.keys.draws(Area::Tools);
         let body = match self.tab {
             t if t != Tab::Copies && self.is_none_found() => v_flex().flex_1().min_h_0().items_center().justify_center().gap(px(10.)).px(px(24.)).child(say("No items match the filter."))
                 .child(self.button("all-none", None, say("Show everything"), true).border_1().border_color(l.border).on_click(cx.listener(|v, _, window, cx| v.show_everything(window, cx)))),
@@ -4198,7 +4232,7 @@ impl View {
                 }
             });
         }, |_, _, _, _| {}).absolute().size_full();
-        let holder = div().flex_1().min_h_0().px(px(10.));
+        let holder = div().relative().flex_1().min_h_0().px(px(10.)).children(self.area_frame(Area::Map));
         let Some(tree) = self.tree.clone() else { return holder };
         let mut lit = HashSet::new();
         let marked = match self.tab {
@@ -4301,7 +4335,7 @@ impl View {
                 .child(say("Nothing here takes up space on the disk. Choose “{name}” to see the map.").replace("{name}", say("Size"))))))
             // (as many as anybody can look at)
             .children(lit.iter().take(200).filter_map(|k| frame(Some(k.0), k.1, false, of_group)).map(|d| d.bg(white.opacity(0.14))).collect::<Vec<_>>())
-            .children(frame(self.selected, false, false, chosen))
+            .children(frame(self.selected, false, false, if self.lights_tile() { white } else { chosen }).map(|d| if self.lights_tile() { d.border_3() } else { d }))
             // (from beside the map a fine line around a folder is looked for in vain: it is lit as a whole)
             .children(pointed.and_then(|k| frame(Some(k.0), k.1, self.hover_map, white)).map(|d| d.when(!self.hover_map, |d| d.bg(white.opacity(0.14)))))
             // (the ones of the chosen group too: they can be too small for tiles of their own, and then nothing else shows where they are)
@@ -4474,7 +4508,7 @@ impl View {
                 // (from the scanned folder on: what lies before it is the same in every row)
                 let folder = tree.parent(n).map(|p| tree.path(p)).map(|p| p.strip_prefix(tree.root()).unwrap_or(&p).to_string_lossy().into_owned()).unwrap_or_default();
                 let cut = |d: Div| d.flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap();
-                let row = h_flex().id(("big", i)).w_full().h(v.px(ROW)).px(px(12.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(v.is_lit_line(&tree, &lit, n), |d| d.bg(l.hover)).when(v.selected == Some(n), |d| d.bg(l.selection))
+                let row = h_flex().id(("big", i)).w_full().h(v.px(ROW)).px(px(12.)).gap(px(10.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(v.is_lit_line(&tree, &lit, n), |d| d.bg(l.hover)).when(v.selected == Some(n), |d| d.bg(l.selection).children(v.line_frame(Area::List)))
                     .hover_listener_mode(v.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, false, *on, cx)))
                     .child(div().size(px(10.)).flex_shrink_0().rounded(px(3.)).bg(v.settings.color(tree.kind(n))))
                     .child(match m.pile(n, false) {
@@ -4492,12 +4526,14 @@ impl View {
                 Some(v.carries(row, n, false, true, cx))
             }).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.list);
-        v_flex().flex_1().min_h_0().child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("list-bar", &self.list, ScrollbarMode::Scrolling)))
+        v_flex().flex_1().min_h_0().child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(list).child(Scrollbar::list("list-bar", &self.list, ScrollbarMode::Scrolling)).children(self.area_frame(Area::List)))
     }
 
     /// What takes the room, by type. A line pressed asks the filter for its files, and pressed again no more.
     fn types(&self, cx: &Context<Self>) -> Div {
         let l = &self.look;
+        self.keys.draws(Area::List);
+        self.keys.scrolls(&self.keys.types_at);
         let whole = self.model.shown.size.max(1);
         let most = self.model.types.first().map_or(1, |t| t.1.size).max(1);
         let line = |name: AnyElement, s: &rustytree_scan::stats::Sum, c: Hsla, sub: bool, word: Option<String>| {
@@ -4506,7 +4542,7 @@ impl View {
             let id = SharedString::from(word.clone().unwrap_or_else(|| format!("type {sub} {}", s.size)));
             h_flex().id(id).h(self.px(if sub { 24. } else { ROW })).mx(px(6.)).px(px(10.)).gap(px(10.)).rounded(px(5.)).text_color(ink)
                 .when(on, |d| d.bg(l.selection))
-                .when_some(word, |d, w| d.when(!on, |d| d.hover(|s| s.bg(l.hover))).on_click(cx.listener(move |v, _, window, cx| {
+                .when_some(word, |d, w| self.reach(d).when(!on, |d| d.hover(|s| s.bg(l.hover))).on_click(cx.listener(move |v, _, window, cx| {
                     let text = ready::only(&v.wanted, &w);
                     v.write_filter(text, window, cx);
                 })))
@@ -4516,7 +4552,7 @@ impl View {
                 .child(div().w(self.px(54.)).text_right().text_color(l.ink3).child(text::percent(s.size, whole)))
                 .child(div().w(self.px(76.)).text_right().text_color(l.ink3).whitespace_nowrap().child(text::count(s.files)))
         };
-        v_flex().flex_1().min_h_0().child(div().id("types").size_full().overflow_y_scroll().child(v_flex().py(px(4.)).children(self.model.types.iter().flat_map(|(k, sum, ext)| {
+        v_flex().flex_1().min_h_0().child(div().id("types").size_full().overflow_y_scroll().track_scroll(&self.keys.types_at).child(v_flex().py(px(4.)).children(self.model.types.iter().flat_map(|(k, sum, ext)| {
             let c = self.settings.color(*k);
             let subs = ext.iter().take(5).map(move |(e, s)| (e.clone(), *s));
             let mut rows = vec![line(kind_name(*k).into_any_element(), sum, c, false, ready::of_kind(*k).map(String::from))];
@@ -4595,7 +4631,7 @@ impl View {
             let lit = v.lit_lines();
             range.filter_map(|i| v.copies_line(i, &lit, cx)).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.copies_list);
-        whole.relative().child(self.height(|v| &mut v.column_high, |_| {}, cx)).child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, Self::note_around, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("copies-bar", &self.copies_list, ScrollbarMode::Scrolling)))
+        whole.relative().child(self.height(|v| &mut v.column_high, |_| {}, cx)).child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, Self::note_around, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("copies-bar", &self.copies_list, ScrollbarMode::Scrolling)).children(self.area_frame(Area::List)))
             .children(self.copies_parts(cx))
             .when((has || self.moves_here()) && recycle::DELETING && !self.admin, |d| d.child(self.go_row("copies-go", marked, frees, cx, |v, cx| v.ask_delete_copies(None, cx))))
     }
@@ -4712,6 +4748,7 @@ impl View {
     fn go_row(&self, id: &'static str, n: u64, size: u64, cx: &Context<Self>, go: fn(&mut Self, &mut Context<Self>)) -> Div {
         // (while something goes this waits for it, and the button says so)
         let words = if n > 0 && self.is_moving() { format!("{} ({} · {})", say("Add to the queue"), text::count(n), text::size(size)) } else { go_words(n, size) };
+        self.keys.draws(Area::Go);
         let row = v_flex().flex_shrink_0().px(px(14.)).py(px(8.)).border_t_1().border_color(self.look.divider).children(self.hidden_marks());
         if n == 0 {
             return row.child(self.button(id, None, words, false).h(self.px(32.)).w_full().justify_center().border_1().border_color(self.look.divider).tooltip(Self::tip(say("Select files first."))));
@@ -4739,7 +4776,8 @@ impl View {
         let (n, size) = self.copies.of_programs()?;
         let arrow = if self.copies.parts_open { I::ChevronDown } else { I::ChevronRight.along_reading(gpui::layout_rtl()) };
         let name = say("Parts of programs: {items} ({size})").replace("{items}", &text::files(n)).replace("{size}", &text::size(size));
-        let row = h_flex().id("copies-parts").min_h(self.px(ROW)).px(px(8.)).gap(px(8.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+        self.keys.draws(Area::Go);
+        let row = self.reach(h_flex().id("copies-parts")).min_h(self.px(ROW)).px(px(8.)).gap(px(8.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
             .child(Icon::new(arrow).size(px(14.)).text_color(l.ink3)).child(Icon::new(I::AppWindow).size(self.px(15.)).text_color(l.ink2))
             .child(div().flex_1().min_w_0().child(name))
             .when(matches!(self.copies.parts, copies::Parts::Unread), |d| d.child(div().flex_shrink_0().text_color(l.ink3).child(say("not read"))))
@@ -4818,7 +4856,7 @@ impl View {
                     .child(div().flex_shrink_0().child(text::size(g.wasted())))
                     .tooltip(Self::tip(say("{size} could be freed").replace("{size}", &text::size(g.wasted()))))
                     .when(self.lit_group() == Some(group), |d| d.bg(l.hover))
-                    .when((!open || self.at_head()) && first.is_some_and(|f| self.selected == Some(f.0)), |d| d.bg(l.selection))
+                    .when((!open || self.at_head()) && first.is_some_and(|f| self.selected == Some(f.0)), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
                     .when(!self.admin, |d| d.on_mouse_down(MouseButton::Right, cx.listener(move |v, e: &MouseDownEvent, _, cx| v.open_group_menu(group, e.position, cx))))
                     .on_click(cx.listener(move |v, _, _, cx| {
                         let on = !v.copies.is_open(group);
@@ -4852,7 +4890,7 @@ impl View {
         let why: Option<fn() -> &'static str> = if c.kept { Some(needed) } else { c.in_run.then_some(|| say("A frame of a numbered sequence: it stays, or the sequence would have a gap.")) };
         let tick = if self.copies.is_going(c) { self.going_sign("tick", at) } else { self.tick("tick", at, why, on.into(), cx) };
         let row = self.carries(row, n, true, true, cx);
-        Some(row.child(div().w(self.inset()).flex_shrink_0()).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection))
+        Some(row.child(div().w(self.inset()).flex_shrink_0()).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
             .when(!self.admin, |d| d.child(tick))
             .children(self.line_dot(tree, n))
             .child(cut(div()).child(clean(name)))
@@ -4940,7 +4978,7 @@ impl View {
             let (lit, group) = (v.lit_lines(), v.pointed_versions());
             range.filter_map(|i| v.older_line(i, &lit, group, cx)).collect::<Vec<_>>()
         })).size_full().px(px(4.)).track_scroll(&self.older_list);
-        whole.relative().child(self.height(|v| &mut v.column_high, |_| {}, cx)).child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, Self::note_around, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("older-bar", &self.older_list, ScrollbarMode::Scrolling)))
+        whole.relative().child(self.height(|v| &mut v.column_high, |_| {}, cx)).child(head).child(div().relative().flex_1().min_h_0().py(px(4.)).child(self.height(|v| &mut v.lines_high, Self::note_around, cx)).child(list).children(self.nothing_sought()).child(Scrollbar::list("older-bar", &self.older_list, ScrollbarMode::Scrolling)).children(self.area_frame(Area::List)))
             .when((self.older.groups() > 0 || self.moves_here()) && recycle::DELETING && !self.admin, |d| d.child(self.go_row("older-go", marked, size, cx, |v, cx| v.ask_delete_older(None, cx))))
     }
 
@@ -4996,7 +5034,7 @@ impl View {
                 let (n, alone) = (*p.ids.first()?, p.ids.len() == 1);
                 let icon = if alone { kind_icon(tree.kind(n)) } else { I::Files };
                 let whole = if p.place.is_empty() { p.name.clone() } else { format!("{}\\{}", p.place, p.name) };
-                return Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n), |d| d.bg(l.selection))
+                return Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
                     .child(div().w(self.inset_inside()).flex_shrink_0()).child(Icon::new(icon).size(self.px(14.)).text_color(l.ink3))
                     .child(cut(div()).text_color(l.ink2).child(clean(&p.name))).child(cut(div()).flex_1().text_color(l.ink3).child(clean(&p.place)))
                     .child(div().min_w(self.px(58.)).flex_shrink_0().text_right().text_color(l.ink2).child(text::size(p.size)))
@@ -5020,7 +5058,7 @@ impl View {
             0 => group.versions.first().is_some_and(|f| f.number == v.number).then(|| say("newest")),
             _ => (!on).then(|| say("stays")),
         };
-        Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection))
+        Some(self.carries(row, n, alone, true, cx).rounded(px(5.)).hover(|s| s.bg(l.hover)).when(self.is_lit_line(tree, lit, n), |d| d.bg(l.hover)).hover_listener_mode(self.hover_mode()).on_hover(cx.listener(move |v, on: &bool, _, cx| v.point_at(n, alone, *on, cx))).when(self.selected == Some(n) && !self.at_head(), |d| d.bg(l.selection).children(self.line_frame(Area::List)))
             // (the arrow of a folder has its place in front of the box, where the lines are set in)
             .child(h_flex().w(self.inset()).h_full().flex_shrink_0().justify_end().children(self.older.contents(g, i).map(|_| {
                 let open = self.older.is_unfolded(g, i);
@@ -5061,7 +5099,7 @@ impl View {
         let (open, marked) = (self.older.is_open(g), self.older.marked_in(g));
         let arrow = if open { I::ChevronDown } else { I::ChevronRight.along_reading(gpui::layout_rtl()) };
         let icon = if newest.is_dir { I::Folder } else if !alone { I::Files } else { kind_icon(tree.kind(n)) };
-        Some(row.rounded(px(5.)).hover(|s| s.bg(l.hover)).when(pointed == Some(g), |d| d.bg(l.hover)).when(if self.at_head() { self.selected == Some(n) } else { self.older.chosen() == Some(g) || !open && self.selected == Some(n) }, |d| d.bg(l.selection))
+        Some(row.rounded(px(5.)).hover(|s| s.bg(l.hover)).when(pointed == Some(g), |d| d.bg(l.hover)).when(if self.at_head() { self.selected == Some(n) } else { self.older.chosen() == Some(g) || !open && self.selected == Some(n) }, |d| d.bg(l.selection).children(self.line_frame(Area::List).filter(|_| self.selected == Some(n) && (self.at_head() || !open))))
             .child(Icon::new(arrow).size(px(14.)).text_color(l.ink3))
             .when(!self.admin, |d| d.child(self.group_tick("old-all", at, open || !group.is_doubtful(), cx)))
             .child(Icon::new(icon).size(self.px(15.)).text_color(if newest.is_dir { folder_ink(l) } else { l.ink2 }))
@@ -5094,9 +5132,10 @@ impl View {
 
     fn foot(&self, cx: &Context<Self>) -> Div {
         let l = &self.look;
+        self.keys.draws(Area::Below);
         let row = h_flex().flex_shrink_0().h(self.px(28.)).px(px(12.)).gap(px(16.)).border_t_1().border_color(l.divider).text_color(l.ink2).text_size(self.px(12.)).whitespace_nowrap();
         // (once, after an update: until it is pressed or the program is started again)
-        let row = row.when(self.updated, |d| d.child(h_flex().id("updated").flex_shrink_0().gap(px(5.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+        let row = row.when(self.updated, |d| d.child(self.reach(h_flex().id("updated")).flex_shrink_0().gap(px(5.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
             .child(say("Updated to {version}").replace("{version}", env!("CARGO_PKG_VERSION"))).child("·").child(div().text_color(l.accent).child(say("What's new"))).on_click(cx.listener(|v, _, _, cx| v.show_news(cx)))));
         let row = row.children(self.newer_note(cx));
         let Some(tree) = &self.tree else { return row };
@@ -5114,6 +5153,9 @@ impl View {
             h_flex().min_w_0().gap(px(4.)).child(div().min_w_0().overflow_hidden().text_ellipsis().child(path))
                 .children(rest.into_iter().flatten().map(|s| h_flex().flex_shrink_0().gap(px(4.)).child("·").child(s)))
         };
+        if let Some(keys) = self.key_hints() {
+            return row.child(h_flex().flex_1().min_w_0().overflow_hidden().child(left)).child(keys);
+        }
         let took = match &self.outcome {
             Some(Ok(o)) if o.cancelled => Some(say("Stopped, not everything was counted").to_string()),
             // (it was asked for, with administrator rights: so the reason is said)
@@ -5128,13 +5170,13 @@ impl View {
             .when(m.root.unread > 0 && self.scan.is_none(), |d| d.child(h_flex().gap(px(5.)).child(Icon::new(I::Lock).size(px(12.)).text_color(l.ink3)).child(if m.root.unread == 1 { say("1 folder could not be read").to_string() } else { say("{n} folders could not be read").replace("{n}", &text::count(m.root.unread as u64)) })))
             .when(self.admin, |d| d.child(h_flex().gap(px(5.)).child(Icon::new(I::ShieldCheck).size(px(12.)).text_color(l.ink3)).child(say("Administrator rights"))
                 .when(self.settings.remember, |d| d.child("·").child(say("This scan is not remembered")))))
-            .when(self.stale && self.scan.is_none(), |d| d.child(h_flex().id("stale").gap(px(5.)).px(px(6.)).rounded(px(5.)).text_color(l.accent).hover(|s| s.bg(l.hover))
+            .when(self.stale && self.scan.is_none(), |d| d.child(self.reach(h_flex().id("stale")).gap(px(5.)).px(px(6.)).rounded(px(5.)).text_color(l.accent).hover(|s| s.bg(l.hover))
                 .child(Icon::new(I::RefreshCw).size(px(12.)).text_color(l.accent)).child(say("It has changed since the scan. Scan again."))
                 .when_some(self.stale_by.as_ref(), |d, p| d.tooltip(Self::tip(say("Changed first: {path}").replace("{path}", &p.to_string_lossy().replace(char::is_control, " ")))))
                 .on_click(cx.listener(|v, _, _, cx| v.scan_again(cx)))))
             .children(took)
             // (in a narrow window these two are the first to go)
-            .when_some(self.since_last().filter(|_| roomy), |d, (diff, since)| d.child(h_flex().id("since").gap(px(4.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
+            .when_some(self.since_last().filter(|_| roomy), |d, (diff, since)| d.child(self.reach(h_flex().id("since")).gap(px(4.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
                 .child(say("{size} since {date}").replace("{size}", &text::change(diff, self.settings.by == By::Files)).replace("{date}", &text::day_or_time(since)))
                 .on_click(cx.listener(|v, _, _, cx| v.go_to(Tab::Changes, cx)))))
             .children(drive.filter(|_| roomy).map(|d| format!("{}: {}", say("Used space"), text::size(d.all.saturating_sub(d.free)))))
@@ -5181,6 +5223,7 @@ impl View {
 
     /// The strip over the last line, the same under every tab: what is chosen. (Always there, so that nothing jumps.)
     fn strip(&self, cx: &Context<Self>) -> Div {
+        self.keys.draws(Area::Below);
         let l = &self.look;
         let left = match &self.fetching {
             // (it says where to let go)
@@ -5215,6 +5258,7 @@ impl View {
     /// What was collected, line by line, and the one step that moves it all.
     fn collected(&self, cx: &Context<Self>) -> Div {
         let l = &self.look;
+        self.keys.scrolls(&self.keys.panel_at);
         let can = self.may_delete();
         // (as many as anybody reads; the sum is that of all)
         let rows = self.basket.items.iter().enumerate().take(300).map(|(i, item)| {
@@ -5225,7 +5269,7 @@ impl View {
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(item.name.clone()))
                 .child(div().flex_shrink_0().text_color(l.ink2).child(text::size(item.size())))
                 .tooltip(Self::tip(path.to_string_lossy().replace(char::is_control, " ")))
-                .child(div().id(("kept-out", i)).size(self.px(24.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(5.)).hover(|s| s.bg(l.selection)).tooltip(Self::tip(say("Remove from the list")))
+                .child(self.reach(div().id(("kept-out", i))).size(self.px(24.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(5.)).hover(|s| s.bg(l.selection)).tooltip(Self::tip(say("Remove from the list")))
                     .child(Icon::new(I::X).size(self.px(14.)).text_color(l.ink2)).on_click(cx.listener(move |v, e: &ClickEvent, _, cx| {
                         // (the second click of a double one would take out the next line)
                         if e.click_count() == 1 {
@@ -5235,7 +5279,7 @@ impl View {
         });
         self.panel().p(px(6.)).w(self.px(470.)).child(h_flex().px(px(10.)).pt(px(8.)).pb(px(4.)).justify_between().text_color(l.ink3).text_size(self.px(12.)).child(say("Collect for the Recycle Bin"))
                 .child(format!("{} · {}", text::items(self.basket.items.len() as u64), text::size(self.basket.size()))))
-            .child(v_flex().id("kept-rows").max_h(self.px(330.)).overflow_y_scroll().children(rows).when(self.basket.items.len() > 300, |d| d.child(div().px(px(10.)).child("…"))))
+            .child(v_flex().id("kept-rows").max_h(self.px(330.)).overflow_y_scroll().track_scroll(&self.keys.panel_at).children(rows).when(self.basket.items.len() > 300, |d| d.child(div().px(px(10.)).child("…"))))
             .children(self.ask_note.clone().map(|s| div().px(px(10.)).pt(px(6.)).text_color(l.ink2).child(s)))
             .child(h_flex().pt(px(8.)).pb(px(4.)).px(px(4.)).gap(px(8.)).justify_end()
                 .child(self.button("kept-clear", None, say("Clear"), true).border_1().border_color(l.border).on_click(cx.listener(|v, _, _, cx| {
@@ -5278,7 +5322,7 @@ impl View {
         });
         self.panel().p(px(6.)).w(self.px(470.)).child(div().px(px(10.)).pt(px(8.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Recycle Bin"))).children(rows).children(self.lot_rows(cx))
             // (what is opened from the window with administrator rights would have them too)
-            .when(!self.admin, |d| d.child(div().my(px(4.)).h(px(1.)).bg(l.divider)).child(h_flex().id("bin-open").w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).hover(|s| s.bg(l.hover))
+            .when(!self.admin, |d| d.child(div().my(px(4.)).h(px(1.)).bg(l.divider)).child(self.reach(h_flex().id("bin-open")).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).hover(|s| s.bg(l.hover))
                 .child(Icon::new(I::FolderOpen).size(self.px(16.)).text_color(l.ink2)).child(say("Open")).on_click(cx.listener(|v, _, _, cx| {
                     v.over = None;
                     cx.background_spawn(async { win::open_bin() }).detach();
@@ -5323,7 +5367,7 @@ impl View {
     fn places(&self, cx: &Context<Self>) -> Div {
         let l = &self.look;
         let title = |s: &'static str| div().px(px(10.)).pt(px(8.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(s);
-        let line = |id: (&'static str, usize)| h_flex().id(id).w_full().px(px(10.)).py(px(7.)).gap(px(12.)).rounded(px(7.)).hover(|s| s.bg(l.hover));
+        let line = |id: (&'static str, usize)| self.reach(h_flex().id(id)).w_full().px(px(10.)).py(px(7.)).gap(px(12.)).rounded(px(7.)).hover(|s| s.bg(l.hover));
         let shields = self.drives.iter().any(|d| self.is_fast(d));
         let drives = self.drives.iter().enumerate().map(|(i, d)| {
             let used = d.all.saturating_sub(d.free);
@@ -5339,7 +5383,7 @@ impl View {
                 .when(shields && !fast, |row| row.child(div().flex_shrink_0().w(self.px(16.) + px(14.)).h(self.px(30.))))
                 .when(fast, |row| {
                     let root = d.root.clone();
-                    row.child(self.button("fast", Some(I::ShieldCheck), "", true).tooltip(Self::tip(say("Faster: reads the drive's file table. Windows asks for administrator rights."))).on_click(cx.listener(move |v, _, _, cx| {
+                    row.child(self.button(("fast", i), Some(I::ShieldCheck), "", true).tooltip(Self::tip(say("Faster: reads the drive's file table. Windows asks for administrator rights."))).on_click(cx.listener(move |v, _, _, cx| {
                         cx.stop_propagation();
                         v.scan_fast(root.clone(), cx);
                     })))
@@ -5361,7 +5405,7 @@ impl View {
 
     fn switch_row(&self, id: &'static str, name: &'static str, on: bool) -> Stateful<Div> {
         let l = &self.look;
-        h_flex().id(id).w_full().flex_shrink_0().h(self.px(30.)).justify_between().gap(px(10.)).child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
+        self.reach_line(h_flex().id(id)).w_full().flex_shrink_0().h(self.px(30.)).justify_between().gap(px(10.)).child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
             .child(h_flex().w(px(36.)).h(px(20.)).p(px(3.)).rounded_full().when(on, |d| d.justify_end().bg(l.accent)).when(!on, |d| d.border_1().p(px(2.)).border_color(l.ink3)).child(div().size(px(14.)).rounded_full().bg(if on { l.on_accent } else { l.ink2 })))
     }
 
@@ -5376,9 +5420,9 @@ impl View {
         let box_at = Rc::new(std::cell::Cell::new(Bounds::<Pixels>::default()));
         let (seen, pressed, dragged) = (box_at.clone(), box_at.clone(), box_at);
         let under = move |b: &std::cell::Cell<Bounds<Pixels>>, x: Pixels| s.under(f32::from(x), f32::from(b.get().left()), f32::from(b.get().size.width));
-        let focus = self.slider_focus[i].clone();
+        let focus = self.slider_focus[i].clone().tab_index(Area::Over as isize).tab_stop(true);
         let track = div().id(s.id).relative().w(self.px(170.)).h(px(24.)).flex_shrink_0().cursor_pointer().rounded_full().border_1().border_color(gpui::transparent_black())
-            .track_focus(&focus).focus(|d| d.border_color(l.accent))
+            .track_focus(&focus).focus(|d| d.border_color(l.accent)).when(self.keys.has(&focus), |d| d.child(self.brought()))
             // (the events of the mouse do not say where the slider is)
             .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| {}).absolute().size_full())
             .child(div().absolute().left(px(THUMB / 2.)).right(px(THUMB / 2.)).top(px(9.)).h(px(4.)).rounded_full().bg(l.pressed).child(div().h_full().rounded_full().bg(l.accent).w(relative(part))))
@@ -5416,20 +5460,21 @@ impl View {
     }
 
     fn options(&self, cx: &Context<Self>) -> Stateful<Div> {
+        self.keys.scrolls(&self.options_at);
         let l = &self.look;
         let s = &self.settings;
         let title = |t: &'static str| div().pt(px(10.)).pb(px(2.)).text_color(l.ink3).text_size(self.px(12.)).child(t);
         let two = |a: Stateful<Div>, b: Option<Stateful<Div>>| h_flex().gap(px(24.)).child(div().flex_1().child(a)).child(div().flex_1().children(b));
         let side = h_flex().h(self.px(34.)).justify_between().child(say("Folder tree")).child(self.choice("side", &if gpui::layout_rtl() { [(false, say("Right")), (true, say("Left"))] } else { [(false, say("Left")), (true, say("Right"))] }, s.tree_right, |v, x, cx| v.set(|s| s.tree_right = x, cx), cx));
         let colors = h_flex().flex_wrap().gap_y(px(6.)).children(Kind::ALL.map(|k| {
-            h_flex().id(("kind", k as usize)).w(relative(0.5)).gap(px(8.)).child(div().size(px(18.)).rounded(px(5.)).bg(s.color(k)).when(self.picking == Some(k), |d| d.border_2().border_color(l.ink))).child(kind_name(k))
+            self.reach_line(h_flex().id(("kind", k as usize))).w(relative(0.5)).gap(px(8.)).child(div().size(px(18.)).rounded(px(5.)).bg(s.color(k)).when(self.picking == Some(k), |d| d.border_2().border_color(l.ink))).child(kind_name(k))
                 .on_click(cx.listener(move |v, _, _, cx| {
                     v.picking = if v.picking == Some(k) { None } else { Some(k) };
                     cx.notify();
                 }))
         }));
         let own = LANGS.iter().find(|l| l.code == s.language);
-        let line = |i: usize, name: &'static str, on: bool, code: &'static str| h_flex().id(("lang", i)).w(relative(0.5)).h(self.px(26.)).px(px(6.)).rounded(px(5.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
+        let line = |i: usize, name: &'static str, on: bool, code: &'static str| self.reach(h_flex().id(("lang", i))).w(relative(0.5)).h(self.px(26.)).px(px(6.)).rounded(px(5.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
             .when(on, |d| d.bg(l.selection)).child(name).on_click(cx.listener(move |v, _, _, cx| v.set(|s| s.language = code.into(), cx)));
         let languages = v_flex().child(self.button("language", Some(I::ChevronDown), own.map_or_else(|| say("Automatic"), |l| l.name), true).on_click(cx.listener(|v, _, _, cx| {
             v.naming = !v.naming;
@@ -5473,7 +5518,7 @@ impl View {
             .child(self.slider(2, DEPTH, say("Depth"), cx))
             .child(title(say("File types"))).child(colors)
             .when_some(self.picking, |d, k| d.child(h_flex().pt(px(8.)).gap(px(5.)).flex_wrap().children(SWATCHES.iter().chain([&COLORS[k as usize]]).enumerate().take(14).map(|(i, c)| {
-                div().id(("swatch", i)).size(px(20.)).rounded(px(5.)).bg(look::color(c).unwrap_or_default()).when(s.colors[k as usize] == **c, |d| d.border_2().border_color(l.ink)).on_click(cx.listener(move |v, _, _, cx| v.set(|s| s.colors[k as usize] = c.to_string(), cx)))
+                self.reach_in(div().id(("swatch", i)), l.ink).size(px(20.)).rounded(px(5.)).bg(look::color(c).unwrap_or_default()).when(s.colors[k as usize] == **c, |d| d.border_2().border_color(l.ink)).on_click(cx.listener(move |v, _, _, cx| v.set(|s| s.colors[k as usize] = c.to_string(), cx)))
             }))))
             .when(!self.admin, |d| d.child(title(say("Earlier scans")))
                 .child(self.switch("s-remember", say("Remember scans to see what changed"), s.remember, cx, |s| s.remember = !s.remember))
@@ -5501,7 +5546,7 @@ impl View {
                     .tooltip(Self::tip(format!("{} (Ctrl+Z)", say("Undo")))).on_click(cx.listener(|v, _, _, cx| v.undo(cx)))))
             .child(h_flex().pt(px(6.)).justify_between()
                 .child(h_flex().flex_wrap().gap(px(6.)).min_w_0().text_color(l.ink3).text_size(self.px(12.)).child(concat!("RustyTree ", env!("CARGO_PKG_VERSION")))
-                    .when(!self.admin, |d| d.child("·").child(div().id("releases").cursor_pointer().text_color(l.accent).hover(|s| s.underline()).child(say("Releases page"))
+                    .when(!self.admin, |d| d.child("·").child(self.reach(div().id("releases")).cursor_pointer().text_color(l.accent).hover(|s| s.underline()).child(say("Releases page"))
                         .tooltip(Self::tip(crate::updates::PAGE)).on_click(cx.listener(|_, _, _, cx| cx.background_spawn(async { win::open_page(crate::updates::PAGE) }).detach())))))
                 .child(self.button("news", Some(I::Sparkles), say("What's new"), true).on_click(cx.listener(|v, _, _, cx| v.show_news(cx)))));
         // (the bar says that there is more below)
@@ -5542,7 +5587,7 @@ impl View {
         let Some(tree) = self.tree.clone() else { return div() };
         let dir = tree.is_dir(node);
         let path = tree.path(node);
-        let line = |id: &'static str, icon: I, name: SharedString| h_flex().id(id).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover)).child(Icon::new(icon).size(self.px(16.)).text_color(l.ink2)).child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(name));
+        let line = |id: &'static str, icon: I, name: SharedString| self.reach(h_flex().id(id)).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover)).child(Icon::new(icon).size(self.px(16.)).text_color(l.ink2)).child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(name));
         let (p1, p2) = (path.clone(), path);
         // (a list that was cut is not called whole)
         let listed = self.model.largest.len();
@@ -5772,14 +5817,14 @@ impl View {
             menu: Rc::new(cx.listener(|v, &(i, at): &(usize, Point<Pixels>), _, cx| v.open_row_menu(i, at, cx))),
             lit: self.lit_ask_row(),
         };
-        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), Some([Box::new(yes), Box::new(other), Box::new(no)]), Some(hands));
+        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), Some([Box::new(yes), Box::new(other), Box::new(no)]), Some(hands), Some((&|d| self.reach_in(d, self.look.ink), self.is_past_cancel())));
         Some(if self.moves() { card.with_animation("ask-in", ask::enter(), |d, t| d.opacity(t).mt(px(10. * (1. - t)))).into_any_element() } else { card.into_any_element() })
     }
 
     /// The picture of a question that was answered.
     fn going_question(&self, window: &Window) -> Option<Div> {
         let (s, since) = self.leaving.as_ref()?;
-        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), None, None);
+        let card = ask::draw(&s.card, &s.scroll, &self.look, window.viewport_size(), None, None, None);
         let whole = shaded(div().absolute().inset_0()).child(card);
         Some(div().absolute().inset_0().opacity(ask::seen(since.elapsed())?).child(ask::Picture(whole.into_any_element())))
     }
@@ -5863,6 +5908,7 @@ impl View {
 
     fn overlay(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
         let over = self.over.clone()?;
+        self.keys.draws(Area::Over);
         let menu = self.row_menu_layer(window, cx);
         let whole = div().absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|v, _, _, cx| v.close_over(cx)));
         // (a press on the panel is not one beside it)
@@ -5972,6 +6018,7 @@ impl Render for View {
         if !cx.has_active_drag() {
             self.carrying = None;
         }
+        self.follow_keys(window, cx);
         self.follow_rows();
         self.preview_follows();
         self.wide = f32::from(window.viewport_size().width);
@@ -6006,6 +6053,8 @@ impl Render for View {
         };
         let all = v_flex().size_full().relative().bg(l.window).text_color(l.ink).text_size(self.px(13.)).line_height(relative(1.35))
             .track_focus(&self.focus).on_key_down(cx.listener(|v, e: &KeyDownEvent, window, cx| v.key(e, window, cx)))
+            // (before a button of the question takes it for a press)
+            .capture_key_down(cx.listener(|v, e: &KeyDownEvent, window, _| if e.keystroke.key == "space" && v.looks_at_rows() { window.prevent_default() }))
             .on_key_up(cx.listener(|v, e: &gpui::KeyUpEvent, _, cx| if e.keystroke.key == "space" { v.space_let_go(cx) }))
             .on_drop(cx.listener(|v, c: &Carried, window, cx| v.let_go(c, window.mouse_position(), cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|v, e: &gpui::MouseUpEvent, _, cx| v.sweep_ends(e.position.y, cx)))
@@ -6022,10 +6071,12 @@ impl Render for View {
             }))
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|v, _, _, cx| v.back(cx)))
             // (first: it hears a press before every list)
-            .child(crate::wheel_pan::in_window(window, cx)).when(!crate::page::embedded(), |d| d.child(title));
+            .child(crate::wheel_pan::in_window(window, cx)).child(self.hears_presses(cx)).when(!crate::page::embedded(), |d| d.child(title));
         self.follow_question(window);
         if self.is_first() {
-            return all.child(self.first(window, cx)).children(self.overlay(window, cx)).children(self.going_question(window));
+            let all = all.child(self.first(window, cx)).children(self.overlay(window, cx)).children(self.going_question(window));
+            self.keys_missing(window);
+            return all;
         }
         let wide = f32::from(window.viewport_size().width);
         let split = self.split();
@@ -6040,7 +6091,9 @@ impl Render for View {
             }))
             .on_drop(cx.listener(|v, _: &Edge, _, cx| v.save(cx)));
         let body = if self.settings.tree_right { body.child(right).child(edge).child(tree) } else { body.child(tree).child(edge).child(right) };
-        all.child(self.top(cx)).child(self.progress()).children(self.moving_lines(cx)).child(body).when(recycle::DELETING, |d| d.child(self.strip(cx))).child(self.foot(cx)).children(self.overlay(window, cx)).children(self.going_question(window))
+        let all = all.child(self.top(cx)).child(self.progress()).children(self.moving_lines(cx)).child(body).when(recycle::DELETING, |d| d.child(self.strip(cx))).child(self.foot(cx)).children(self.overlay(window, cx)).children(self.going_question(window));
+        self.keys_missing(window);
+        all
     }
 }
 

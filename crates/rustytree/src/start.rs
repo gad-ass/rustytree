@@ -22,12 +22,15 @@ const BESIDE: f32 = 700.;
 /// What can be chosen here, with the pointer or the keys.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) enum Stop {
+    /// The buttons under the question about newer versions: yes, no, and not now.
+    Newer(Option<bool>),
     Drive(PathBuf),
     /// The scan of its file table.
     Fast(PathBuf),
     Recent(PathBuf),
     Folder,
     Settings,
+    Bin,
 }
 
 #[derive(Default)]
@@ -50,9 +53,10 @@ enum To {
     Back,
 }
 
-/// All that Tab goes through, in its order. `drives`: each with whether it has a fast scan.
-fn stops(drives: impl Iterator<Item = (PathBuf, bool)>, recent: impl Iterator<Item = PathBuf>, admin: bool) -> Vec<Stop> {
+/// All that Tab goes through, in its order. `asks`: with the question over the list. `drives`: each with whether it has a fast scan.
+fn stops(asks: bool, drives: impl Iterator<Item = (PathBuf, bool)>, recent: impl Iterator<Item = PathBuf>, admin: bool) -> Vec<Stop> {
     let mut all = Vec::new();
+    all.extend([Some(true), Some(false), None].map(Stop::Newer).into_iter().filter(|_| asks));
     for (root, fast) in drives {
         all.push(Stop::Drive(root.clone()));
         all.extend(fast.then_some(Stop::Fast(root)));
@@ -60,13 +64,14 @@ fn stops(drives: impl Iterator<Item = (PathBuf, bool)>, recent: impl Iterator<It
     all.extend(recent.map(Stop::Recent));
     all.extend((!admin).then_some(Stop::Folder));
     all.push(Stop::Settings);
+    all.extend(recycle::DELETING.then_some(Stop::Bin));
     all
 }
 
 /// Where a key leads from `now`. Up and down go from line to line, Tab through everything and around.
 fn step(all: &[Stop], now: Option<&Stop>, to: To) -> Option<Stop> {
     let is_line = |s: &&Stop| matches!(s, Stop::Drive(_) | Stop::Recent(_));
-    let is_top = |s: &Stop| matches!(s, Stop::Folder | Stop::Settings);
+    let is_top = |s: &Stop| matches!(s, Stop::Newer(_) | Stop::Folder | Stop::Settings | Stop::Bin);
     let Some(i) = now.and_then(|n| all.iter().position(|s| s == n)) else {
         return if let To::Before = to { all.last() } else { all.first() }.cloned();
     };
@@ -79,7 +84,7 @@ fn step(all: &[Stop], now: Option<&Stop>, to: To) -> Option<Stop> {
         To::Down => all[i + 1..].iter().find(is_line),
         // (right before a fast scan is its own drive)
         To::Up => all[..if let Stop::Fast(_) = all[i] { i - 1 } else { i }].iter().rev().find(is_line),
-        To::Beside => all.get(i + 1).filter(|s| matches!(s, Stop::Fast(_)) || is_top(&all[i])),
+        To::Beside => all.get(i + 1).filter(|s| matches!(s, Stop::Fast(_)) || is_top(&all[i]) && is_top(s)),
         To::Back => i.checked_sub(1).map(|b| &all[b]).filter(|b| matches!(all[i], Stop::Fast(_)) || is_top(&all[i]) && is_top(b)),
     };
     next.or(Some(&all[i])).cloned()
@@ -216,11 +221,13 @@ impl View {
             Stop::Fast(p) => self.scan_fast(p, cx),
             Stop::Folder => self.pick_folder(cx),
             Stop::Settings => self.settings_or_not(cx),
+            Stop::Bin => self.open_bin(cx),
+            Stop::Newer(yes) => self.answer_newer(yes, cx),
         }
     }
 
     fn go_first(&mut self, to: To, cx: &mut Context<Self>) {
-        let all = stops(self.drives.iter().map(|d| (d.root.clone(), self.is_fast(d))), self.recent().cloned(), self.admin);
+        let all = stops(self.asks_for_newer(), self.drives.iter().map(|d| (d.root.clone(), self.is_fast(d))), self.recent().cloned(), self.admin);
         self.first.at = step(&all, self.first.at.as_ref(), to);
         self.by_keys = true;
         // (between the drives and the folders are the drives waited for, and a title)
@@ -264,7 +271,12 @@ impl View {
 
     /// The frame around what the keys came to. Its place is always there, so nothing moves.
     fn ring(&self, s: &Stop, usual: Hsla) -> Hsla {
-        if self.by_keys && self.first.at.as_ref() == Some(s) { self.look.accent } else { usual }
+        if self.is_first_at(s) { self.look.accent } else { usual }
+    }
+
+    /// The keys came to it.
+    pub(super) fn is_first_at(&self, s: &Stop) -> bool {
+        self.by_keys && self.first.at.as_ref() == Some(s)
     }
 
     /// It is lit under the pointer.
@@ -276,7 +288,7 @@ impl View {
     }
 
     /// And what is done when it is pressed.
-    fn stops_at(&self, d: Stateful<Div>, s: Stop, cx: &Context<Self>) -> Stateful<Div> {
+    pub(super) fn stops_at(&self, d: Stateful<Div>, s: Stop, cx: &Context<Self>) -> Stateful<Div> {
         let does = s.clone();
         self.lights(d, s, cx).on_click(cx.listener(move |v, _, _, cx| {
             cx.stop_propagation();
@@ -330,7 +342,7 @@ impl View {
         };
         let busy = self.fetching.is_some();
         let strip = if busy { self.strip(cx) } else {
-            h_flex().flex_shrink_0().h(self.px(44.)).px(px(12.)).border_t_1().border_color(l.divider).bg(l.content).child(div().flex_1()).child(self.bin_button(cx))
+            h_flex().flex_shrink_0().h(self.px(44.)).px(px(12.)).border_t_1().border_color(l.divider).bg(l.content).child(div().flex_1()).child(self.lights(self.bin_button(cx).border_1().border_color(self.ring(&Stop::Bin, gpui::transparent_black())), Stop::Bin, cx))
         };
         // (what the last line says of a scan is no news of one that failed)
         let foot = if self.tree.is_none() { self.foot(cx) } else { div().flex_shrink_0().h(self.px(28.)).border_t_1().border_color(l.divider) };
@@ -510,9 +522,9 @@ mod tests {
     #[test]
     fn the_keys_reach_everything_on_the_first_screen() {
         let p = PathBuf::from;
-        let all = stops([(p("C:\\"), true), (p("N:\\"), false), (p("X:\\"), true)].into_iter(), [p("C:\\a")].into_iter(), false);
+        let all = stops(false, [(p("C:\\"), true), (p("N:\\"), false), (p("X:\\"), true)].into_iter(), [p("C:\\a")].into_iter(), false);
         let (c, cf, n, x, xf, a) = (Stop::Drive(p("C:\\")), Stop::Fast(p("C:\\")), Stop::Drive(p("N:\\")), Stop::Drive(p("X:\\")), Stop::Fast(p("X:\\")), Stop::Recent(p("C:\\a")));
-        assert_eq!(all, [c.clone(), cf.clone(), n.clone(), x.clone(), xf.clone(), a.clone(), Stop::Folder, Stop::Settings]);
+        assert_eq!(all, [c.clone(), cf.clone(), n.clone(), x.clone(), xf.clone(), a.clone(), Stop::Folder, Stop::Settings, Stop::Bin]);
         // Tab goes through all of them and around, and back again
         let (mut now, mut seen) = (None, Vec::new());
         for _ in 0..all.len() {
@@ -520,18 +532,23 @@ mod tests {
             seen.extend(now.clone());
         }
         assert_eq!(seen, all);
-        assert_eq!((step(&all, now.as_ref(), To::Next), step(&all, Some(&c), To::Before), step(&all, None, To::Before)), (Some(c.clone()), Some(Stop::Settings), Some(Stop::Settings)));
+        assert_eq!((step(&all, now.as_ref(), To::Next), step(&all, Some(&c), To::Before), step(&all, None, To::Before)), (Some(c.clone()), Some(Stop::Bin), Some(Stop::Bin)));
         // the arrows go from line to line, and stay at the ends
         let go = |from: &Stop, to| step(&all, Some(from), to).unwrap();
         assert_eq!([go(&c, To::Down), go(&cf, To::Down), go(&n, To::Down), go(&x, To::Down), go(&a, To::Down)], [n.clone(), n.clone(), x.clone(), a.clone(), a.clone()]);
         assert_eq!([go(&a, To::Up), go(&xf, To::Up), go(&n, To::Up), go(&cf, To::Up), go(&c, To::Up)], [x.clone(), n.clone(), c.clone(), cf.clone(), c.clone()]);
         assert_eq!([go(&c, To::Beside), go(&n, To::Beside), go(&cf, To::Beside), go(&cf, To::Back), go(&x, To::Back), go(&a, To::Beside)], [cf.clone(), n.clone(), cf.clone(), c.clone(), x.clone(), a.clone()]);
-        assert_eq!([go(&Stop::Folder, To::Down), go(&Stop::Folder, To::Beside), go(&Stop::Settings, To::Back), go(&Stop::Folder, To::Back), go(&Stop::Settings, To::Up)],
-            [c.clone(), Stop::Settings, Stop::Folder, Stop::Folder, Stop::Settings]);
+        assert_eq!([go(&Stop::Folder, To::Down), go(&Stop::Folder, To::Beside), go(&Stop::Settings, To::Back), go(&Stop::Folder, To::Back), go(&Stop::Settings, To::Up), go(&Stop::Settings, To::Beside), go(&Stop::Bin, To::Beside)],
+            [c.clone(), Stop::Settings, Stop::Folder, Stop::Folder, Stop::Settings, Stop::Bin, Stop::Bin]);
+        // the question over the list comes first, and its buttons lie side by side
+        let asked = stops(true, [(p("C:\\"), true)].into_iter(), [].into_iter(), false);
+        let [yes, no, later] = [Some(true), Some(false), None].map(Stop::Newer);
+        let go = |from: Option<&Stop>, to| step(&asked, from, to).unwrap();
+        assert_eq!([go(None, To::Next), go(Some(&yes), To::Beside), go(Some(&later), To::Beside), go(Some(&no), To::Back), go(Some(&yes), To::Down), go(Some(&later), To::Next)], [yes.clone(), no.clone(), later.clone(), yes.clone(), c.clone(), c.clone()]);
         // a drive that went away while it was chosen
-        assert_eq!(step(&all, Some(&Stop::Drive(p("Z:\\"))), To::Down), Some(c));
+        assert_eq!(step(&all, Some(&Stop::Drive(p("Z:\\"))), To::Down), Some(c.clone()));
         // with administrator rights no folder is chosen, and without any drive there are still the settings
-        assert_eq!(stops([].into_iter(), [].into_iter(), true), [Stop::Settings]);
+        assert_eq!(stops(false, [].into_iter(), [].into_iter(), true), [Stop::Settings, Stop::Bin]);
     }
 
     #[test]

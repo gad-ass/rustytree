@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "하루에 한 번 github.com에 최신 버전 번호를 물어봅니다. 사용자에 관한 정보는 보내지 않으며, 요청하기 전에는 아무것도 다운로드하지 않습니다.",
  "RustyTree {version} is available": "RustyTree {version}을(를) 사용할 수 있습니다",
  "New versions": "새 버전",
- "Tell me when there is a newer version": "새 버전이 있으면 알려 주기"
+ "Tell me when there is a newer version": "새 버전이 있으면 알려 주기",
+ "Choose": "선택",
+ "Close, open": "접기, 펼치기",
+ "Mark": "표시",
+ "Next area": "다음 영역",
+ "Preview": "미리 보기"
 }

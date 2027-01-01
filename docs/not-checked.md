@@ -15,11 +15,12 @@
 - Downloading the preview on Windows on ARM, behind a proxy, and on a computer where no rustyfiles ever was: it was tried with the ones here hidden from it, into a folder for the trial.
 - Dragging with a real mouse to what is collected for the bin: it was tried on a hidden desktop with messages sent to the window, from the tree and the map, and the move after it was pretended.
 - Putting things back from the real Recycle Bin. It was tried with an ordinary folder in the place of the bin, with up to 20,000 files. That a move to the real bin keeps the number of a file, and where its parts lie there, was seen with a few small files.
+- The window with a screen reader. Its parts have no names for one.
 - Emptying the Recycle Bin. It was tried with a pretended bin only; reading what the real one holds was not tried on its own.
 - Going from the window with administrator rights to a normal one ("Normal window"). How it looks was seen, the step itself was not.
 - The remembered scans of a whole real drive: they were tried with a demo folder, and with damaged files.
 - The question for a newer version behind a proxy, and over several days: the day was tried with a clock of our own.
-- The translations: 235 of the 345 texts were translated by machine, and no speaker has read them.
+- The translations: 240 of the 350 texts were translated by machine, and no speaker has read them.
 - Most of the 49 languages on the screen: seen were English, Polish, German, Finnish and Arabic.
 
 **Good to know:** RustyTree puts back only what it moved to the Recycle Bin itself. Everything else is put back in Windows, from the bin itself: "Open" in RustyTree's list of the bin leads there.

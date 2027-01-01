@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{Animation, AnyElement, App, MouseButton, Point, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, FontWeight, GlobalElementId, HoverListenerMode, Hsla, InspectorElementId, LayoutId, Pixels, SharedString, Size,
+use gpui::{Animation, AnyElement, App, MouseButton, Point, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, FontWeight, GlobalElementId, HoverListenerMode, Hsla, InspectorElementId, LayoutId, Pixels, SharedString, Size, Stateful,
     UniformListScrollHandle, Window, div, px, uniform_list};
 use rf_ui::scrollbar::{Scrollbar, ScrollbarMode};
 use rf_ui::tokens::{motion, radius};
@@ -237,9 +237,11 @@ impl Card {
 }
 
 pub type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+pub type Reach<'a> = &'a dyn Fn(Stateful<Div>) -> Stateful<Div>;
 
 /// `press`: what the button that does it does, the other one, and the one that closes; none for a picture, and no `hands` either.
-pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pixels>, press: Option<[Press; 3]>, hands: Option<Hands>) -> Div {
+/// `keys`: makes a button one that the keyboard comes to, and whether it is at another one than that which closes.
+pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pixels>, press: Option<[Press; 3]>, hands: Option<Hands>, keys: Option<(Reach, bool)>) -> Div {
     let size = |v: f32| px(v * l.text);
     let [main, other, close] = press.map_or([None, None, None], |p| p.map(Some));
     let button = |id: &'static str, name: &'static str, fill: Option<(Hsla, Hsla)>, ring: bool| {
@@ -247,7 +249,10 @@ pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pix
         h_flex().id(id).flex_shrink_0().justify_center().min_w(size(96.)).h(size(32.)).px(px(16.)).rounded(radius::SMALL).whitespace_nowrap().cursor_pointer().bg(ground).text_color(ink)
             .map(|d| if ring { d.border_2().border_color(l.ink) } else if fill.is_some() { d } else { d.border_1().border_color(l.border) })
             .map(|d| if fill.is_some() { d.hover(|s| s.opacity(0.9)).active(|s| s.opacity(0.8)) } else { d.hover(|s| s.bg(l.pressed)) })
-            .child(name)
+            .child(name).map(|d| match keys {
+                Some((reach, _)) => reach(d),
+                None => d,
+            })
     };
     let does = c.main.map(|(name, for_good)| {
         // (white on the light theme's red, which is too dark for black letters)
@@ -257,7 +262,7 @@ pub fn draw(c: &Card, scroll: &UniformListScrollHandle, l: &Look, room: Size<Pix
     let otherwise = c.other.map(|name| button("ask-other", name, None, false).when_some(other, |d, f| d.on_click(f)));
     let (aside, otherwise) = if c.caution.is_empty() { (None, otherwise) } else { (otherwise, None) };
     // (alone it is the main one)
-    let closes = button("ask-no", c.close, c.main.is_none().then_some((l.accent, l.on_accent)), c.enter_closes).when_some(close, |d, f| d.on_click(f));
+    let closes = button("ask-no", c.close, c.main.is_none().then_some((l.accent, l.on_accent)), c.enter_closes && !keys.is_some_and(|k| k.1)).when_some(close, |d, f| d.on_click(f));
     let part = |s: &String| div().child(s.clone());
     let title_only = c.sum.is_empty() && c.caution.is_empty() && c.text.is_empty() && c.list.is_none() && c.after.is_empty();
     let texts = |of: &[String]| (!of.is_empty()).then(|| v_flex().flex_shrink_0().gap(px(8.)).children(of.iter().map(part)));

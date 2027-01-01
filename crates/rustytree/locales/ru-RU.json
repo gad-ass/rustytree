@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Раз в день программа спрашивает у github.com номер последней версии. Ничего о вас не отправляется, и ничего не загружается, пока вы сами не попросите.",
  "RustyTree {version} is available": "Доступна версия RustyTree {version}",
  "New versions": "Новые версии",
- "Tell me when there is a newer version": "Сообщать, когда есть более новая версия"
+ "Tell me when there is a newer version": "Сообщать, когда есть более новая версия",
+ "Choose": "Выбрать",
+ "Close, open": "Свернуть, развернуть",
+ "Mark": "Отметить",
+ "Next area": "Следующая область",
+ "Preview": "Просмотр"
 }

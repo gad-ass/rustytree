@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "1 日に 1 回、github.com に最新バージョンの番号を問い合わせます。あなたに関する情報は送信せず、指示するまで何もダウンロードしません。",
  "RustyTree {version} is available": "RustyTree {version} が利用できます",
  "New versions": "新しいバージョン",
- "Tell me when there is a newer version": "新しいバージョンがあるときに知らせる"
+ "Tell me when there is a newer version": "新しいバージョンがあるときに知らせる",
+ "Choose": "選ぶ",
+ "Close, open": "閉じる、開く",
+ "Mark": "マーク",
+ "Next area": "次の領域",
+ "Preview": "プレビュー"
 }

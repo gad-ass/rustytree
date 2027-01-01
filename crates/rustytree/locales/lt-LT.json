@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Kartą per dieną programa klausia github.com naujausios versijos numerio. Nieko apie jus nesiunčiama ir nieko neatsisiunčiama, kol nepaprašote.",
  "RustyTree {version} is available": "Galima įdiegti „RustyTree“ {version}",
  "New versions": "Naujos versijos",
- "Tell me when there is a newer version": "Pranešti, kai yra naujesnė versija"
+ "Tell me when there is a newer version": "Pranešti, kai yra naujesnė versija",
+ "Choose": "Pasirinkti",
+ "Close, open": "Suskleisti, išskleisti",
+ "Mark": "Pažymėti",
+ "Next area": "Kita sritis",
+ "Preview": "Peržiūra"
 }

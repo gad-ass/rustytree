@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "დღეში ერთხელ ის github.com-ს უახლესი ვერსიის ნომერს ეკითხება. თქვენ შესახებ არაფერი იგზავნება და არაფერი ჩამოიტვირთება, სანამ არ მოითხოვთ.",
  "RustyTree {version} is available": "ხელმისაწვდომია RustyTree {version}",
  "New versions": "ახალი ვერსიები",
- "Tell me when there is a newer version": "შემატყობინე, როცა უფრო ახალი ვერსიაა"
+ "Tell me when there is a newer version": "შემატყობინე, როცა უფრო ახალი ვერსიაა",
+ "Choose": "არჩევა",
+ "Close, open": "დაკეცვა, გაშლა",
+ "Mark": "მონიშვნა",
+ "Next area": "შემდეგი ნაწილი",
+ "Preview": "გადახედვა"
 }

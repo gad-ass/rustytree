@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Једном дневно пита github.com за број најновије верзије. О вама се ништа не шаље и ништа се не преузима док то не затражите.",
  "RustyTree {version} is available": "Доступан је RustyTree {version}",
  "New versions": "Нове верзије",
- "Tell me when there is a newer version": "Јави ми када постоји новија верзија"
+ "Tell me when there is a newer version": "Јави ми када постоји новија верзија",
+ "Choose": "Изабери",
+ "Close, open": "Скупи, рашири",
+ "Mark": "Означи",
+ "Next area": "Следећи део",
+ "Preview": "Преглед"
 }

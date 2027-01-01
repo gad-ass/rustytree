@@ -15,6 +15,7 @@
 - [Putting things back](#putting-things-back)
 - [Emptying the Recycle Bin](#emptying-the-recycle-bin)
 - [In a tab of rustyfiles](#in-a-tab-of-rustyfiles)
+- [With the keyboard](#with-the-keyboard)
 - [Look and language](#look-and-language)
 - [Settings](#settings)
 - [Updates and the files of a release](#updates-and-the-files-of-a-release)
@@ -290,6 +291,28 @@ turn on Settings → rustyfiles → "Show disk usage in a RustyTree tab". You ca
 
 Turn the switch off to use the view of rustyfiles for new scans. After an update of RustyTree, rustyfiles shows its own view until you have opened the
 new RustyTree once; the switch stays on.
+
+## With the keyboard
+
+Everything but the right-click menus can be done without the mouse. Tab goes from one part of the window to the next, Shift+Tab back. A frame shows
+where you are, and the last line names the keys that do something there. Both are seen only while the keyboard is used: a press of a mouse button takes them away.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | the next part: tree, map, list, buttons, tabs |
+| arrows | the next line, the tile on that side, the next button; in the tree and in "Clean up" left and right close and open |
+| Enter | opens what is chosen, or presses the button |
+| Backspace, Alt+Left | back; what was chosen there is chosen again |
+| Alt+Up | the folder above |
+| Space | the preview |
+| Shift+Space | marks the chosen line in "Clean up", or takes the mark away |
+| Del | to the Recycle Bin, after the question |
+| Ctrl+F | the filter; in "Clean up" first the field over the list |
+| F5 | scans again |
+| Ctrl+Z | takes back the last change of the settings |
+| Esc | closes what lies over the window, or ends the filter |
+
+Over a question Tab and the arrows go only through its buttons. Cancel is chosen at first, so Enter alone never moves anything.
 
 ## Look and language
 

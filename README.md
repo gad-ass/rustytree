@@ -38,6 +38,8 @@ You can search the list and mark only what was found. "Never mark in ..." in the
 
 ![Older versions are orange on the map, then spare copies red. "beach" is typed in the search, what was found is marked and moved to a pretended Recycle Bin. Another folder is scanned meanwhile, and "Show" leads back to the list](docs/pictures/clean-up.gif)
 
+**Keyboard.** Tab goes from one part of the window to the next, and the arrows move over the tiles, the lists and the buttons. The last line shows [which keys work there](docs/details.md#with-the-keyboard).
+
 Everything else, with the search rules and the settings: [RustyTree in detail](docs/details.md).
 
 ## What changed since the last scan

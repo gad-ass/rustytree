@@ -211,7 +211,7 @@ impl View {
             let over = self.folders.over(&path).cloned();
             let (on, folder) = (over.is_some(), over.unwrap_or(path));
             let name = folder.file_name().map_or_else(|| folder.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned()).replace(char::is_control, " ");
-            h_flex().id(("never", i)).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
+            self.reach(h_flex().id(("never", i))).w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).whitespace_nowrap().hover(|s| s.bg(l.hover))
                 .child(Icon::new(if on { I::Check } else { I::ShieldCheck }).size(self.px(16.)).text_color(if on { l.accent } else { l.ink2 }))
                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().child(say("Never mark in {folder}").replace("{folder}", &name)))
                 .tooltip(Self::tip(folder.to_string_lossy().replace(char::is_control, " ")))
@@ -268,7 +268,7 @@ impl View {
                     .child(div().id((at, i)).flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(l.ink2).child(shown.clone()).tooltip(Self::tip(shown)))
                     .map(|d| match service {
                         Some(s) => d.child(div().flex_shrink_0().text_color(l.ink3).child(s)),
-                        None => d.child(div().id((off, i)).flex_shrink_0().p(px(4.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).child(Icon::new(I::X).size(self.px(14.)).text_color(l.ink2)).tooltip(Self::tip(say("Remove from the list")))
+                        None => d.child(self.reach(div().id((off, i))).flex_shrink_0().p(px(4.)).rounded(px(5.)).hover(|s| s.bg(l.hover)).child(Icon::new(I::X).size(self.px(14.)).text_color(l.ink2)).tooltip(Self::tip(say("Remove from the list")))
                             .on_click(cx.listener(move |v, _, _, cx| v.list_folder(which, f.clone(), false, cx)))),
                     })
             }))

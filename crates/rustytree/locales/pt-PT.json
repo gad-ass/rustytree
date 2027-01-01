@@ -343,5 +343,10 @@
  "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Uma vez por dia pergunta ao github.com o número da versão mais recente. Nada sobre si é enviado e nada é transferido até que o peça.",
  "RustyTree {version} is available": "O RustyTree {version} está disponível",
  "New versions": "Novas versões",
- "Tell me when there is a newer version": "Avisar quando houver uma versão mais recente"
+ "Tell me when there is a newer version": "Avisar quando houver uma versão mais recente",
+ "Choose": "Escolher",
+ "Close, open": "Fechar, abrir",
+ "Mark": "Marcar",
+ "Next area": "Área seguinte",
+ "Preview": "Pré-visualizar"
 }
