@@ -77,6 +77,8 @@ Where it keeps its settings and how to remove everything: [What it changes on yo
 - Deleting on a real network drive or memory stick.
 - The fast scan of a whole drive, which asks for administrator rights. The usual scan does not need them.
 - Moving a long list to the real Recycle Bin. We started with 50 small files and stopped after 10; all 10 came back unchanged. The author has also moved older versions there.
+- "Put back" of a long list, of large files, or on other drives, with the real Recycle Bin. Five small things (four files, and a folder with one file) went to it on one drive and all came back; one whose name was taken meanwhile came back as "taken (2).txt". That trial used the same code, but without a click in the window. Up to 20,000 files were tried with an ordinary folder in the place of the bin.
+- "Update" with a real release on GitHub. It was tried with a made-up one on this computer.
 - Moving a whole numbered sequence to the real bin, and emptying it. Both were only tried with a pretended bin.
 - The translations. RustyTree has 49 languages, but more than half of the texts were translated by machine and no speaker has read them.
 

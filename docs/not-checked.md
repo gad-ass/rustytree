@@ -14,7 +14,7 @@
 - The way to the timeline of a film with a real mouse and keyboard, and with several screens. It was tried on a hidden desktop. In rustyfiles 1.3.4 a click in the preview closes it while Space is held; in 1.3.6-beta.3 it does not.
 - Downloading the preview on Windows on ARM, behind a proxy, and on a computer where no rustyfiles ever was: it was tried with the ones here hidden from it, into a folder for the trial.
 - Dragging with a real mouse to what is collected for the bin: it was tried on a hidden desktop with messages sent to the window, from the tree and the map, and the move after it was pretended.
-- Putting things back from the real Recycle Bin. It was tried with an ordinary folder in the place of the bin, with up to 20,000 files. That a move to the real bin keeps the number of a file, and where its parts lie there, was seen with a few small files.
+- Putting a long list, large files, or things on other drives back from the real Recycle Bin. Five small things (four files, and a folder with one file) went to it on one drive and all came back; one whose name was taken meanwhile came back as "taken (2).txt". That trial used the same code, but without a click in the window. Up to 20,000 files were tried with an ordinary folder in the place of the bin.
 - The window with a screen reader. Its parts have no names for one.
 - Emptying the Recycle Bin. It was tried with a pretended bin only; reading what the real one holds was not tried on its own.
 - Going from the window with administrator rights to a normal one ("Normal window"). How it looks was seen, the step itself was not.

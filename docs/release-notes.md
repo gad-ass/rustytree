@@ -1,46 +1,27 @@
-RustyTree now remembers its scans and shows what has grown since, the first screen shows all your drives, and moving a long list to the Recycle Bin no longer holds you up.
+RustyTree can now bring back what it moved to the Recycle Bin, tells you when there is a newer version and updates itself when you say so, and works with the keyboard alone.
 
-![A folder is chosen on the first screen and its map appears, a large folder is opened and left again, and the colours change from size to age and to folders where nothing changed for half a year](https://raw.githubusercontent.com/gad-ass/rustytree/v2701.1.2/docs/pictures/main.gif)
+![A folder is chosen on the first screen and its map appears, a large folder is opened and left again, and the colours change from size to age and to folders where nothing changed for half a year](https://raw.githubusercontent.com/gad-ass/rustytree/v2701.2.1/docs/pictures/main.gif)
 
 *The pictures show demo files and drives, and a pretended Recycle Bin.*
 
-**What changed since the last scan**
-- **A tab "Changes"** lists what is new, larger, smaller or gone, the largest change first. The map colours it, and the tree has a column for it.
-- **You choose the scan to compare with.** The last five of each folder are kept, 500 MB at most for all together. They stay on this computer, and the settings can turn this off or forget them.
+**Put back**
+- **One click right after a move:** "Put back" is in the line at the bottom. Earlier moves are in the list of the bin, also after RustyTree was closed.
+- **Nothing is ever replaced.** Where something with the same name is now, RustyTree asks: leave it in the bin, or put it back as "name (2)".
 
-**The first screen**
-- **All your drives by size,** with what is used and free. Click one to scan it.
+**Newer versions**
+- **RustyTree asks you once** whether it should look for newer versions. After "Yes" it asks github.com once a day for the number of the newest one. Nothing about you is sent.
+- **"Update"** downloads the new version, checks it and starts it in the place of the old one. Nothing is downloaded until you press it, and if the new one does not start, the old one stays.
+- As an add-on of rustyfiles nothing changes: updates come through the list of add-ons.
 
-**Colours**
-- **By age:** new files are blue, old ones red. Two more views are beside it: "Old and large", and "Sleeping folders" in which no file changed for half a year.
-- New settings begin with colours by size. Settings saved before stay as they are.
+**Keyboard**
+- **Tab goes from one part of the window to the next,** the arrows choose in the tree, on the map and in the lists. The last line says which keys work there.
 
-**Clean up**
-- **The map shows what could go:** older versions in orange, spare copies in red, and the copy that stays in blue.
-- **A search field** over the lists. What was found can be marked and unmarked at once.
-- **"Mark all but the original"** keeps the copy that was created first.
-- **"Never mark in ..."** in the right-click menu keeps the mark buttons away from a folder.
-- Duplicates and older versions are found sooner. In a trial with 8,263 files on an SSD, duplicates took 0.4 seconds instead of 0.9.
+**The map**
+- **One frame, exactly on the edges of the tile.** A tile too small for a frame is lit in its own colour.
+- After an arrow key in a list the map shows what you chose, wherever the mouse rests, and a held arrow moves on evenly in a large scan.
 
-**The Recycle Bin**
-- **Go on working while files move.** A line at the top shows how far it is, more can be added to the queue, and "Show" leads back to the list.
-- **Long lists go much faster.** In a trial with an ordinary folder in the place of the bin, 400 small files took 2.5 seconds; before, each file took about 0.09 seconds.
-- **A warning about the cloud:** what is also in OneDrive, Dropbox, Google Drive or another cloud has a small cloud in the lists, and the question says that it is deleted there too.
-- **Look at what a question lists:** Space shows the row under the pointer, and "Remove from the list" leaves one thing out.
-
-**Preview**
-- With Space held it goes to every file you point at, and stays while you move to it, so you can reach the timeline of a film. It also keeps a steady place.
-
-**In a tab of rustyfiles**
-- The disk usage button of a drive on Home can open RustyTree in a tab, in a rustyfiles whose tabs can show add-ons. It is off until you turn it on in the settings. Made by Youssef Ayman (@ELJoOker2004).
-
-**Also**
-- The program is about 11% smaller.
-- The small tiles no longer flicker while a large drive is read, and "Show in folder" selects a folder instead of opening it.
-- Without rustyfiles: the window follows light and dark at once, and a newer RustyTree takes over the menu entry of an older one.
-
-**Not checked yet:** Windows 10 and Windows on ARM, a long list in the real Recycle Bin (10 files went there and came back unchanged), and the translations made by machine. [The full list](https://github.com/gad-ass/rustytree/blob/v2701.1.2/docs/not-checked.md).
+**Not checked yet:** "Put back" of a long list, of large files or on other drives from the real Recycle Bin (five small things came back from it on one drive, in a trial without a click in the window), "Update" with a real release (it was tried with a made-up one), Windows 10 and Windows on ARM, and the translations made by machine. [The full list](https://github.com/gad-ass/rustytree/blob/v2701.2.1/docs/not-checked.md).
 
 The zips are built by this repository's own workflow from the tag. The programs are not signed, so Windows may warn before the first start.
 
-Every change is in [CHANGELOG.md](https://github.com/gad-ass/rustytree/blob/v2701.1.2/CHANGELOG.md).
+Every change is in [CHANGELOG.md](https://github.com/gad-ass/rustytree/blob/v2701.2.1/CHANGELOG.md).

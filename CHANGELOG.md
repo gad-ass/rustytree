@@ -2,6 +2,21 @@
 
 The newest version comes first. A version's number is its date: year and month, day, and which one of that day. Not every version here was published as a release.
 
+## 2701.2.1 (2 January 2027)
+
+New
+- "Put back" brings back what RustyTree moved to the Recycle Bin: the button is in the line at the bottom right after a move, and in the list of the bin for earlier ones, also after RustyTree was closed. Nothing is ever replaced: where something with the same name is now, it asks whether to leave those in the bin or to put them back as "name (2)". The lists are kept on this computer only.
+- RustyTree can say when there is a newer version. On its own it asks you once whether it should; then it asks github.com once a day for the number of the newest version. Nothing about you is sent. The switch is in the settings, and is off until you say yes.
+- "Update" beside that downloads the new version, checks it and starts it in the place of the old one. Nothing is downloaded until you press it. If the new one does not start, the old one stays.
+- RustyTree can be used with the keyboard alone: Tab goes from one part of the window to the next, the arrows choose in the tree, on the map and in the lists, and the last line says which keys work there.
+
+Changed
+- What is chosen on the map has one frame, exactly on the edges of its tile. A tile too small for a frame is lit in its own colour.
+
+Fixed
+- After an arrow key in a list of "Clean up", the map went on showing what the resting mouse was on. Now the one used last counts, the keys or the mouse.
+- An arrow key held down in the list of a large scan moves on evenly: in a trial with 300,000 files, 100 lines took 3.3 seconds instead of 15.7.
+
 ## 2701.1.2 (1 January 2027)
 
 New

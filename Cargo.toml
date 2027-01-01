@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/rustytree", "crates/rustytree-scan"]
 
 [workspace.package]
-version = "2701.1.2"
+version = "2701.2.1"
 edition = "2024"
 license = "MIT"
 publish = false
