@@ -16,7 +16,7 @@ RustyTree now remembers its scans and shows what has grown since, and the first 
 - **"Remove from the list"** leaves one thing out without starting again.
 
 **Also**
-- The program is about 15% smaller.
+- The program is about 11% smaller.
 - Without rustyfiles: the window follows light and dark at once, a newer RustyTree takes over the menu entry of an older one, and a failed download for the preview says what to do. "Releases page" in the settings leads to newer versions.
 
 Every change is in [CHANGELOG.md](https://github.com/gad-ass/rustytree/blob/main/CHANGELOG.md).

@@ -30,9 +30,6 @@ const EDGE: u64 = 64 << 10;
 /// What all readers together keep in memory, and the most for one. (Of less at a time an SSD gives a large file more slowly.)
 const BUFFERS: u64 = 6 << 20;
 const BUFFER: u64 = 1 << 20;
-/// A larger file is read whole in parts of this size, several of them at once where the drive bears it: Windows' SHA-256 of one stream is
-/// slower than an SSD. (Small in the tests, so that they have files of many parts.)
-const PART: u64 = if cfg!(test) { 96 << 10 } else { 32 << 20 };
 
 type Print = [u8; 32];
 
@@ -321,33 +318,19 @@ impl Search<'_> {
         Some(seen)
     }
 
-    /// The whole content's print of a file that is still the one whose edges were read, before this and after it. That of a file of
-    /// several parts is the print of all their prints: it says as much, and is only compared with those of files of the same size.
+    /// The whole content's print of a file that is still the one whose edges were read, before this and after it. (Read from its start to
+    /// its end by one reader: several for one file were quicker only while Windows had much free memory. With that full of what was read
+    /// before, two files of 4 GB took 2.8 seconds instead of 2.2, and nine times the work.)
     fn whole(&self, s: &Seen) -> Option<Print> {
         if let Some(p) = self.memory.whole(s) {
             self.progress.bytes.fetch_add(s.size, Relaxed);
             return Some(p);
         }
         let same = |f: &File| sys::known(f).is_some_and(|k| (k.id, k.size, k.written) == (s.copy.id, s.size, s.copy.written));
-        let path = self.tree.path(s.copy.node);
-        let part = |i: u32| {
-            let at = i as u64 * PART;
-            // (opened for each part: two readers of one open file would wait for each other)
-            let mut f = sys::open_file(&path, true).filter(&same)?;
-            f.seek(SeekFrom::Start(at)).ok()?;
-            let mut h = sys::Sha::new()?;
-            self.read(&mut f, &mut h, PART.min(s.size - at))?;
-            if same(&f) { h.end() } else { None }
-        };
-        let print = match u32::try_from(s.size.div_ceil(PART)).ok()? {
-            0 | 1 => part(0)?,
-            n => {
-                let all: Vec<Print> = (0..n).into_par_iter().with_max_len(1).map(part).collect::<Option<_>>()?;
-                let mut h = sys::Sha::new()?;
-                h.add(all.as_flattened())?;
-                h.end()?
-            }
-        };
+        let mut f = sys::open_file(&self.tree.path(s.copy.node), true).filter(same)?;
+        let mut h = sys::Sha::new()?;
+        self.read(&mut f, &mut h, s.size)?;
+        let print = if same(&f) { h.end() } else { None }?;
         self.memory.keep(s, Some(print));
         Some(print)
     }
@@ -715,14 +698,16 @@ mod tests {
         assert!(loose.files.len() == 5 && loose.files.iter().all(|c| c.stays() == (t.name(c.node) != "test.vdb")));
     }
 
-    /// Read in parts, a file has to be the same in each of them, also where one ends and the next begins.
+    /// A file of some of these is larger than its two edges and than what is read at a time.
+    const PIECE: usize = 480 << 10;
+
     #[test]
-    fn one_other_byte_in_any_part_of_a_large_file_is_seen() {
+    fn one_other_byte_anywhere_in_a_large_file_is_seen() {
         let d = Temp::new("parts of a file");
-        let big = noise(5 * PART as usize + 77);
+        let big = noise(5 * PIECE + 77);
         d.file("a", &big);
         d.file("b", &big);
-        let p = PART as usize;
+        let p = PIECE;
         for at in [EDGE as usize, p - 1, p, 2 * p, 3 * p + 5, 5 * p - 1, big.len() - EDGE as usize - 1] {
             let mut other = big.clone();
             other[at] ^= 0x80;
@@ -743,7 +728,7 @@ mod tests {
     #[test]
     fn a_file_written_to_between_the_two_readings_has_no_print() {
         let d = Temp::new("between");
-        let big = noise(3 * PART as usize);
+        let big = noise(3 * PIECE);
         let p = d.file("a", &big);
         d.file("b", &big);
         let t = d.scan();
@@ -770,7 +755,7 @@ mod tests {
     fn a_file_with_holes_is_the_same_as_one_with_zeros() {
         use std::os::windows::{fs::FileExt, io::AsRawHandle};
         let d = Temp::new("holes");
-        let (p, size) = (PART as usize, 6 * PART as usize + 9);
+        let (p, size) = (PIECE, 6 * PIECE + 9);
         let (head, tail) = (noise(70_000), noise(80_000));
         let mut whole = vec![0; size];
         whole[..head.len()].copy_from_slice(&head);
@@ -798,7 +783,7 @@ mod tests {
         (0..6).for_each(|i| far.push(format!("{i}{}", "a long name ".repeat(6).trim_end())));
         fs::create_dir_all(&far).unwrap();
         assert!(far.as_os_str().len() > 400);
-        let big = noise(2 * PART as usize);
+        let big = noise(2 * PIECE);
         fs::write(far.join("one.bin"), &big).unwrap();
         d.file("two.bin", &big);
         let t = d.scan();
