@@ -3442,7 +3442,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustytree"
-version = "2701.1.1"
+version = "2701.1.2"
 dependencies = [
  "embed-resource",
  "futures",
@@ -3461,7 +3461,7 @@ dependencies = [
 
 [[package]]
 name = "rustytree-scan"
-version = "2701.1.1"
+version = "2701.1.2"
 dependencies = [
  "rayon",
  "windows-sys 0.61.2",

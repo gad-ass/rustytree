@@ -1,6 +1,6 @@
 RustyTree now remembers its scans and shows what has grown since, the first screen shows all your drives, and moving a long list to the Recycle Bin no longer holds you up.
 
-![A folder is chosen on the first screen and its map appears, a large folder is opened and left again, and the colours change from size to age and to folders where nothing changed for half a year](https://raw.githubusercontent.com/gad-ass/rustytree/v2701.1.1/docs/pictures/main.gif)
+![A folder is chosen on the first screen and its map appears, a large folder is opened and left again, and the colours change from size to age and to folders where nothing changed for half a year](https://raw.githubusercontent.com/gad-ass/rustytree/v2701.1.2/docs/pictures/main.gif)
 
 *The pictures show demo files and drives, and a pretended Recycle Bin.*
 
@@ -39,8 +39,8 @@ RustyTree now remembers its scans and shows what has grown since, the first scre
 - The small tiles no longer flicker while a large drive is read, and "Show in folder" selects a folder instead of opening it.
 - Without rustyfiles: the window follows light and dark at once, and a newer RustyTree takes over the menu entry of an older one.
 
-**Not checked yet:** Windows 10 and Windows on ARM, a long list in the real Recycle Bin (10 files went there and came back unchanged), and the translations made by machine. [The full list](https://github.com/gad-ass/rustytree/blob/v2701.1.1/docs/not-checked.md).
+**Not checked yet:** Windows 10 and Windows on ARM, a long list in the real Recycle Bin (10 files went there and came back unchanged), and the translations made by machine. [The full list](https://github.com/gad-ass/rustytree/blob/v2701.1.2/docs/not-checked.md).
 
 The zips are built by this repository's own workflow from the tag. The programs are not signed, so Windows may warn before the first start.
 
-Every change is in [CHANGELOG.md](https://github.com/gad-ass/rustytree/blob/v2701.1.1/CHANGELOG.md).
+Every change is in [CHANGELOG.md](https://github.com/gad-ass/rustytree/blob/v2701.1.2/CHANGELOG.md).
