@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Μετακινήθηκαν στον Κάδο ανακύκλωσης: {items}",
  "“{name}” is in the Recycle Bin": "Μετακινήθηκαν στον Κάδο ανακύκλωσης: «{name}»",
  "{n} older versions": "Παλαιότερες εκδόσεις: {n}",
- "{n} duplicates": "Αντίγραφα: {n}"
+ "{n} duplicates": "Αντίγραφα: {n}",
+ "No": "Όχι",
+ "Should RustyTree check for new versions?": "Να ελέγχει το RustyTree για νέες εκδόσεις;",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Μία φορά την ημέρα ρωτά το github.com για τον αριθμό της τελευταίας έκδοσης. Δεν στέλνεται τίποτα για εσάς και δεν γίνεται λήψη μέχρι να το ζητήσετε.",
+ "RustyTree {version} is available": "Το RustyTree {version} είναι διαθέσιμο",
+ "New versions": "Νέες εκδόσεις",
+ "Tell me when there is a newer version": "Ειδοποίηση όταν υπάρχει νεότερη έκδοση"
 }

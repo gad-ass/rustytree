@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Presunuté do Koša: {items}",
  "“{name}” is in the Recycle Bin": "Presunuté do Koša: „{name}“",
  "{n} older versions": "Staršie verzie: {n}",
- "{n} duplicates": "Duplicity: {n}"
+ "{n} duplicates": "Duplicity: {n}",
+ "No": "Nie",
+ "Should RustyTree check for new versions?": "Má RustyTree hľadať nové verzie?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Raz denne sa opýta github.com na číslo najnovšej verzie. Nič o vás sa neposiela a nič sa nestiahne, kým o to nepožiadate.",
+ "RustyTree {version} is available": "K dispozícii je RustyTree {version}",
+ "New versions": "Nové verzie",
+ "Tell me when there is a newer version": "Dať vedieť, keď je novšia verzia"
 }

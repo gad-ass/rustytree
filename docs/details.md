@@ -309,9 +309,18 @@ switch is at the bottom of the settings.
 ## Updates and the files of a release
 
 As an add-on, updates come through rustyfiles: a new version shows in the list of add-ons, with an Update button. It also works while RustyTree is open;
-the open window stays the old version until you close it. On its own RustyTree does not look for updates: "Releases page"
-beside the version in the settings opens [the list of releases](https://github.com/gad-ass/rustytree/releases) in your browser. Download the new zip there and
-unpack it.
+the open window stays the old version until you close it. The add-on never asks for versions by itself.
+
+On its own RustyTree asks you once, on the first screen, whether it should look for newer versions. Before you answer, and after "No", it asks nobody.
+Closed without an answer, the question comes once more at a later start and then never again. It does not come when RustyTree was opened for a folder from
+the right-click menu. "Tell me when there is a newer version" in the settings has the same answer and changes it at any time.
+
+After "Yes" it asks GitHub for the number of the newest release: a few seconds after the start, in the background, once a day at most over all its
+windows. Of the answer only that number is taken. Is it higher than yours, the line at the bottom says so, and a click opens the releases page. Without a
+network nothing is said and it waits until the next day. Nothing is downloaded.
+
+"Releases page" beside the version in the settings opens [the list of releases](https://github.com/gad-ass/rustytree/releases) in your browser. Download the
+new zip there and unpack it.
 
 The version you have is at the bottom of RustyTree's settings, with "What's new" beside it: the list of changes, also in
 [CHANGELOG.md](../CHANGELOG.md).

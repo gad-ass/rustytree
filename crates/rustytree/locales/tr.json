@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Geri Dönüşüm Kutusu'na taşındı: {items}",
  "“{name}” is in the Recycle Bin": "Geri Dönüşüm Kutusu'na taşındı: “{name}”",
  "{n} older versions": "Eski sürümler: {n}",
- "{n} duplicates": "Kopyalar: {n}"
+ "{n} duplicates": "Kopyalar: {n}",
+ "No": "Hayır",
+ "Should RustyTree check for new versions?": "RustyTree yeni sürümleri denetlesin mi?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Günde bir kez github.com'a son sürümün numarasını sorar. Sizinle ilgili hiçbir şey gönderilmez ve siz istemeden hiçbir şey indirilmez.",
+ "RustyTree {version} is available": "RustyTree {version} çıktı",
+ "New versions": "Yeni sürümler",
+ "Tell me when there is a newer version": "Daha yeni bir sürüm olunca haber ver"
 }

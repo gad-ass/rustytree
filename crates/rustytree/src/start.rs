@@ -126,7 +126,7 @@ fn places_of(sizes: &[u64], area: map::Rect, least: f32) -> Vec<(usize, map::Rec
 }
 
 /// How wide a word is, about, and rather more. (Tamil and Khmer signs are wider than Latin ones, Chinese and Japanese twice as wide.)
-fn about_wide(s: &str) -> f32 {
+pub(super) fn about_wide(s: &str) -> f32 {
     s.chars().map(|c| match c as u32 { 0x2E80.. => 13.5, 0x0900..0x1E00 => 9., _ => 6.6 }).sum()
 }
 
@@ -306,8 +306,9 @@ impl View {
                 .child(Icon::new(I::TriangleAlert).size(self.px(16.)).text_color(l.danger)).child(div().flex_1().min_w_0().text_color(l.danger).child(what))
                 .child(self.button("first-again", Some(I::RefreshCw), say("Scan again"), true).on_click(cx.listener(|v, _, _, cx| v.scan_again(cx))))
         });
+        let (question, asked_high) = self.newer_question(wide / l.text, cx).unzip();
         // (reckoned: what is over and under the list and the map)
-        let bars = if crate::page::embedded() { 0. } else { rf_ui_bar() } + (46. + 44. + 28.) * l.text + 2. + self.lines_over() + if problem.is_some() { 47. * l.text } else { 0. };
+        let bars = if crate::page::embedded() { 0. } else { rf_ui_bar() } + (46. + 44. + 28.) * l.text + 2. + self.lines_over() + if problem.is_some() { 47. * l.text } else { 0. } + asked_high.unwrap_or(0.) * l.text;
         let high = (high - bars).max(1.);
         let body = if wide / l.text >= BESIDE {
             let split = self.split();
@@ -333,7 +334,7 @@ impl View {
         };
         // (what the last line says of a scan is no news of one that failed)
         let foot = if self.tree.is_none() { self.foot(cx) } else { div().flex_shrink_0().h(self.px(28.)).border_t_1().border_color(l.divider) };
-        v_flex().flex_1().min_h_0().child(bar).child(div().flex_shrink_0().h(px(2.)).w_full().bg(l.divider)).children(self.moving_lines(cx)).children(problem)
+        v_flex().flex_1().min_h_0().child(bar).child(div().flex_shrink_0().h(px(2.)).w_full().bg(l.divider)).children(self.moving_lines(cx)).children(problem).children(question)
             .child(body).when(recycle::DELETING, |d| d.child(strip)).child(foot)
     }
 

@@ -28,6 +28,7 @@ mod settings;
 mod shade;
 mod spots;
 mod text;
+mod updates;
 mod view;
 mod wheel_pan;
 mod win;

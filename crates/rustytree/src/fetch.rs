@@ -1,5 +1,5 @@
 //! The preview for a computer without rustyfiles: the official portable rustyfiles, fetched once the user said yes, into a folder of our
-//! own. Nothing here runs before that, and it is the only thing in this program that uses the network.
+//! own. Nothing here runs before that. It is also what all in this program that uses the network goes through: besides this only `updates`.
 //!
 //! WHAT IS TRUSTED: only a file of a release of `gelenmedya/rustyfiles`, asked for over HTTPS, whose size and SHA-256 are those GitHub
 //! names for it. Without that sum nothing is fetched, and what does not fit it is never unpacked or started. A portable copy keeps its
@@ -158,7 +158,7 @@ pub fn fetch(f: &Fetch, fits: impl Fn(&Path) -> bool) -> Result<(), Bad> {
 }
 
 /// Hands a page or a file over in parts.
-type Part<'a> = &'a mut dyn FnMut(&[u8]) -> Result<(), Bad>;
+pub type Part<'a> = &'a mut dyn FnMut(&[u8]) -> Result<(), Bad>;
 
 fn fetch_into(folder: &Path, f: &Fetch, fits: impl Fn(&Path) -> bool, get: impl Fn(&str, Part) -> Result<(), Bad>) -> Result<(), Bad> {
     let mut page = Vec::new();
@@ -299,15 +299,30 @@ impl Drop for Net {
 
 /// One GET over HTTPS. Windows checks the certificate, and never follows a way that leads out of HTTPS.
 fn get(url: &str, part: Part) -> Result<(), Bad> {
+    get_by(url, 1, true, part)
+}
+
+/// The same for a short answer nobody waits for: sooner given up, and from that very address or not at all.
+pub fn ask(url: &str, part: Part) -> Result<(), Bad> {
+    let from = std::time::Instant::now();
+    get_by(url, 3, false, &mut |p| if from.elapsed() > Duration::from_secs(20) { Err(Bad::NoServer) } else { part(p) })
+}
+
+/// `hurry`: so many times sooner it is given up when nothing comes. `follow`: where GitHub sends us on to.
+fn get_by(url: &str, hurry: i32, follow: bool, part: Part) -> Result<(), Bad> {
     let wide = |s: &str| std::ffi::OsStr::new(s).encode_wide().chain([0]).collect::<Vec<u16>>();
     let ok = |r: i32| if r != 0 { Ok(()) } else { Err(io::Error::last_os_error()) };
     let (host, path) = url.strip_prefix("https://").and_then(|u| u.split_at_checked(u.find('/')?)).ok_or_else(|| Bad::Other(url.into()))?;
     unsafe {
         // (GitHub wants a name of whoever asks: only the program's, nothing of the user or the computer)
         let session = Net::of(WinHttpOpen(wide("RustyTree").as_ptr(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, null(), null(), 0))?;
-        ok(WinHttpSetTimeouts(session.0, 15_000, 15_000, 30_000, 30_000))?;
+        ok(WinHttpSetTimeouts(session.0, 15_000 / hurry, 15_000 / hurry, 30_000 / hurry, 30_000 / hurry))?;
         let server = Net::of(WinHttpConnect(session.0, wide(host).as_ptr(), 443, 0))?;
         let r = Net::of(WinHttpOpenRequest(server.0, wide("GET").as_ptr(), wide(path).as_ptr(), null(), null(), null(), WINHTTP_FLAG_SECURE))?;
+        if !follow {
+            let off = WINHTTP_DISABLE_REDIRECTS;
+            ok(WinHttpSetOption(r.0, WINHTTP_OPTION_DISABLE_FEATURE, (&raw const off).cast(), 4))?;
+        }
         ok(WinHttpSendRequest(r.0, null(), 0, null(), 0, 0, 0))?;
         ok(WinHttpReceiveResponse(r.0, null_mut()))?;
         let (mut code, mut n) = (0u32, 4u32);

@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Перамешчана ў Кошык: {items}",
  "“{name}” is in the Recycle Bin": "Перамешчана ў Кошык: «{name}»",
  "{n} older versions": "Старэйшыя версіі: {n}",
- "{n} duplicates": "Дублікаты: {n}"
+ "{n} duplicates": "Дублікаты: {n}",
+ "No": "Не",
+ "Should RustyTree check for new versions?": "Ці правяраць RustyTree наяўнасць новых версій?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Раз на дзень праграма пытаецца ў github.com нумар апошняй версіі. Нічога пра вас не адпраўляецца, і нічога не спампоўваецца, пакуль вы пра гэта не папросіце.",
+ "RustyTree {version} is available": "Даступна RustyTree {version}",
+ "New versions": "Новыя версіі",
+ "Tell me when there is a newer version": "Паведамляць, калі ёсць навейшая версія"
 }

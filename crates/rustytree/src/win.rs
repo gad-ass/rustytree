@@ -486,6 +486,15 @@ fn own_path() -> io::Result<PathBuf> {
     Ok(steady(&std::env::current_exe()?, |p| p.exists()))
 }
 
+/// Whether this program is an add-on of a rustyfiles, which looks after its versions: installed there, or started from its add-ons' folder.
+pub fn is_addon() -> bool {
+    std::env::current_exe().map_or(true, |me| lies_in_addons(&me, Path::exists))
+}
+
+fn lies_in_addons(me: &Path, there: impl Fn(&Path) -> bool) -> bool {
+    me.parent().and_then(Path::parent).is_some_and(|a| there(&a.join("installed.json"))) || me.to_string_lossy().to_lowercase().contains(r"\rustyfiles-addons\")
+}
+
 /// Whether the entry is to name this program from now on: what it names is gone, or this one is an add-on and it names another RustyTree
 /// (the add-on's version from before, or one of another rustyfiles that is still on the disk). A program started by itself leaves the
 /// entry of an installed one alone, and takes over only that of an older one that was also started by itself. `version`: that of a
@@ -744,6 +753,9 @@ mod tests {
         assert_eq!(label(), "Skanuj");
         leave_menu_in(&k.0, &here).unwrap();
         assert!(!menu_is_on_in(&k.0, "Scan"));
+        let addon = |p: &str, file: bool| lies_in_addons(Path::new(p), |f| file && f == Path::new(r"C:\a\addons\rustytree\installed.json"));
+        assert!(addon(r"C:\a\addons\rustytree\2701.1.2\rustytree.exe", true) && addon(r"C:\a\addons\rustytree\current\rustytree.exe", true) && addon(r"C:\x\RustyFiles-Addons\y\rustytree.exe", false));
+        assert!(!addon(r"C:\a\addons\rustytree\2701.1.2\rustytree.exe", false) && !addon(r"D:\Programs\rustytree.exe", true) && !addon("rustytree.exe", true));
         // an update names the add-on's folder of before, or the one that is always the newest
         let at = |home: &str, v: &str| PathBuf::from(format!(r"{home}\addons\rustytree\{v}\rustytree.exe"));
         let is = |named: &Path, me: &Path| is_anothers(Some(named), me, |_| true);

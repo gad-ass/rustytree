@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Naar de Prullenbak verplaatst: {items}",
  "“{name}” is in the Recycle Bin": "Naar de Prullenbak verplaatst: “{name}”",
  "{n} older versions": "Oudere versies: {n}",
- "{n} duplicates": "Duplicaten: {n}"
+ "{n} duplicates": "Duplicaten: {n}",
+ "No": "Nee",
+ "Should RustyTree check for new versions?": "Moet RustyTree naar nieuwe versies zoeken?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Eén keer per dag vraagt het github.com naar het nummer van de nieuwste versie. Er wordt niets over jou verstuurd en er wordt niets gedownload totdat je erom vraagt.",
+ "RustyTree {version} is available": "RustyTree {version} is beschikbaar",
+ "New versions": "Nieuwe versies",
+ "Tell me when there is a newer version": "Laat het me weten als er een nieuwere versie is"
 }

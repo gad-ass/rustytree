@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Преместено в Кошчето: {items}",
  "“{name}” is in the Recycle Bin": "Преместено в Кошчето: „{name}“",
  "{n} older versions": "По-стари версии: {n}",
- "{n} duplicates": "Дубликати: {n}"
+ "{n} duplicates": "Дубликати: {n}",
+ "No": "Не",
+ "Should RustyTree check for new versions?": "Да проверява ли RustyTree за нови версии?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Веднъж на ден пита github.com за номера на последната версия. Нищо за вас не се изпраща и нищо не се изтегля, докато не поискате.",
+ "RustyTree {version} is available": "Налична е RustyTree {version}",
+ "New versions": "Нови версии",
+ "Tell me when there is a newer version": "Кажи ми, когато има по-нова версия"
 }

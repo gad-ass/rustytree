@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Переміщено до Кошика: {items}",
  "“{name}” is in the Recycle Bin": "Переміщено до Кошика: «{name}»",
  "{n} older versions": "Старіші версії: {n}",
- "{n} duplicates": "Дублікати: {n}"
+ "{n} duplicates": "Дублікати: {n}",
+ "No": "Ні",
+ "Should RustyTree check for new versions?": "Чи перевіряти RustyTree наявність нових версій?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Раз на день програма питає в github.com номер останньої версії. Нічого про вас не надсилається, і нічого не завантажується, доки ви про це не попросите.",
+ "RustyTree {version} is available": "Доступна версія RustyTree {version}",
+ "New versions": "Нові версії",
+ "Tell me when there is a newer version": "Повідомляти, коли є новіша версія"
 }

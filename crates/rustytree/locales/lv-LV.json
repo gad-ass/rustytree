@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Pārvietots uz atkritni: {items}",
  "“{name}” is in the Recycle Bin": "Pārvietots uz atkritni: “{name}”",
  "{n} older versions": "Vecākas versijas: {n}",
- "{n} duplicates": "Dublikāti: {n}"
+ "{n} duplicates": "Dublikāti: {n}",
+ "No": "Nē",
+ "Should RustyTree check for new versions?": "Vai RustyTree meklēt jaunas versijas?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "Reizi dienā tas jautā github.com jaunākās versijas numuru. Nekas par jums netiek sūtīts, un nekas netiek lejupielādēts, kamēr to nepalūdzat.",
+ "RustyTree {version} is available": "Ir pieejams RustyTree {version}",
+ "New versions": "Jaunas versijas",
+ "Tell me when there is a newer version": "Paziņot, kad ir jaunāka versija"
 }

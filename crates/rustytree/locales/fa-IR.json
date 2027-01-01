@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "به سطل بازیافت منتقل شد: {items}",
  "“{name}” is in the Recycle Bin": "به سطل بازیافت منتقل شد: «{name}»",
  "{n} older versions": "نسخه‌های قدیمی‌تر: {n}",
- "{n} duplicates": "موارد تکراری: {n}"
+ "{n} duplicates": "موارد تکراری: {n}",
+ "No": "نه",
+ "Should RustyTree check for new versions?": "آیا RustyTree نسخه‌های جدید را بررسی کند؟",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "روزی یک بار شمارهٔ تازه‌ترین نسخه را از github.com می‌پرسد. چیزی دربارهٔ شما فرستاده نمی‌شود و تا نخواهید چیزی دانلود نمی‌شود.",
+ "RustyTree {version} is available": "RustyTree {version} در دسترس است",
+ "New versions": "نسخه‌های جدید",
+ "Tell me when there is a newer version": "وقتی نسخهٔ تازه‌تری هست به من بگو"
 }

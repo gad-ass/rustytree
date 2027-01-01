@@ -58,6 +58,8 @@ mod clouded;
 mod back;
 #[path = "start.rs"]
 mod start;
+#[path = "newer.rs"]
+mod newer;
 #[path = "tidy.rs"]
 mod tidy;
 
@@ -65,8 +67,6 @@ mod tidy;
 const MAP_RESTS: Duration = Duration::from_secs(2);
 const ROW: f32 = 30.;
 use clouded::Clouded;
-/// Where newer versions are. Only a click goes there: this program never looks for them by itself.
-const RELEASES: &str = "https://github.com/gad-ass/rustytree/releases";
 
 /// Why an entry has no box.
 fn needed() -> &'static str {
@@ -670,6 +670,7 @@ pub struct View {
     emptying: bool,
     /// What can be put back from the bin.
     returns: back::Returns,
+    newer: newer::Newer,
     /// How long the last answer about the scan took.
     answer_took: Duration,
     /// What changed first since the scan.
@@ -873,6 +874,7 @@ impl View {
             all_bins: Default::default(),
             emptying: false,
             returns: Default::default(),
+            newer: Default::default(),
             answer_took: Duration::ZERO,
             stale_by: None,
             updated: false,
@@ -912,6 +914,7 @@ impl View {
         v.read_drives(cx);
         v.read_menu(cx);
         v.read_folders(cx);
+        v.begin_newer(a.folder.is_none() && !a.settings, cx);
         if let Some(f) = a.folder {
             v.start(f, cx);
         }
@@ -5095,6 +5098,7 @@ impl View {
         // (once, after an update: until it is pressed or the program is started again)
         let row = row.when(self.updated, |d| d.child(h_flex().id("updated").flex_shrink_0().gap(px(5.)).px(px(6.)).rounded(px(5.)).hover(|s| s.bg(l.hover))
             .child(say("Updated to {version}").replace("{version}", env!("CARGO_PKG_VERSION"))).child("·").child(div().text_color(l.accent).child(say("What's new"))).on_click(cx.listener(|v, _, _, cx| v.show_news(cx)))));
+        let row = row.children(self.newer_note(cx));
         let Some(tree) = &self.tree else { return row };
         let m = &self.model;
         let left = if let Some(s) = &self.scan {
@@ -5490,6 +5494,7 @@ impl View {
                         cx.background_spawn(async move { win::show(&p) }).detach();
                     }))))
             })
+            .when_some(self.newer_setting(cx), |d, s| d.child(title(say("New versions"))).child(s))
             .child(h_flex().pt(px(8.)).flex_wrap().justify_between()
                 .child(self.button("defaults", Some(I::RotateCcw), say("Reset to defaults"), true).on_click(cx.listener(|v, _, _, cx| v.set(|s| s.choose_as(Settings::default()), cx))))
                 .child(self.button("undo", Some(I::Undo2), say("Undo"), !self.before.is_empty())
@@ -5497,7 +5502,7 @@ impl View {
             .child(h_flex().pt(px(6.)).justify_between()
                 .child(h_flex().flex_wrap().gap(px(6.)).min_w_0().text_color(l.ink3).text_size(self.px(12.)).child(concat!("RustyTree ", env!("CARGO_PKG_VERSION")))
                     .when(!self.admin, |d| d.child("·").child(div().id("releases").cursor_pointer().text_color(l.accent).hover(|s| s.underline()).child(say("Releases page"))
-                        .tooltip(Self::tip(RELEASES)).on_click(cx.listener(|_, _, _, cx| cx.background_spawn(async { win::open_page(RELEASES) }).detach())))))
+                        .tooltip(Self::tip(crate::updates::PAGE)).on_click(cx.listener(|_, _, _, cx| cx.background_spawn(async { win::open_page(crate::updates::PAGE) }).detach())))))
                 .child(self.button("news", Some(I::Sparkles), say("What's new"), true).on_click(cx.listener(|v, _, _, cx| v.show_news(cx)))));
         // (the bar says that there is more below)
         self.panel().id("options").relative().w(self.px(420.)).max_h(relative(0.94))
@@ -5980,6 +5985,7 @@ impl Render for View {
             self.over = None;
         }
         self.ask_later();
+        self.count_newer(cx);
         // (the language can change)
         let name = say("Filter");
         if self.named != name {

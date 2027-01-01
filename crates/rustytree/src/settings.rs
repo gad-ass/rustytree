@@ -179,6 +179,9 @@ pub struct Settings {
     pub window: Option<[f32; 4]>,
     /// The question about the menu of folders was answered: it comes once.
     pub menu_asked: bool,
+    /// Whether to look for newer versions: `None` until somebody said so, and then nothing is asked.
+    #[serde(deserialize_with = "known")]
+    pub updates: Option<bool>,
     /// The version that was started last.
     pub version: String,
     /// When this was chosen, in milliseconds since 1970: a slow write must not put it over something newer.
@@ -231,6 +234,7 @@ impl Default for Settings {
             recent: Vec::new(),
             window: None,
             menu_asked: false,
+            updates: None,
             version: String::new(),
             at: 0,
         }
@@ -327,9 +331,9 @@ impl Settings {
     }
 
     /// The choices of `other`. What is no choice stays: the folders scanned before, the window's place and how it is divided, and
-    /// that the first question was answered.
+    /// what the first questions were answered.
     pub fn choose_as(&mut self, other: Settings) {
-        *self = Settings { recent: std::mem::take(&mut self.recent), split: self.split, list_part: self.list_part, map_part: self.map_part, window: self.window, menu_asked: self.menu_asked, version: std::mem::take(&mut self.version), ..other };
+        *self = Settings { recent: std::mem::take(&mut self.recent), split: self.split, list_part: self.list_part, map_part: self.map_part, window: self.window, menu_asked: self.menu_asked, updates: self.updates, version: std::mem::take(&mut self.version), ..other };
     }
 
     pub fn remember(&mut self, p: &std::path::Path) {
@@ -385,13 +389,13 @@ mod tests {
         s.choose_as(Settings::default());
         assert_eq!(s, Settings::default());
         // (moved and scanned meanwhile)
-        (s.split, s.list_part, s.map_part, s.window, s.menu_asked) = (0.3, 0.4, 0.6, Some([1., 2., 3., 4.]), true);
+        (s.split, s.list_part, s.map_part, s.window, s.menu_asked, s.updates) = (0.3, 0.4, 0.6, Some([1., 2., 3., 4.]), true, Some(false));
         s.remember(std::path::Path::new("C:\\x"));
         let now = s.clone();
         s.choose_as(mine.clone());
-        assert_eq!(s, Settings { split: 0.3, list_part: 0.4, map_part: 0.6, window: now.window, recent: now.recent, menu_asked: true, ..mine });
+        assert_eq!(s, Settings { split: 0.3, list_part: 0.4, map_part: 0.6, window: now.window, recent: now.recent, menu_asked: true, updates: Some(false), ..mine });
         s.choose_as(Settings::default());
-        assert!(s.menu_asked);
+        assert!(s.menu_asked && s.updates == Some(false));
     }
 
     #[test]
@@ -428,6 +432,8 @@ mod tests {
         let parts = |t: &str| Settings::parse(t).map(|s| (s.list_part, s.map_part)).unwrap();
         assert_eq!((parts("{}"), parts(r#"{"list_part":-1.0,"map_part":7.0}"#), parts(r#"{"list_part":0.3,"map_part":0.5}"#)), ((0., 0.), (0., 0.9), (0.3, 0.5)));
         assert!(s.tree_right && s.split == 0.9 && s.depth == 1 && s.sort == Column::Size && s.mark);
+        // (no answer, in a file from before or an odd one, is none: nobody is asked then)
+        assert_eq!([r#"{"menu_asked":true}"#, r#"{"updates":"yes"}"#, r#"{"updates":null}"#, r#"{"updates":true}"#].map(|t| Settings::parse(t).unwrap().updates), [None, None, None, Some(true)]);
         assert!(Settings::parse("{").is_none());
         let mut s = Settings::default();
         (0..9).for_each(|i| s.remember(&PathBuf::from(format!("C:\\{}", i % 8))));

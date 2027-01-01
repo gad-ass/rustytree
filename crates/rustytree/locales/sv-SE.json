@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "Flyttat till Papperskorgen: {items}",
  "“{name}” is in the Recycle Bin": "Flyttat till Papperskorgen: ”{name}”",
  "{n} older versions": "Äldre versioner: {n}",
- "{n} duplicates": "Dubletter: {n}"
+ "{n} duplicates": "Dubletter: {n}",
+ "No": "Nej",
+ "Should RustyTree check for new versions?": "Ska RustyTree leta efter nya versioner?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "En gång om dagen frågar det github.com efter numret på den senaste versionen. Inget om dig skickas, och inget hämtas förrän du ber om det.",
+ "RustyTree {version} is available": "RustyTree {version} är tillgängligt",
+ "New versions": "Nya versioner",
+ "Tell me when there is a newer version": "Säg till när det finns en nyare version"
 }

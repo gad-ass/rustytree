@@ -18,7 +18,8 @@
 - Emptying the Recycle Bin. It was tried with a pretended bin only; reading what the real one holds was not tried on its own.
 - Going from the window with administrator rights to a normal one ("Normal window"). How it looks was seen, the step itself was not.
 - The remembered scans of a whole real drive: they were tried with a demo folder, and with damaged files.
-- The translations: 229 of the 339 texts were translated by machine, and no speaker has read them.
+- The question for a newer version behind a proxy, and over several days: the day was tried with a clock of our own.
+- The translations: 235 of the 345 texts were translated by machine, and no speaker has read them.
 - Most of the 49 languages on the screen: seen were English, Polish, German, Finnish and Arabic.
 
 **Good to know:** RustyTree puts back only what it moved to the Recycle Bin itself. Everything else is put back in Windows, from the bin itself: "Open" in RustyTree's list of the bin leads there.

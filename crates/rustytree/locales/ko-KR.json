@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "휴지통으로 이동함: {items}",
  "“{name}” is in the Recycle Bin": "휴지통으로 이동함: “{name}”",
  "{n} older versions": "이전 버전: {n}",
- "{n} duplicates": "중복 항목: {n}"
+ "{n} duplicates": "중복 항목: {n}",
+ "No": "아니요",
+ "Should RustyTree check for new versions?": "RustyTree가 새 버전을 확인할까요?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "하루에 한 번 github.com에 최신 버전 번호를 물어봅니다. 사용자에 관한 정보는 보내지 않으며, 요청하기 전에는 아무것도 다운로드하지 않습니다.",
+ "RustyTree {version} is available": "RustyTree {version}을(를) 사용할 수 있습니다",
+ "New versions": "새 버전",
+ "Tell me when there is a newer version": "새 버전이 있으면 알려 주기"
 }

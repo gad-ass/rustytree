@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "ย้ายไปยังถังรีไซเคิลแล้ว: {items}",
  "“{name}” is in the Recycle Bin": "ย้ายไปยังถังรีไซเคิลแล้ว: “{name}”",
  "{n} older versions": "เวอร์ชันเก่า: {n}",
- "{n} duplicates": "ไฟล์ซ้ำ: {n}"
+ "{n} duplicates": "ไฟล์ซ้ำ: {n}",
+ "No": "ไม่",
+ "Should RustyTree check for new versions?": "ให้ RustyTree ตรวจหาเวอร์ชันใหม่หรือไม่",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "วันละครั้ง โปรแกรมจะถาม github.com ว่าเวอร์ชันล่าสุดคือหมายเลขใด ไม่มีการส่งข้อมูลใดๆ เกี่ยวกับคุณ และไม่มีการดาวน์โหลดจนกว่าคุณจะสั่ง",
+ "RustyTree {version} is available": "มี RustyTree {version} แล้ว",
+ "New versions": "เวอร์ชันใหม่",
+ "Tell me when there is a newer version": "แจ้งฉันเมื่อมีเวอร์ชันใหม่กว่า"
 }

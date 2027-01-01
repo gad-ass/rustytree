@@ -337,5 +337,11 @@
  "{items} in the Recycle Bin": "रीसायकल बिन में ले जाया गया: {items}",
  "“{name}” is in the Recycle Bin": "रीसायकल बिन में ले जाया गया: “{name}”",
  "{n} older versions": "पुराने संस्करण: {n}",
- "{n} duplicates": "डुप्लिकेट: {n}"
+ "{n} duplicates": "डुप्लिकेट: {n}",
+ "No": "नहीं",
+ "Should RustyTree check for new versions?": "क्या RustyTree नए संस्करण जाँचे?",
+ "Once a day it asks github.com for the number of the latest version. Nothing about you is sent, and nothing is downloaded until you ask for it.": "दिन में एक बार यह github.com से नवीनतम संस्करण की संख्या पूछता है. आपके बारे में कुछ नहीं भेजा जाता, और आपके कहने तक कुछ डाउनलोड नहीं होता.",
+ "RustyTree {version} is available": "RustyTree {version} उपलब्ध है",
+ "New versions": "नए संस्करण",
+ "Tell me when there is a newer version": "नया संस्करण आने पर मुझे बताएँ"
 }
