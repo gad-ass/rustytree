@@ -2,9 +2,9 @@
 
 RustyTree shows what takes up the space on a Windows drive or in a folder: the folder tree on one side, a map on the other. A bigger file is a bigger tile.
 
-![A folder is chosen on the first screen and its map appears, the largest folder is opened and left again, and the colours change from size to file type](docs/pictures/main.gif)
+![A folder is chosen on the first screen and its map appears, a large folder is opened and left again, and the colours change from size to age and to folders where nothing changed for half a year](docs/pictures/main.gif)
 
-*The pictures show demo files and drives; their names and sizes are made up.*
+*The pictures show demo files and drives; their names and sizes are made up. The Recycle Bin in them is a pretended one: no file went to the real bin.*
 
 It is free and open source, and runs on its own or as an add-on of the file manager [rustyfiles](https://github.com/gelenmedya/rustyfiles).
 
@@ -30,13 +30,13 @@ In rustyfiles: Settings → Add-ons → RustyTree → Install.
 
 **Preview.** Point at a file and press Space. Hold Space and move the pointer to look through several. The preview stays while you move to it, so you can reach the timeline of a film.
 
-![Space is held and the pointer moves down a list of pictures and a film: the preview follows it](docs/pictures/preview.gif)
+![Space is held and the pointer moves over pictures and a film on the map: the preview follows it, then stays while the pointer goes to the timeline and drags along it](docs/pictures/preview.gif)
 
 **Clean up.** It lists older versions (`cut_v1`, `cut_v2`, `cut_v3`) and files with the same content. The map shows older versions that could go in orange. Of the copies, the one that stays is blue and the spare ones are red.
 
 You can search the list and mark only what was found. "Never mark in ..." in the right-click menu keeps the mark buttons away from a folder. Nothing is marked until you mark it. RustyTree cannot know whether a project still uses an older file, so check before you delete.
 
-![Seven versions of one file in the list; the map shows where they are, and the tree is open at the chosen one](docs/pictures/older-versions.png)
+![Older versions are orange on the map, then spare copies red. "beach" is typed in the search, what was found is marked and moved to a pretended Recycle Bin. Another folder is scanned meanwhile, and "Show" leads back to the list](docs/pictures/clean-up.gif)
 
 Everything else, with the search rules and the settings: [RustyTree in detail](docs/details.md).
 

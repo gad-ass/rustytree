@@ -10,7 +10,7 @@
 - Moving a long list to the real Recycle Bin. We started with 50 small files and stopped after 10: all 10 came back unchanged. The author has also moved older versions there. How long hundreds or thousands of files take in the real bin is not known.
 - Moving a whole set of numbered files to the real Recycle Bin. The question before it was seen, and its parts were tested with a pretended move.
 - Several lists in the queue, and "Finish in background", with the real Recycle Bin. They were tried with a pretended move only.
-- The preview with an installed rustyfiles, and with a file that really is only in the cloud. It was tried with a copy of rustyfiles 1.3.5 and with a file only marked as one in the cloud; on a real desktop only what the film in the README shows: Space held over a few pictures and a film.
+- The preview with an installed rustyfiles, and with a file that really is only in the cloud. It was tried with a copy of rustyfiles 1.3.5 and with a file only marked as one in the cloud; on a real desktop only Space held over a few pictures and a film.
 - The way to the timeline of a film with a real mouse and keyboard, and with several screens. It was tried on a hidden desktop. In rustyfiles 1.3.4 a click in the preview closes it while Space is held; in 1.3.6-beta.3 it does not.
 - Downloading the preview on Windows on ARM, behind a proxy, and on a computer where no rustyfiles ever was: it was tried with the ones here hidden from it, into a folder for the trial.
 - Dragging with a real mouse to what is collected for the bin: it was tried on a hidden desktop with messages sent to the window, from the tree and the map, and the move after it was pretended.

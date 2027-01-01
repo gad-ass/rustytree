@@ -173,6 +173,8 @@ too. The newest comes first, and you choose whether the newest one, two or three
 The map beside the list shows only what could go, and in the frame of each folder how much that would free. "Age scale" beside it colours all
 versions: blue ones stay, and the older one of the others is, the redder. What to check first is violet and never red.
 
+![Seven versions of one file in the list, the older ones with an orange mark; the map shows where they are, and the tree is open at the newest one](pictures/older-versions.png)
+
 RustyTree does not know whether some project still uses an older file. That is for you to say.
 
 A group stands under "Check first", sorted by the reason, when something does not fit together:
