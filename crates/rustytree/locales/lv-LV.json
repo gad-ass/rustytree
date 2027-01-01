@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Ir atvērts cits RustyTree logs. Vispirms aizveriet to.",
  "Only a file named “{name}” is updated.": "Tiek atjaunināts tikai fails ar nosaukumu “{name}”.",
  "GitHub could not be reached. Try again later.": "Neizdevās sasniegt GitHub. Mēģiniet vēlāk.",
- "Downloading RustyTree {v}": "Lejupielādē RustyTree {v}"
+ "Downloading RustyTree {v}": "Lejupielādē RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Šai RustyTree versijai neizdevās atgūt savu nosaukumu. Tā joprojām ir šeit: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Pārdēvējiet to par “{name}”. Fails, kuram jau ir šāds nosaukums, ir jaunā versija, kas nedarbojās: aizstājiet to. Kamēr šis logs ir atvērts, RustyTree pats turpina mēģināt.",
+ "The new version did not show a window within a minute. This version stays open.": "Jaunā versija minūtes laikā neparādīja logu. Šī versija paliek atvērta."
 }

@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Είναι ανοιχτό ένα άλλο παράθυρο του RustyTree. Κλείστε το πρώτα.",
  "Only a file named “{name}” is updated.": "Ενημερώνεται μόνο αρχείο με όνομα «{name}».",
  "GitHub could not be reached. Try again later.": "Δεν ήταν δυνατή η σύνδεση με το GitHub. Δοκιμάστε ξανά αργότερα.",
- "Downloading RustyTree {v}": "Λήψη του RustyTree {v}"
+ "Downloading RustyTree {v}": "Λήψη του RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Αυτή η έκδοση του RustyTree δεν μπόρεσε να πάρει πίσω το όνομά της. Βρίσκεται ακόμη εδώ: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Μετονομάστε την σε «{name}». Ένα αρχείο που έχει ήδη αυτό το όνομα είναι η νέα έκδοση, που δεν λειτούργησε: αντικαταστήστε το. Όσο αυτό το παράθυρο είναι ανοιχτό, το RustyTree συνεχίζει να προσπαθεί μόνο του.",
+ "The new version did not show a window within a minute. This version stays open.": "Η νέα έκδοση δεν έδειξε παράθυρο μέσα σε ένα λεπτό. Αυτή η έκδοση μένει ανοιχτή."
 }

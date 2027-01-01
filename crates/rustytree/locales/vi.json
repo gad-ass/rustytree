@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Một cửa sổ RustyTree khác đang mở. Hãy đóng nó trước.",
  "Only a file named “{name}” is updated.": "Chỉ tệp có tên “{name}” được cập nhật.",
  "GitHub could not be reached. Try again later.": "Không thể kết nối tới GitHub. Hãy thử lại sau.",
- "Downloading RustyTree {v}": "Đang tải RustyTree {v}"
+ "Downloading RustyTree {v}": "Đang tải RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Phiên bản RustyTree này không lấy lại được tên của nó. Nó vẫn ở đây: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Hãy đổi tên nó thành “{name}”. Tệp đã có sẵn tên này là phiên bản mới, không hoạt động: hãy thay thế tệp đó. Khi cửa sổ này còn mở, RustyTree sẽ tự tiếp tục thử.",
+ "The new version did not show a window within a minute. This version stays open.": "Phiên bản mới không hiển thị cửa sổ trong vòng một phút. Phiên bản này vẫn mở."
 }

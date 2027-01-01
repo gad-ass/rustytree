@@ -38,7 +38,8 @@ pub const DELETING: bool = true;
 
 static BUSY: AtomicUsize = AtomicUsize::new(0);
 
-/// Held while something is on its way to the bin, or the settings are written: the program does not end in the middle of that.
+/// Held while something is on its way to the bin, the settings are written, or a newer version takes this one's place: the program does not
+/// end in the middle of that.
 pub struct Busy(());
 
 impl Busy {
@@ -61,6 +62,11 @@ pub fn end_after(time: std::time::Duration) {
         wait_until_done();
         std::process::exit(0);
     });
+}
+
+#[cfg(test)]
+pub fn is_busy() -> bool {
+    BUSY.load(SeqCst) > 0
 }
 
 /// Returns when nobody is [`Busy`] any more.

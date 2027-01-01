@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "另一个 RustyTree 窗口已打开。请先关闭它。",
  "Only a file named “{name}” is updated.": "只更新名为“{name}”的文件。",
  "GitHub could not be reached. Try again later.": "无法连接到 GitHub。请稍后再试。",
- "Downloading RustyTree {v}": "正在下载 RustyTree {v}"
+ "Downloading RustyTree {v}": "正在下载 RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "此版本的 RustyTree 未能恢复原来的名称。它仍在这里：{path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "请将它重命名为“{name}”。如果已有同名文件，那是未能运行的新版本：请替换它。只要此窗口开着，RustyTree 就会自动继续尝试。",
+ "The new version did not show a window within a minute. This version stays open.": "新版本在一分钟内没有显示窗口。此版本保持打开。"
 }

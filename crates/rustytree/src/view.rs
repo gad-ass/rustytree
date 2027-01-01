@@ -168,7 +168,7 @@ enum Over {
     /// It could not be fetched, because of the network or of GitHub: why, with a way to its page.
     NotFetched(&'static str),
     /// RustyTree itself could not be updated: why, with a way to its page.
-    NotUpdated(String),
+    NotUpdated(Vec<String>),
     /// What was collected for the bin, with a way to take it out again.
     Basket,
     /// It is being looked at whether the bin takes all of that, and then whether it goes.
@@ -5750,7 +5750,7 @@ impl View {
                 Card { text: vec![what, say("If you have rustyfiles, no download is needed: update it to version 1.3.3 or later, or start RustyTree from it.").into()], main: Some((say("Download"), false)), ..Card::new(Tone::Info, say("Preview (Space)"), say("Not now")) }
             }
             Over::NotFetched(why) => Card { text: vec![(*why).into()], main: Some((say("Releases page"), false)), ..Card::new(Tone::Warning, say("Preview (Space)"), "OK") },
-            Over::NotUpdated(why) => Card { text: vec![why.clone(), say("Nothing was changed. The new version is also on the releases page.").into()], main: Some((say("Releases page"), false)), ..Card::new(Tone::Warning, say("RustyTree could not be updated"), "OK") },
+            Over::NotUpdated(why) => Card { text: why.clone(), main: Some((say("Releases page"), false)), ..Card::new(Tone::Warning, say("RustyTree could not be updated"), "OK") },
             Over::Problem(p) => {
                 let text = if p.text.is_empty() { Vec::new() } else { vec![p.text.clone()] };
                 Card { text, list: (!p.rows.is_empty()).then(|| List::of(p.rows.clone())), ..Card::new(p.tone, p.title.clone(), "OK") }

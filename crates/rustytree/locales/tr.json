@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Başka bir RustyTree penceresi açık. Önce onu kapatın.",
  "Only a file named “{name}” is updated.": "Yalnızca “{name}” adlı dosya güncellenir.",
  "GitHub could not be reached. Try again later.": "GitHub'a ulaşılamadı. Daha sonra yeniden deneyin.",
- "Downloading RustyTree {v}": "RustyTree {v} indiriliyor"
+ "Downloading RustyTree {v}": "RustyTree {v} indiriliyor",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "RustyTree'nin bu sürümü adını geri alamadı. Hâlâ burada: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Adını “{name}” olarak değiştirin. Bu adı zaten taşıyan bir dosya varsa, o çalışmayan yeni sürümdür: onun yerine koyun. Bu pencere açık kaldığı sürece RustyTree kendisi denemeyi sürdürür.",
+ "The new version did not show a window within a minute. This version stays open.": "Yeni sürüm bir dakika içinde pencere göstermedi. Bu sürüm açık kalıyor."
 }

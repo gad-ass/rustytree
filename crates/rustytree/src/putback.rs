@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rustytree_scan::FileId;
 use serde::{Deserialize, Serialize};
-use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, GENERIC_READ};
+use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, ERROR_FILE_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, GENERIC_READ, HANDLE};
 use windows_sys::Win32::Storage::FileSystem::*;
 
 use crate::lang::say;
@@ -447,7 +447,7 @@ fn way_to(to: &Path, volume: u32) -> (Vec<PathBuf>, Result<(), Why>) {
 fn name_it(h: &Opened, b: &Binned, rename: bool) -> Result<PathBuf, Why> {
     let names = std::iter::once(b.from.clone()).chain((2..1000).filter(|_| rename).map(|n| numbered(&b.from, b.dir, n)));
     for to in names {
-        match give_name(h, &to) {
+        match give_name(h.handle(), &to, false) {
             Ok(()) => return Ok(to),
             Err(ERROR_ALREADY_EXISTS | ERROR_FILE_EXISTS) => {}
             Err(code) => return Err(Why::Failed(code)),
@@ -469,18 +469,20 @@ pub fn numbered(p: &Path, dir: bool, n: u32) -> PathBuf {
     p.with_file_name(out)
 }
 
-/// The open item gets this path, on the same drive, in one step; an error when anything is there.
-fn give_name(h: &Opened, to: &Path) -> Result<(), u32> {
+/// The open item gets this path, on the same drive, in one step; an error when anything is there. `over`: a file there is replaced. (Never
+/// for what comes back from the bin.)
+pub fn give_name(h: HANDLE, to: &Path, over: bool) -> Result<(), u32> {
     let name: Vec<u16> = literal(to).as_os_str().encode_wide().collect();
     let long = std::mem::offset_of!(FILE_RENAME_INFO, FileName) + (name.len() + 1) * 2;
     // (in eights, as the structure has to lie)
     let mut room = vec![0u64; long.max(size_of::<FILE_RENAME_INFO>()).div_ceil(8)];
     let i: *mut FILE_RENAME_INFO = room.as_mut_ptr().cast();
-    // SAFETY: the structure and the name behind it lie in `room`, which is all zeros: so nothing is replaced, and the name ends with one
+    // SAFETY: the structure and the name behind it lie in `room`, which is all zeros: so the name ends with one
     let ok = unsafe {
+        (*i).Anonymous.ReplaceIfExists = over;
         (*i).FileNameLength = name.len() as u32 * 2;
         std::ptr::copy_nonoverlapping(name.as_ptr(), (&raw mut (*i).FileName).cast(), name.len());
-        SetFileInformationByHandle(h.handle(), FileRenameInfo, i.cast(), long as u32)
+        SetFileInformationByHandle(h, FileRenameInfo, i.cast(), long as u32)
     };
     if ok != 0 { Ok(()) } else { Err(io::Error::last_os_error().raw_os_error().unwrap_or(ERROR_ACCESS_DENIED as i32) as u32) }
 }

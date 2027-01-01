@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Este deschisă altă fereastră RustyTree. Închide-o mai întâi.",
  "Only a file named “{name}” is updated.": "Se actualizează numai un fișier cu numele „{name}”.",
  "GitHub could not be reached. Try again later.": "GitHub nu a putut fi contactat. Încearcă din nou mai târziu.",
- "Downloading RustyTree {v}": "Se descarcă RustyTree {v}"
+ "Downloading RustyTree {v}": "Se descarcă RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Această versiune RustyTree nu și-a putut recăpăta numele. Este încă aici: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Redenumiți-o în „{name}”. Un fișier care are deja acest nume este versiunea nouă, care nu a funcționat: înlocuiți-l. Cât timp această fereastră este deschisă, RustyTree continuă să încerce singur.",
+ "The new version did not show a window within a minute. This version stays open.": "Versiunea nouă nu a afișat nicio fereastră într-un minut. Această versiune rămâne deschisă."
 }

@@ -319,6 +319,17 @@ impl Process {
     }
 }
 
+/// The file a process was started from, also when it was started through a link to it.
+pub fn file_of(id: u32) -> Option<PathBuf> {
+    Process::open(id)?.path()
+}
+
+/// That of this program, as it was called at the first question: an update gives it another name. (`current_exe` would name the link.)
+pub fn own_file() -> io::Result<PathBuf> {
+    static IT: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    IT.get_or_init(|| file_of(std::process::id())).clone().ok_or_else(|| io::ErrorKind::NotFound.into())
+}
+
 /// Whether another process runs that very program.
 pub fn others_of(exe: &Path) -> bool {
     let me = std::process::id();
@@ -495,7 +506,7 @@ fn own_path() -> io::Result<PathBuf> {
 
 /// Whether this program is an add-on of a rustyfiles, which looks after its versions: installed there, or started from its add-ons' folder.
 pub fn is_addon() -> bool {
-    std::env::current_exe().map_or(true, |me| lies_in_addons(&me, Path::exists))
+    std::env::current_exe().map_or(true, |me| lies_in_addons(&me, Path::exists)) || own_file().is_ok_and(|me| lies_in_addons(&me, Path::exists))
 }
 
 fn lies_in_addons(me: &Path, there: impl Fn(&Path) -> bool) -> bool {

@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "May isa pang bukas na window ng RustyTree. Isara muna iyon.",
  "Only a file named “{name}” is updated.": "File na may pangalang “{name}” lang ang ina-update.",
  "GitHub could not be reached. Try again later.": "Hindi maabot ang GitHub. Subukan ulit mamaya.",
- "Downloading RustyTree {v}": "Dina-download ang RustyTree {v}"
+ "Downloading RustyTree {v}": "Dina-download ang RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Hindi nabawi ng bersyong ito ng RustyTree ang pangalan nito. Narito pa rin ito: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Palitan ang pangalan nito ng “{name}”. Ang file na may ganitong pangalan na ay ang bagong bersyon, na hindi gumana: palitan ito. Habang bukas ang window na ito, patuloy na sumusubok ang RustyTree.",
+ "The new version did not show a window within a minute. This version stays open.": "Hindi nagpakita ng window ang bagong bersyon sa loob ng isang minuto. Mananatiling bukas ang bersyong ito."
 }

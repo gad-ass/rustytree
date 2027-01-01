@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Բաց է RustyTree-ի մեկ այլ պատուհան։ Նախ փակեք այն։",
  "Only a file named “{name}” is updated.": "Թարմացվում է միայն «{name}» անունով ֆայլը։",
  "GitHub could not be reached. Try again later.": "GitHub-ի հետ կապ չկա։ Փորձեք ավելի ուշ։",
- "Downloading RustyTree {v}": "RustyTree {v}-ը ներբեռնվում է"
+ "Downloading RustyTree {v}": "RustyTree {v}-ը ներբեռնվում է",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "RustyTree-ի այս տարբերակը չկարողացավ հետ ստանալ իր անունը։ Այն դեռ այստեղ է՝ {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Վերանվանեք այն «{name}»։ Այդ անունն արդեն ունեցող ֆայլը նոր տարբերակն է, որը չաշխատեց. փոխարինեք այն։ Քանի դեռ այս պատուհանը բաց է, RustyTree-ն ինքն է շարունակում փորձել։",
+ "The new version did not show a window within a minute. This version stays open.": "Նոր տարբերակը մեկ րոպեի ընթացքում պատուհան չցուցադրեց։ Այս տարբերակը մնում է բաց։"
 }

@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "’n Ander venster van RustyTree is oop. Maak dit eers toe.",
  "Only a file named “{name}” is updated.": "Slegs ’n lêer met die naam “{name}” word bygewerk.",
  "GitHub could not be reached. Try again later.": "GitHub kon nie bereik word nie. Probeer later weer.",
- "Downloading RustyTree {v}": "RustyTree {v} word afgelaai"
+ "Downloading RustyTree {v}": "RustyTree {v} word afgelaai",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Hierdie weergawe van RustyTree kon nie sy naam terugkry nie. Dit is nog hier: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Hernoem dit na “{name}”. ’n Lêer wat reeds dié naam het, is die nuwe weergawe, wat nie gewerk het nie: vervang dit. Solank hierdie venster oop is, hou RustyTree self aan probeer.",
+ "The new version did not show a window within a minute. This version stays open.": "Die nuwe weergawe het binne ’n minuut geen venster gewys nie. Hierdie weergawe bly oop."
 }

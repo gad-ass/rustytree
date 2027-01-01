@@ -22,6 +22,8 @@ pub(super) struct Newer {
     waits: bool,
     /// It takes this one's place now: too late for a Stop.
     changing: bool,
+    /// This program does not have its own name just now.
+    aside: bool,
 }
 
 impl View {
@@ -91,7 +93,7 @@ impl View {
 
     /// "Update" was pressed: fetches the newer version, puts it in this one's place, starts it and ends.
     fn update_now(&mut self, cx: &mut Context<Self>) {
-        let Some(n) = self.newer.found.filter(|_| self.newer.own && self.newer.getting.is_none() && self.why_not_back().is_none()) else { return };
+        let Some(n) = self.newer.found.filter(|_| self.newer.own && !self.newer.aside && self.newer.getting.is_none() && self.why_not_back().is_none()) else { return };
         let f = Arc::new(Fetch::default());
         self.newer.getting = Some(f.clone());
         cx.spawn(async move |this, cx| {
@@ -127,13 +129,33 @@ impl View {
                 let _ = cx.update(|cx| cx.quit());
                 return;
             }
+            let aside = if let Err(Why::Aside(a)) = &r { Some(a.clone()) } else { None };
             let _ = this.update(cx, |v, cx| {
-                (v.newer.getting, v.newer.waits, v.newer.changing) = (None, false, false);
+                (v.newer.getting, v.newer.waits, v.newer.changing, v.newer.aside) = (None, false, false, aside.is_some());
                 if let Err(why) = r && why != Why::Fetch(Bad::Stopped) {
                     v.over = Some(Over::NotUpdated(words(why)));
                 }
                 cx.notify();
             });
+            let Some(aside) = aside else { return };
+            // (what was in the way is often gone a little later, and a memory stick can be put in again)
+            loop {
+                cx.background_executor().timer(Duration::from_secs(3)).await;
+                let a = aside.clone();
+                let back = cx.background_spawn(async move { a.again() }).await;
+                let goes_on = this.update(cx, |v, cx| {
+                    let Some(back) = back else { return true };
+                    v.newer.aside = false;
+                    if back && matches!(v.over, Some(Over::NotUpdated(_))) {
+                        v.over = Some(Over::NotUpdated(vec![unchanged()]));
+                    }
+                    cx.notify();
+                    false
+                });
+                if !goes_on.unwrap_or(false) {
+                    return;
+                }
+            }
         }).detach();
         cx.spawn(async move |this, cx| {
             while this.update(cx, |v, cx| {
@@ -179,7 +201,7 @@ impl View {
     /// In the last line, as long as there is a newer one.
     pub(super) fn newer_note(&self, cx: &Context<Self>) -> Option<Div> {
         let l = &self.look;
-        let n = self.newer.found.filter(|_| self.settings.updates == Some(true))?;
+        let n = self.newer.found.filter(|_| self.settings.updates == Some(true) && !self.newer.aside)?;
         let row = h_flex().flex_shrink_0().gap(px(8.));
         let small = |id, name: &'static str| self.reach(h_flex().id(id)).h(self.px(22.)).px(px(8.)).rounded(px(5.)).border_1().border_color(l.border).bg(l.card).text_color(l.ink).child(name);
         if let Some(f) = &self.newer.getting {
@@ -217,14 +239,24 @@ impl View {
     }
 }
 
-/// Why there was no update.
-fn words(why: Why) -> String {
-    match why {
+fn unchanged() -> String {
+    say("Nothing was changed. The new version is also on the releases page.").into()
+}
+
+/// Why there was no update, and what is there now.
+fn words(why: Why) -> Vec<String> {
+    let why = match why {
+        Why::Aside(a) => return vec![
+            say("This version of RustyTree could not get its name back. It is still there: {path}").replace("{path}", &a.path().to_string_lossy()),
+            say("Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.").replace("{name}", swap::EXE),
+        ],
+        Why::NoWindow => say("The new version did not show a window within a minute. This version stays open.").into(),
         Why::Named => say("Only a file named “{name}” is updated.").replace("{name}", swap::EXE),
         Why::Others => say("Another window of RustyTree is open. Close it first.").into(),
         Why::NoRight => say("Access denied").into(),
         Why::Fetch(Bad::NoServer | Bad::Refused | Bad::Stopped) => say("GitHub could not be reached. Try again later.").into(),
         Why::Fetch(Bad::Damaged(what)) => say("The archive is damaged or only partly downloaded; try downloading it again. (Detail: {what})").replace("{what}", &what),
         Why::Fetch(Bad::Other(e)) => e,
-    }
+    };
+    vec![why, unchanged()]
 }

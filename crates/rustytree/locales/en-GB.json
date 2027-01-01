@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Another window of RustyTree is open. Close it first.",
  "Only a file named “{name}” is updated.": "Only a file named “{name}” is updated.",
  "GitHub could not be reached. Try again later.": "GitHub could not be reached. Try again later.",
- "Downloading RustyTree {v}": "Downloading RustyTree {v}"
+ "Downloading RustyTree {v}": "Downloading RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "This version of RustyTree could not get its name back. It is still there: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.",
+ "The new version did not show a window within a minute. This version stays open.": "The new version did not show a window within a minute. This version stays open."
 }

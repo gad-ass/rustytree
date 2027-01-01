@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Atidarytas kitas „RustyTree“ langas. Pirmiausia jį uždarykite.",
  "Only a file named “{name}” is updated.": "Atnaujinamas tik failas pavadinimu „{name}“.",
  "GitHub could not be reached. Try again later.": "Nepavyko pasiekti „GitHub“. Bandykite vėliau.",
- "Downloading RustyTree {v}": "Atsisiunčiama RustyTree {v}"
+ "Downloading RustyTree {v}": "Atsisiunčiama RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Šiai RustyTree versijai nepavyko atgauti savo pavadinimo. Ji vis dar čia: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Pervadinkite ją į „{name}“. Failas, kuris jau turi šį pavadinimą, yra nauja versija, kuri neveikė: pakeiskite jį. Kol šis langas atidarytas, RustyTree pats bando toliau.",
+ "The new version did not show a window within a minute. This version stays open.": "Nauja versija per minutę neparodė lango. Ši versija lieka atidaryta."
 }

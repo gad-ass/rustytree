@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "RustyTree の別のウィンドウが開いています。先に閉じてください。",
  "Only a file named “{name}” is updated.": "更新されるのは「{name}」という名前のファイルだけです。",
  "GitHub could not be reached. Try again later.": "GitHub に接続できませんでした。後でもう一度お試しください。",
- "Downloading RustyTree {v}": "RustyTree {v} をダウンロード中"
+ "Downloading RustyTree {v}": "RustyTree {v} をダウンロード中",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "このバージョンの RustyTree は元の名前に戻せませんでした。まだここにあります: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "名前を「{name}」に変更してください。すでにその名前のファイルがある場合、それは動作しなかった新しいバージョンなので、置き換えてください。このウィンドウが開いている間、RustyTree は自動で再試行を続けます。",
+ "The new version did not show a window within a minute. This version stays open.": "新しいバージョンは 1 分以内にウィンドウを表示しませんでした。このバージョンは開いたままです。"
 }

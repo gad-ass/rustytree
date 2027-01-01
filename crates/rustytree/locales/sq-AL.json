@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Është hapur një dritare tjetër e RustyTree. Mbylle atë më parë.",
  "Only a file named “{name}” is updated.": "Përditësohet vetëm një skedar me emrin “{name}”.",
  "GitHub could not be reached. Try again later.": "GitHub nuk mund të arrihej. Provo përsëri më vonë.",
- "Downloading RustyTree {v}": "Po shkarkohet RustyTree {v}"
+ "Downloading RustyTree {v}": "Po shkarkohet RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Ky version i RustyTree nuk mundi ta rimarrë emrin e vet. Ai është ende këtu: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Riemërtojeni në “{name}”. Një skedar që e ka tashmë këtë emër është versioni i ri, i cili nuk funksionoi: zëvendësojeni. Sa kohë që kjo dritare është e hapur, RustyTree vazhdon të provojë vetë.",
+ "The new version did not show a window within a minute. This version stays open.": "Versioni i ri nuk shfaqi dritare brenda një minute. Ky version mbetet i hapur."
 }

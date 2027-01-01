@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "پنجرهٔ دیگری از RustyTree باز است. نخست آن را ببندید.",
  "Only a file named “{name}” is updated.": "تنها فایلی با نام «{name}» به‌روزرسانی می‌شود.",
  "GitHub could not be reached. Try again later.": "دسترسی به GitHub ممکن نشد. بعداً دوباره تلاش کنید.",
- "Downloading RustyTree {v}": "در حال دانلود RustyTree {v}"
+ "Downloading RustyTree {v}": "در حال دانلود RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "این نسخهٔ RustyTree نتوانست نام خود را پس بگیرد. هنوز اینجاست: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "نام آن را به «{name}» تغییر دهید. فایلی که از قبل این نام را دارد نسخهٔ جدیدی است که کار نکرد: آن را جایگزین کنید. تا وقتی این پنجره باز است، RustyTree خودش به تلاش ادامه می‌دهد.",
+ "The new version did not show a window within a minute. This version stays open.": "نسخهٔ جدید در یک دقیقه پنجره‌ای نشان نداد. این نسخه باز می‌ماند."
 }

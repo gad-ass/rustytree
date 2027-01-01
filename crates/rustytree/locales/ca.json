@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Hi ha una altra finestra de RustyTree oberta. Tanca-la primer.",
  "Only a file named “{name}” is updated.": "Només s'actualitza un fitxer anomenat «{name}».",
  "GitHub could not be reached. Try again later.": "No s'ha pogut contactar amb GitHub. Torna-ho a provar més tard.",
- "Downloading RustyTree {v}": "S'està baixant RustyTree {v}"
+ "Downloading RustyTree {v}": "S'està baixant RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Aquesta versió de RustyTree no ha pogut recuperar el seu nom. Encara és aquí: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Canvieu-li el nom a «{name}». Un fitxer que ja tingui aquest nom és la versió nova, que no ha funcionat: substituïu-lo. Mentre aquesta finestra sigui oberta, RustyTree ho continua provant tot sol.",
+ "The new version did not show a window within a minute. This version stays open.": "La versió nova no ha mostrat cap finestra en un minut. Aquesta versió continua oberta."
 }

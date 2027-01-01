@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Отворен је други прозор програма RustyTree. Прво га затворите.",
  "Only a file named “{name}” is updated.": "Ажурира се само датотека под називом „{name}“.",
  "GitHub could not be reached. Try again later.": "GitHub није доступан. Покушајте поново касније.",
- "Downloading RustyTree {v}": "Преузимање RustyTree {v}"
+ "Downloading RustyTree {v}": "Преузимање RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Ова верзија програма RustyTree није успела да врати своје име. Још је овде: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Преименујте је у „{name}“. Датотека која већ има то име је нова верзија, која није радила: замените је. Док је овај прозор отворен, RustyTree сам покушава даље.",
+ "The new version did not show a window within a minute. This version stays open.": "Нова верзија није приказала прозор у року од једног минута. Ова верзија остаје отворена."
 }

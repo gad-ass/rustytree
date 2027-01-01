@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "RustyTree இன் மற்றொரு சாளரம் திறந்துள்ளது. முதலில் அதை மூடவும்.",
  "Only a file named “{name}” is updated.": "“{name}” என்ற பெயருள்ள கோப்பு மட்டுமே புதுப்பிக்கப்படும்.",
  "GitHub could not be reached. Try again later.": "GitHub ஐ அணுக முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.",
- "Downloading RustyTree {v}": "RustyTree {v} பதிவிறக்கப்படுகிறது"
+ "Downloading RustyTree {v}": "RustyTree {v} பதிவிறக்கப்படுகிறது",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "RustyTree-இன் இந்தப் பதிப்பால் தன் பெயரைத் திரும்பப் பெற முடியவில்லை. அது இன்னும் இங்கே உள்ளது: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "அதன் பெயரை “{name}” என மாற்றவும். ஏற்கனவே இந்தப் பெயர் உள்ள கோப்பு, இயங்காத புதிய பதிப்பு: அதை மாற்றவும். இந்தச் சாளரம் திறந்திருக்கும் வரை RustyTree தானாகவே தொடர்ந்து முயலும்.",
+ "The new version did not show a window within a minute. This version stays open.": "புதிய பதிப்பு ஒரு நிமிடத்திற்குள் சாளரத்தைக் காட்டவில்லை. இந்தப் பதிப்பு திறந்தே இருக்கும்."
 }

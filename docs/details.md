@@ -355,9 +355,17 @@ and can stop it. While something goes to the Recycle Bin or comes back from ther
   `gad-ass/rustytree`, and only GitHub's own servers are followed from there.
 - Before anything is replaced, the size and the SHA-256 have to be those GitHub names for the file, and the program in it has to be for your processor and
   have just the version that was announced, newer than yours. Out of the zip only `rustytree.exe` is taken.
-- The new program is written beside the old one as `rustytree.exe.new`, then takes its name, and the old one is `rustytree.exe.old` until the new one has
-  shown its window. If anything fails, the old one stays or comes back. On an ordinary Windows drive there is no moment without a `rustytree.exe`. On a
-  memory stick there is a very short one: should the power fail just then, rename `rustytree.exe.old` back.
+- The new program is written beside the old one as `rustytree.exe.new`. Then RustyTree lets go of it for a moment, because Windows tells the version only
+  then, takes hold of it and compares its SHA-256 with that of what was in the zip. From there until it was started no other program can write to it,
+  rename it or take it away, also while the update waits for the Recycle Bin.
+- It takes the name of the old one, which is `rustytree.exe.old` until the new one has shown its window. If anything fails, the old one stays or comes back.
+  On an ordinary Windows drive there is no moment without a `rustytree.exe`. On a memory stick there is a very short one: should the power fail just then,
+  rename `rustytree.exe.old` back. Closing the window meanwhile does not stop it halfway: the program ends when it is done.
+- Should the old one not get its name back, because another program holds the file or the memory stick was pulled out, the message says where it is and what
+  to rename. RustyTree tries it again every three seconds as long as its window is open.
+- A new version that shows no window within a minute does not count as a good one: the old one takes its name back and stays open. The new one is not ended,
+  because it may be about to show its window; then there are two, and either can be closed. Its file, `rustytree.exe.new`, goes at a later start.
+- Started through a link to the file, RustyTree updates the file itself, and the link stays as it is.
 - It does not update, and says why, when another window of the same RustyTree is open, when the folder cannot be written to (it never asks for administrator
   rights), and when the program has another name than `rustytree.exe`. Then take the new zip from the releases page.
 

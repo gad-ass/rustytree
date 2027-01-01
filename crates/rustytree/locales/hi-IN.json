@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "RustyTree की दूसरी विंडो खुली है. पहले उसे बंद करें.",
  "Only a file named “{name}” is updated.": "केवल “{name}” नाम की फ़ाइल अपडेट होती है.",
  "GitHub could not be reached. Try again later.": "GitHub तक नहीं पहुँचा जा सका. बाद में फिर कोशिश करें.",
- "Downloading RustyTree {v}": "RustyTree {v} डाउनलोड हो रहा है"
+ "Downloading RustyTree {v}": "RustyTree {v} डाउनलोड हो रहा है",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "RustyTree का यह संस्करण अपना नाम वापस नहीं पा सका. यह अब भी यहाँ है: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "इसका नाम बदलकर “{name}” करें. जिस फ़ाइल का यह नाम पहले से है, वह नया संस्करण है जो नहीं चला: उसे बदल दें. जब तक यह विंडो खुली है, RustyTree खुद कोशिश करता रहेगा.",
+ "The new version did not show a window within a minute. This version stays open.": "नए संस्करण ने एक मिनट में कोई विंडो नहीं दिखाई. यह संस्करण खुला रहेगा."
 }

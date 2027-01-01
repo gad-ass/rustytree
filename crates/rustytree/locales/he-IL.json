@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "חלון אחר של RustyTree פתוח. סגור אותו קודם.",
  "Only a file named “{name}” is updated.": "רק קובץ בשם ”{name}“ מתעדכן.",
  "GitHub could not be reached. Try again later.": "לא ניתן היה להתחבר אל GitHub. נסה שוב מאוחר יותר.",
- "Downloading RustyTree {v}": "מוריד את RustyTree {v}"
+ "Downloading RustyTree {v}": "מוריד את RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "הגרסה הזו של RustyTree לא הצליחה לקבל את שמה בחזרה. היא עדיין כאן: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "שנו את שמה ל-„{name}”. קובץ שכבר נושא את השם הזה הוא הגרסה החדשה, שלא עבדה: החליפו אותו. כל עוד החלון הזה פתוח, RustyTree ממשיך לנסות בעצמו.",
+ "The new version did not show a window within a minute. This version stays open.": "הגרסה החדשה לא הציגה חלון בתוך דקה. הגרסה הזו נשארת פתוחה."
 }

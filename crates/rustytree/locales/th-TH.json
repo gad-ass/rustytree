@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "มีหน้าต่าง RustyTree อื่นเปิดอยู่ โปรดปิดก่อน",
  "Only a file named “{name}” is updated.": "อัปเดตเฉพาะไฟล์ที่ชื่อ “{name}” เท่านั้น",
  "GitHub could not be reached. Try again later.": "ติดต่อ GitHub ไม่ได้ ลองอีกครั้งภายหลัง",
- "Downloading RustyTree {v}": "กำลังดาวน์โหลด RustyTree {v}"
+ "Downloading RustyTree {v}": "กำลังดาวน์โหลด RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "RustyTree เวอร์ชันนี้ไม่สามารถใช้ชื่อเดิมได้อีก แต่ยังอยู่ที่นี่: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "เปลี่ยนชื่อเป็น “{name}” ไฟล์ที่มีชื่อนี้อยู่แล้วคือเวอร์ชันใหม่ซึ่งใช้งานไม่ได้ ให้แทนที่ไฟล์นั้น ตราบใดที่หน้าต่างนี้เปิดอยู่ RustyTree จะลองต่อไปเอง",
+ "The new version did not show a window within a minute. This version stays open.": "เวอร์ชันใหม่ไม่ได้แสดงหน้าต่างภายในหนึ่งนาที เวอร์ชันนี้จะเปิดอยู่ต่อไป"
 }

@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Nyitva van egy másik RustyTree-ablak. Először azt zárja be.",
  "Only a file named “{name}” is updated.": "Csak a „{name}” nevű fájl frissül.",
  "GitHub could not be reached. Try again later.": "A GitHub nem érhető el. Próbálja újra később.",
- "Downloading RustyTree {v}": "A RustyTree {v} letöltése folyamatban"
+ "Downloading RustyTree {v}": "A RustyTree {v} letöltése folyamatban",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "A RustyTree ezen verziója nem tudta visszakapni a nevét. Még mindig itt van: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Nevezze át erre: „{name}”. Az a fájl, amelynek már ez a neve, az új verzió, amely nem működött: cserélje le. Amíg ez az ablak nyitva van, a RustyTree magától tovább próbálkozik.",
+ "The new version did not show a window within a minute. This version stays open.": "Az új verzió egy percen belül nem jelenített meg ablakot. Ez a verzió nyitva marad."
 }

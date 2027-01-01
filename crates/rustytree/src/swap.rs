@@ -7,24 +7,30 @@
 //! with just the version that was announced, newer than this one.
 //!
 //! WHAT IS WRITTEN: beside the program `rustytree.exe.new`, and `rustytree.exe.old` until the new one has shown its window. Both are written
-//! down before (`updates`), and no other file is ever taken away. What fails on the way leaves the old program where it was.
+//! down before (`updates`), and no other file is ever taken away. What fails on the way leaves the old program where it was, or says under
+//! which name it is.
+//!
+//! WHO CAN CHANGE IT MEANWHILE: nobody. The new one is held open until it has its name and was started. For one moment it is let go, after
+//! it was written; so its sum is taken again once it is held.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::ptr::null;
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, ERROR_FILE_EXISTS, ERROR_SHARING_VIOLATION, ERROR_WRITE_PROTECT, HANDLE, WAIT_OBJECT_0};
-use windows_sys::Win32::Storage::FileSystem::{CreateHardLinkW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, ERROR_FILE_EXISTS, ERROR_SHARING_VIOLATION, ERROR_WRITE_PROTECT, GENERIC_READ, HANDLE, WAIT_OBJECT_0};
+use windows_sys::Win32::Storage::FileSystem::{CreateHardLinkW, DELETE, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_WRITE_THROUGH, FILE_SHARE_READ, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW};
 use windows_sys::Win32::System::Threading::{CreateEventW, EVENT_MODIFY_STATE, OpenEventW, SetEvent, WaitForSingleObject};
 
 use crate::fetch::{self, Bad, Fetch, Part, Sum};
+use crate::recycle::Busy;
 use crate::updates::{self, Number};
 
 /// The program in the zip, and the only name it is updated under: under another one somebody may have put it aside on purpose.
@@ -38,7 +44,7 @@ const MOST: u64 = 80 << 20;
 const LONGEST: usize = 1 << 20;
 /// In all: a server that sends a little now and then is not waited for forever.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
-/// The new one has shown its window by then; if it still runs, it is only slow.
+/// The new one has shown its window by then. Else this one stays: nobody could see that the other one runs.
 const START: Duration = Duration::from_secs(60);
 
 /// Why it did not come to it.
@@ -51,6 +57,10 @@ pub enum Why {
     Others,
     /// Nothing may be written there.
     NoRight,
+    /// The new one runs, but shows no window.
+    NoWindow,
+    /// The program could not take its name back.
+    Aside(Aside),
 }
 
 impl From<Bad> for Why {
@@ -111,11 +121,50 @@ fn beside(exe: &Path, what: &str) -> PathBuf {
 #[derive(Debug)]
 pub struct Ready {
     exe: PathBuf,
+    new: Held,
+}
+
+/// The new program, held: everybody can read it, but nobody else can write to it, rename it or take it away.
+#[derive(Debug)]
+struct Held {
+    file: File,
+    sum: String,
+}
+
+impl Held {
+    /// What lies there has to be what was written, which has that sum: for a moment it was open to everybody.
+    fn take(new: &Path, sum: String) -> Result<Held, Why> {
+        let mut how = OpenOptions::new();
+        how.access_mode(GENERIC_READ | DELETE).share_mode(FILE_SHARE_READ).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_WRITE_THROUGH);
+        let mut file = None;
+        patiently(20, || {
+            file = Some(how.open(new)?);
+            Ok(())
+        })?;
+        let file = file.ok_or_else(|| damaged(EXE))?;
+        if sum_of(&file)? == sum { Ok(Held { file, sum }) } else { Err(damaged(format!("{EXE}, SHA-256"))) }
+    }
+
+    fn goes_to(&self, to: &Path, over: bool) -> io::Result<()> {
+        crate::putback::give_name(self.file.as_raw_handle(), to, over).map_err(|code| io::Error::from_raw_os_error(code as i32))
+    }
+}
+
+fn sum_of(mut file: &File) -> io::Result<String> {
+    let (mut sum, mut part) = (Sum::new()?, vec![0; 1 << 18]);
+    file.rewind()?;
+    loop {
+        match file.read(&mut part)? {
+            0 => return sum.end(),
+            n => sum.add(&part[..n])?,
+        }
+    }
 }
 
 /// Fetches it and looks at it. The program itself is not touched yet. Not on the interface thread, like all here.
 pub fn prepare(n: Number, f: &Fetch) -> Result<Ready, Why> {
-    prepare_at(&std::env::current_exe()?, n, Number::own(), f, get)
+    // (the file itself: put in the place of a link to it, the new one would leave the old file as it is)
+    prepare_at(&crate::win::own_file()?, n, Number::own(), f, get)
 }
 
 #[cfg(not(feature = "trial_bin"))]
@@ -172,13 +221,13 @@ fn prepare_at(exe: &Path, n: Number, own: Number, f: &Fetch, get: impl Fn(&str, 
         let _ = fs::remove_file(&new);
         updates::note(exe, false);
     }
-    r.map(|_| Ready { exe: exe.into() })
+    r.map(|new| Ready { exe: exe.into(), new })
 }
 
 /// From the first byte to `rustytree.exe.new`, which is held open all the while: a second window that wants the same finds it taken, and
 /// where nothing may be written that is known before anything is fetched. (First the zip is in it, and then what was in the zip: what was
 /// looked at cannot be changed by anybody before it is unpacked.)
-fn bring(new: &Path, n: Number, f: &Fetch, get: impl Fn(&str, Part) -> Result<(), Bad>) -> Result<(), Why> {
+fn bring(new: &Path, n: Number, f: &Fetch, get: impl Fn(&str, Part) -> Result<(), Bad>) -> Result<Held, Why> {
     let mut file = OpenOptions::new().read(true).write(true).create_new(true).share_mode(0).open(new)?;
     let from = Instant::now();
     let go_on = || if from.elapsed() > PATIENCE { Err(Bad::NoServer) } else { f.go_on() };
@@ -213,11 +262,16 @@ fn bring(new: &Path, n: Number, f: &Fetch, get: impl Fn(&str, Part) -> Result<()
     file.rewind()?;
     file.write_all(&program)?;
     file.sync_all()?;
+    // (Windows reads the version only out of a file that nobody writes to)
     drop(file);
     if crate::preview::version_of_rustytree(new).and_then(Number::of) != Some(n) {
         return Err(damaged(format!("{EXE}, {n}")));
     }
-    Ok(f.go_on()?)
+    let mut sum = Sum::new()?;
+    sum.add(&program)?;
+    let held = Held::take(new, sum.end()?)?;
+    f.go_on()?;
+    Ok(held)
 }
 
 /// The one file that is meant, out of the zip. Windows' own program reads it and hands it over: it writes nothing anywhere.
@@ -252,6 +306,8 @@ enum Step {
     /// The new one takes the name.
     Place,
     Start,
+    /// The old one takes its name back.
+    Back,
 }
 
 type Try<'a> = &'a dyn Fn(Step) -> io::Result<()>;
@@ -277,68 +333,154 @@ fn patiently(tries: u32, mut f: impl FnMut() -> io::Result<()>) -> io::Result<()
     f()
 }
 
-/// The new one gets the name of the program, and the old one is `.old`. After an error everything is as before.
-fn change(exe: &Path, tries: u32, at: Try) -> io::Result<()> {
-    let (new, old) = (beside(exe, "new"), beside(exe, "old"));
+/// What went wrong, and whether the program has its name all the same.
+#[derive(Debug)]
+struct Undone(io::Error, bool);
+
+/// Another program gets the name of the one that has it, which is called `aside` from then on. `place` gives it the name; `true`: over the
+/// one that still has it.
+fn change(exe: &Path, aside: &Path, place: &dyn Fn(bool) -> io::Result<()>, tries: u32, at: Try) -> Result<(), Undone> {
     // (Windows lets a running program be replaced as long as it has a second name. So there is no moment without a program under this name,
     // whenever the power should fail)
     let link = || {
         at(Step::Link)?;
-        if unsafe { CreateHardLinkW(wide(&old).as_ptr(), wide(exe).as_ptr(), null()) } != 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+        if unsafe { CreateHardLinkW(wide(aside).as_ptr(), wide(exe).as_ptr(), null()) } != 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
     };
     if link().is_ok() {
-        return patiently(tries, || at(Step::Place).and_then(|_| rename(&new, exe, true))).inspect_err(|_| _ = fs::remove_file(&old));
+        return patiently(tries, || at(Step::Place).and_then(|_| place(true))).map_err(|e| {
+            let _ = fs::remove_file(aside);
+            Undone(e, true)
+        });
     }
     // (a memory stick knows no second names)
-    at(Step::Aside)?;
-    rename(exe, &old, false)?;
-    patiently(tries, || at(Step::Place).and_then(|_| rename(&new, exe, false))).inspect_err(|_| _ = patiently(20, || rename(&old, exe, false)))
+    at(Step::Aside).and_then(|_| rename(exe, aside, false)).map_err(|e| Undone(e, true))?;
+    patiently(tries, || at(Step::Place).and_then(|_| place(false))).map_err(|e| {
+        let back = patiently(tries, || at(Step::Back).and_then(|_| rename(aside, exe, false)));
+        Undone(e, back.is_ok())
+    })
 }
 
-/// The old one takes its name back, from one that did not start.
-fn change_back(exe: &Path) -> io::Result<()> {
-    patiently(20, || rename(&beside(exe, "old"), exe, true))
+/// The old program is `.old` and could not take its name back. Under that name there is nothing, or the new one, which did not work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Aside {
+    exe: PathBuf,
+    /// Of the new one.
+    sum: String,
+}
+
+impl Aside {
+    /// Where the old one is.
+    pub fn path(&self) -> PathBuf {
+        beside(&self.exe, "old")
+    }
+
+    /// The name, from a new one that ended or still runs. (That one keeps a name too, `.new`: a running program cannot be without any.)
+    fn back(&self, at: Try) -> io::Result<()> {
+        at(Step::Back)?;
+        let take = |over| rename(&self.path(), &self.exe, over);
+        take(true).or_else(|_| change(&self.exe, &beside(&self.exe, "new"), &take, 1, &|_| Ok(())).map_err(|u| u.0))
+    }
+
+    /// Once more, later. `None`: still not. `Some(false)`: somebody has seen to it, and what has the name now stays.
+    pub fn again(&self) -> Option<bool> {
+        self.again_at(&run)
+    }
+
+    fn again_at(&self, at: Try) -> Option<bool> {
+        let _busy = Busy::new();
+        if !self.path().is_file() {
+            // (neither of them: a memory stick that was pulled out can come back)
+            return self.exe.is_file().then_some(false);
+        }
+        if self.exe.symlink_metadata().is_ok() && sum_of(&File::open(&self.exe).ok()?).ok()? != self.sum {
+            return Some(false);
+        }
+        self.back(at).ok()?;
+        clear(&self.exe);
+        Some(true)
+    }
+}
+
+fn gone(p: PathBuf) -> io::Result<()> {
+    match fs::remove_file(p) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// The program has its name, and the new one goes. What cannot go yet, because it runs, stays written down for a later start.
+fn clear(exe: &Path) {
+    if gone(beside(exe, "new")).is_ok() && beside(exe, "old").symlink_metadata().is_err() {
+        updates::note(exe, false);
+    }
 }
 
 /// It was stopped after all.
 pub fn leave(r: Ready) -> Result<(), Why> {
-    let _ = fs::remove_file(beside(&r.exe, "new"));
-    updates::note(&r.exe, false);
+    drop(r.new);
+    clear(&r.exe);
     Err(Why::Fetch(Bad::Stopped))
+}
+
+#[cfg(not(feature = "trial_bin"))]
+fn run(_: Step) -> io::Result<()> {
+    Ok(())
+}
+
+/// In a trial these steps fail: `RUSTYTREE_TRIAL_FAILS=Start,Back`.
+#[cfg(feature = "trial_bin")]
+fn run(step: Step) -> io::Result<()> {
+    if fails(&format!("{step:?}")) { Err(io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32)) } else { Ok(()) }
+}
+
+#[cfg(feature = "trial_bin")]
+fn fails(what: &str) -> bool {
+    std::env::var("RUSTYTREE_TRIAL_FAILS").is_ok_and(|all| all.split(',').any(|f| f == what))
 }
 
 /// Puts it in place and starts it for that folder. Once this is `Ok` the new one shows its window, and this one has to end.
 pub fn finish(r: Ready, folder: Option<&Path>) -> Result<(), Why> {
-    let start = || Ok(Box::new(Started::new(&r.exe, folder)?) as Box<dyn New>);
-    finish_at(&r.exe, 20, &|_| Ok(()), &start)
+    let exe = r.exe.clone();
+    finish_at(r, 20, &run, &|| Ok(Box::new(Started::new(&exe, folder)?) as Box<dyn New>))
 }
 
-fn finish_at(exe: &Path, tries: u32, at: Try, start: &dyn Fn() -> io::Result<Box<dyn New>>) -> Result<(), Why> {
-    let give_up = |why| {
-        let _ = fs::remove_file(beside(exe, "new"));
-        updates::note(exe, false);
-        Err(why)
-    };
+fn finish_at(r: Ready, tries: u32, at: Try, start: &dyn Fn() -> io::Result<Box<dyn New>>) -> Result<(), Why> {
+    // (somebody who closes the window now does not end this in the middle)
+    let _busy = Busy::new();
+    let Ready { exe, new } = r;
     // (one may have been opened while it came)
-    if has_others(exe) {
-        return give_up(Why::Others);
+    if has_others(&exe) {
+        drop(new);
+        clear(&exe);
+        return Err(Why::Others);
     }
-    if let Err(e) = change(exe, tries, at) {
-        return give_up(e.into());
-    }
-    let r = at(Step::Start).and_then(|_| start()).and_then(|mut new| new.shows_up());
-    let Err(e) = r else { return Ok(()) };
-    match change_back(exe) {
-        Ok(()) => give_up(e.into()),
+    let started = match change(&exe, &beside(&exe, "old"), &|over| new.goes_to(&exe, over), tries, at) {
+        Ok(()) => Ok(at(Step::Start).and_then(|_| start())),
+        Err(Undone(e, back)) => Err((Why::from(e), back)),
+    };
+    // (let go only now: what starts is what was looked at)
+    let Held { file, sum } = new;
+    drop(file);
+    let aside = Aside { exe, sum };
+    let (why, back) = match started {
+        Err(failed) => failed,
+        Ok(new) => match new.map_err(Why::from).and_then(|mut new| new.shows_up()) {
+            Ok(()) => return Ok(()),
+            Err(why) => (why, patiently(tries, || aside.back(at)).is_ok()),
+        },
+    };
+    if !back {
         // (both stay, and stay written down)
-        Err(e) => Err(e.into()),
+        return Err(Why::Aside(aside));
     }
+    clear(&aside.exe);
+    Err(why)
 }
 
 /// The new one, started.
 trait New {
     /// Waits for its window.
-    fn shows_up(&mut self) -> io::Result<()>;
+    fn shows_up(&mut self) -> Result<(), Why>;
 }
 
 /// An event of Windows, with a name both programs know.
@@ -354,7 +496,11 @@ fn mark_name(id: u32) -> Vec<u16> {
     format!("Local\\RustyTree updated by {id}\0").encode_utf16().collect()
 }
 
-struct Started(Child, Mark);
+struct Started {
+    child: Child,
+    mark: Mark,
+    wait: Duration,
+}
 
 impl Started {
     fn new(exe: &Path, folder: Option<&Path>) -> io::Result<Started> {
@@ -366,22 +512,23 @@ impl Started {
         let mark = Mark(h);
         // (one word: a version that does not know it passes over it)
         let child = Command::new(exe).args(folder).arg(format!("--updated={id}")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
-        Ok(Started(child, mark))
+        Ok(Started { child, mark, wait: START })
     }
 }
 
 impl New for Started {
-    fn shows_up(&mut self) -> io::Result<()> {
+    /// One that runs without a window is not ended: it may be about to show it. Then there are two, and either can be closed.
+    fn shows_up(&mut self) -> Result<(), Why> {
         let from = Instant::now();
         loop {
-            if unsafe { WaitForSingleObject(self.1.0, 50) } == WAIT_OBJECT_0 {
+            if unsafe { WaitForSingleObject(self.mark.0, 50) } == WAIT_OBJECT_0 {
                 return Ok(());
             }
-            if let Some(end) = self.0.try_wait()? {
-                return Err(io::Error::other(format!("{EXE}: {end}")));
+            if let Some(end) = self.child.try_wait()? {
+                return Err(io::Error::other(format!("{EXE}: {end}")).into());
             }
-            if from.elapsed() > START {
-                return Ok(());
+            if from.elapsed() > self.wait {
+                return Err(Why::NoWindow);
             }
         }
     }
@@ -391,6 +538,10 @@ impl New for Started {
 
 /// Its window is there: whoever started it can end.
 pub fn shown(id: u32) {
+    #[cfg(feature = "trial_bin")]
+    if fails("Shown") {
+        return;
+    }
     unsafe {
         let h = OpenEventW(EVENT_MODIFY_STATE, 0, mark_name(id).as_ptr());
         if !h.is_null() {
@@ -402,7 +553,7 @@ pub fn shown(id: u32) {
 
 /// At a start that went well: what an update of this program left beside it goes, and only if it was written down.
 pub fn tidy() {
-    if let Ok(exe) = std::env::current_exe() {
+    if let Ok(exe) = crate::win::own_file() {
         tidy_at(&exe, 120);
     }
 }
@@ -411,10 +562,6 @@ fn tidy_at(exe: &Path, tries: u32) {
     if !updates::is_noted(exe) {
         return;
     }
-    let gone = |p: PathBuf| match fs::remove_file(p) {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    };
     // (held open: another window is fetching one just now, and looks after both)
     if gone(beside(exe, "new")).is_err() {
         return;
@@ -474,14 +621,14 @@ mod tests {
         Number::read(s).unwrap()
     }
 
-    fn sum_of(b: &[u8]) -> String {
+    fn sum(b: &[u8]) -> String {
         let mut s = Sum::new().unwrap();
         s.add(b).unwrap();
         s.end().unwrap()
     }
 
     fn page(v: &str, zip: &[u8]) -> String {
-        format!(r#"{{"tag_name":"v{v}","assets":[{{"name":"rustytree-{v}-{ARCH}.zip.sha256","size":1}},{{"name":"rustytree-{v}-{ARCH}.zip","size":{},"digest":"sha256:{}","browser_download_url":"https://example.com/x.zip"}}]}}"#, zip.len(), sum_of(zip))
+        format!(r#"{{"tag_name":"v{v}","assets":[{{"name":"rustytree-{v}-{ARCH}.zip.sha256","size":1}},{{"name":"rustytree-{v}-{ARCH}.zip","size":{},"digest":"sha256:{}","browser_download_url":"https://example.com/x.zip"}}]}}"#, zip.len(), sum(zip))
     }
 
     /// A zip with these files in it, made the way the releases are.
@@ -641,31 +788,46 @@ mod tests {
     /// The new one, which shows its window or does not.
     struct Pretended(bool);
     impl New for Pretended {
-        fn shows_up(&mut self) -> io::Result<()> {
-            if self.0 { Ok(()) } else { Err(io::Error::other("it ended")) }
+        fn shows_up(&mut self) -> Result<(), Why> {
+            if self.0 { Ok(()) } else { Err(io::Error::other("it ended").into()) }
         }
     }
 
-    fn lay(p: &Place) {
+    fn lay_this(p: &Place, what: &[u8]) -> Ready {
         updates::note(&p.exe(), true).unwrap();
-        fs::write(beside(&p.exe(), "new"), NEW).unwrap();
+        fs::write(beside(&p.exe(), "new"), what).unwrap();
+        Ready { exe: p.exe(), new: Held::take(&beside(&p.exe(), "new"), sum(what)).unwrap() }
+    }
+
+    fn lay(p: &Place) -> Ready {
+        lay_this(p, NEW)
+    }
+
+    fn no() -> io::Result<()> {
+        Err(io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32))
+    }
+
+    /// A program that runs for half a minute and never has a window.
+    fn mute() -> Vec<u8> {
+        fs::read(r"C:\Windows\System32\PING.EXE").unwrap()
+    }
+
+    fn run_mute(exe: &Path) -> Child {
+        Command::new(exe).args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).creation_flags(0x0800_0000).spawn().unwrap()
     }
 
     #[test]
     fn the_old_program_is_back_whichever_step_fails() {
-        let no = || Err(io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32));
         for fails in [&[Step::Place][..], &[Step::Link, Step::Aside], &[Step::Link, Step::Place], &[Step::Start], &[Step::Link, Step::Start]] {
             let p = Place::new();
-            lay(&p);
-            let r = finish_at(&p.exe(), 2, &|s| if fails.contains(&s) { no() } else { Ok(()) }, &|| Ok(Box::new(Pretended(true))));
+            let r = finish_at(lay(&p), 2, &|s| if fails.contains(&s) { no() } else { Ok(()) }, &|| Ok(Box::new(Pretended(true))));
             assert_eq!(r, Err(Why::NoRight), "{fails:?}");
             assert!(p.is_as_before(), "{fails:?}: {:?}", p.files());
         }
         // it starts and ends again at once
         for fails in [&[][..], &[Step::Link]] {
             let p = Place::new();
-            lay(&p);
-            assert!(finish_at(&p.exe(), 2, &|s| if fails.contains(&s) { no() } else { Ok(()) }, &|| Ok(Box::new(Pretended(false)))).is_err());
+            assert!(finish_at(lay(&p), 2, &|s| if fails.contains(&s) { no() } else { Ok(()) }, &|| Ok(Box::new(Pretended(false)))).is_err());
             assert!(p.is_as_before());
         }
     }
@@ -674,9 +836,8 @@ mod tests {
     fn the_new_program_takes_the_place_and_the_old_one_goes_at_its_start() {
         for links in [true, false] {
             let p = Place::new();
-            lay(&p);
             let at = |s| if s == Step::Link && !links { Err(io::Error::from_raw_os_error(1)) } else { Ok(()) };
-            finish_at(&p.exe(), 2, &at, &|| Ok(Box::new(Pretended(true)))).unwrap();
+            finish_at(lay(&p), 2, &at, &|| Ok(Box::new(Pretended(true)))).unwrap();
             assert_eq!(p.files(), [(EXE.to_string(), NEW.to_vec()), (format!("{EXE}.old"), OLD.to_vec())]);
             // (the old one still runs for a moment)
             let held = OpenOptions::new().read(true).share_mode(1).open(beside(&p.exe(), "old")).unwrap();
@@ -697,9 +858,9 @@ mod tests {
         // after each step everything stops: no error is handled any more
         for stops in [Step::Link, Step::Place, Step::Start] {
             let p = Place::new();
-            lay(&p);
+            let ready = lay(&p);
             let seen = Cell::new(false);
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| finish_at(&p.exe(), 1, &|s| {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| finish_at(ready, 1, &|s| {
                 if s == stops {
                     seen.set(true);
                     // (what follows does not run, as when the power fails)
@@ -719,12 +880,13 @@ mod tests {
     #[test]
     fn a_running_program_is_replaced_without_a_moment_without_one() {
         let p = Place::new();
-        fs::copy(r"C:\Windows\System32\PING.EXE", p.exe()).unwrap();
-        lay(&p);
-        let mut c = Command::new(p.exe()).args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).creation_flags(0x0800_0000).spawn().unwrap();
+        fs::write(p.exe(), mute()).unwrap();
+        let ready = lay(&p);
+        let mut c = run_mute(&p.exe());
         // it is another process of that very program, so a window of it would be told of
         assert!(has_others(&p.exe()) && !has_others(&p.0.join("other.exe")));
-        change(&p.exe(), 1, &|s| if s == Step::Aside { panic!("the way without a second name") } else { Ok(()) }).unwrap();
+        change(&p.exe(), &beside(&p.exe(), "old"), &|over| ready.new.goes_to(&p.exe(), over), 1, &|s| if s == Step::Aside { panic!("the way without a second name") } else { Ok(()) }).unwrap();
+        drop(ready);
         assert!(c.try_wait().unwrap().is_none());
         assert_eq!(fs::read(p.exe()).unwrap(), NEW);
         // it cannot be taken away while it runs
@@ -734,6 +896,128 @@ mod tests {
         c.wait().unwrap();
         tidy_at(&p.exe(), 8);
         assert!(!beside(&p.exe(), "old").exists());
+    }
+
+    #[test]
+    fn what_was_looked_at_is_what_starts() {
+        let p = Place::new();
+        let (exe, new) = (p.exe(), beside(&p.exe(), "new"));
+        let ready = lay(&p);
+        // from now on until it was started nobody else can get at it, whatever it is called
+        let tries = |f: &Path| {
+            assert!(fs::write(f, "another").is_err() && fs::rename(f, p.0.join("x")).is_err() && fs::remove_file(f).is_err());
+            assert_eq!(fs::read(f).unwrap(), NEW);
+        };
+        tries(&new);
+        let started = Cell::new(false);
+        finish_at(ready, 2, &|s| {
+            if s == Step::Place {
+                tries(&new);
+            }
+            Ok(())
+        }, &|| {
+            tries(&exe);
+            started.set(true);
+            Ok(Box::new(Pretended(true)))
+        }).unwrap();
+        assert!(started.get() && fs::read(&exe).unwrap() == NEW);
+        // another one was put there in the moment before it was held
+        fs::write(&new, "another").unwrap();
+        assert_eq!(Held::take(&new, sum(NEW)).unwrap_err(), damaged(format!("{EXE}, SHA-256")));
+    }
+
+    #[test]
+    fn the_program_does_not_end_in_the_middle_of_it() {
+        // (the end of the program waits for this: `recycle::wait_until_done`)
+        let p = Place::new();
+        let seen = Cell::new(0);
+        finish_at(lay(&p), 1, &|_| {
+            assert!(crate::recycle::is_busy());
+            seen.set(seen.get() + 1);
+            Ok(())
+        }, &|| Ok(Box::new(Pretended(true)))).unwrap();
+        assert_eq!(seen.get(), 3);
+    }
+
+    #[test]
+    fn a_program_without_its_name_says_which_one_it_has() {
+        // on a memory stick nothing has the name then, else the new one that did not work
+        for (fails, there) in [(&[Step::Link, Step::Place, Step::Back][..], false), (&[Step::Start, Step::Back], true), (&[Step::Link, Step::Start, Step::Back], true)] {
+            let p = Place::new();
+            let at = |s| if fails.contains(&s) { no() } else { Ok(()) };
+            let Err(Why::Aside(a)) = finish_at(lay(&p), 2, &at, &|| Ok(Box::new(Pretended(true)))) else { panic!("{fails:?}") };
+            assert_eq!((a.path(), fs::read(a.path()).unwrap()), (beside(&p.exe(), "old"), OLD.to_vec()));
+            // (nothing is lost, and what lies there is still known as ours)
+            assert_eq!((p.exe().exists(), p.files().len(), updates::is_noted(&p.exe())), (there, 2, true));
+            assert_eq!(a.again_at(&at), None);
+            assert_eq!((p.exe().exists(), p.files().len()), (there, 2));
+            // what was in the way is gone
+            assert_eq!(a.again_at(&|_| Ok(())), Some(true));
+            assert!(p.is_as_before(), "{fails:?}: {:?}", p.files());
+            // somebody did it by hand
+            assert_eq!(a.again_at(&|_| panic!("nothing to do")), Some(false));
+        }
+        // somebody put a program of their own there: it stays
+        let p = Place::new();
+        let at = |s| if matches!(s, Step::Start | Step::Back) { no() } else { Ok(()) };
+        let Err(Why::Aside(a)) = finish_at(lay(&p), 1, &at, &|| Ok(Box::new(Pretended(true)))) else { panic!() };
+        fs::write(p.exe(), "mine").unwrap();
+        assert_eq!((a.again_at(&|_| panic!("nothing to do")), fs::read(p.exe()).unwrap()), (Some(false), b"mine".to_vec()));
+        // pulled out with both of them
+        fs::remove_file(p.exe()).unwrap();
+        fs::remove_file(a.path()).unwrap();
+        assert_eq!(a.again_at(&|_| Ok(())), None);
+    }
+
+    #[test]
+    fn one_that_never_shows_a_window_is_not_taken_for_a_good_one() {
+        for links in [true, false] {
+            let p = Place::new();
+            let pid = Cell::new(0);
+            let r = finish_at(lay_this(&p, &mute()), 2, &|s| if s == Step::Link && !links { no() } else { Ok(()) }, &|| {
+                let mark = Mark(unsafe { CreateEventW(null(), 1, 0, null()) });
+                let child = run_mute(&p.exe());
+                pid.set(child.id());
+                Ok(Box::new(Started { child, mark, wait: Duration::from_millis(300) }))
+            });
+            assert_eq!(r, Err(Why::NoWindow));
+            // the old one has its name again, and the other one still runs
+            assert_eq!((fs::read(p.exe()).unwrap(), beside(&p.exe(), "old").exists()), (OLD.to_vec(), false));
+            assert!(crate::win::file_of(pid.get()).is_some());
+            // (its file cannot go yet: that is written down)
+            assert!(beside(&p.exe(), "new").exists() && updates::is_noted(&p.exe()));
+            assert!(Command::new("taskkill").args(["/f", "/pid", &pid.get().to_string()]).stdout(Stdio::null()).creation_flags(0x0800_0000).status().unwrap().success());
+            tidy_at(&p.exe(), 1);
+            for _ in 0..40 {
+                if p.is_as_before() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+                tidy_at(&p.exe(), 1);
+            }
+            assert!(p.is_as_before(), "{:?}", p.files().iter().map(|f| &f.0).collect::<Vec<_>>());
+        }
+    }
+
+    /// Run by the next one, through a link.
+    #[test]
+    #[ignore = "a part of another test"]
+    fn says_which_file_it_is() {
+        println!("it is {}|", crate::win::own_file().unwrap().display());
+    }
+
+    #[test]
+    fn started_through_a_link_the_file_itself_is_meant() {
+        let (p, me) = (Place::new(), std::env::current_exe().unwrap());
+        let link = p.0.join("link.exe");
+        if let Err(e) = std::os::windows::fs::symlink_file(&me, &link) {
+            return eprintln!("not tried, this account may make no links: {e}");
+        }
+        let said = Command::new(&link).args(["--ignored", "--exact", "--nocapture", "swap::tests::says_which_file_it_is"]).creation_flags(0x0800_0000).output().unwrap();
+        let said = String::from_utf8_lossy(&said.stdout).into_owned();
+        let file = PathBuf::from(said.split_once("it is ").and_then(|s| s.1.split_once('|')).unwrap_or_else(|| panic!("{said}")).0);
+        // (the folder can have another name on the way)
+        assert_eq!((file.file_name(), file.canonicalize().unwrap()), (me.file_name(), me.canonicalize().unwrap()));
     }
 
     /// Since RustyTree updates itself, everybody's program comes from a release.

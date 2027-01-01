@@ -355,5 +355,8 @@
  "Another window of RustyTree is open. Close it first.": "Відкрито інше вікно RustyTree. Спочатку закрийте його.",
  "Only a file named “{name}” is updated.": "Оновлюється лише файл із назвою «{name}».",
  "GitHub could not be reached. Try again later.": "Не вдалося зв’язатися з GitHub. Спробуйте пізніше.",
- "Downloading RustyTree {v}": "Завантаження RustyTree {v}"
+ "Downloading RustyTree {v}": "Завантаження RustyTree {v}",
+ "This version of RustyTree could not get its name back. It is still there: {path}": "Ця версія RustyTree не змогла повернути собі ім'я. Вона досі тут: {path}",
+ "Rename it to “{name}”. A file that already has this name is the new version, which did not work: replace it. While this window is open, RustyTree keeps trying by itself.": "Перейменуйте її на «{name}». Файл, який уже має це ім'я, — нова версія, яка не запрацювала: замініть його. Поки це вікно відкрите, RustyTree продовжує пробувати сам.",
+ "The new version did not show a window within a minute. This version stays open.": "Нова версія не показала вікна протягом хвилини. Ця версія залишається відкритою."
 }
