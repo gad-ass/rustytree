@@ -64,6 +64,9 @@ is opened or scrolled for it.
 Tiles are coloured by size (at the start, green to red), by file type, by age, by how much of its folder a file takes or by depth. Files of 1% of
 the scan or more have a frame, which can be switched off. Small files can be drawn one by one or as one tile.
 
+What the mouse points at and what is chosen has one frame, exactly on the edges of its tile. A tile too small for a frame is lit instead: lighter in its own colour, or darker on
+the light ground.
+
 The age is that of the last change, and it has three views:
 
 - **Age scale**: blue is new, red is older than two years. A folder too small to open has the age that at least half of it has reached. Under the

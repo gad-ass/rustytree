@@ -36,6 +36,7 @@ use crate::hand::Hand;
 use crate::kept::{self, Compare, Kept};
 use crate::flow::{Drawn, Flow};
 use crate::lang::{self, LANGS, say};
+use crate::lit;
 use crate::look::{self, Look, opaque};
 use crate::model::{self, Ask, Model, Row, Tab};
 use crate::older::{self, Older, Ticked};
@@ -2974,17 +2975,17 @@ impl View {
 
     /// The tiles of the files directly in a folder, which have one row in the tree together: their own and the block of the small ones; the
     /// folder's when it is too small to show any.
-    fn tiles_of_files(&self, tree: &Tree, folder: NodeId) -> Vec<map::Rect> {
+    fn tiles_of_files(&self, tree: &Tree, folder: NodeId) -> Vec<usize> {
         let is_one = |t: &map::Tile| match t.what {
             What::Folder { .. } => false,
             What::Rest { .. } => t.node == folder,
             _ => tree.parent(t.node) == Some(folder) && !tree.is_dir(t.node),
         };
-        let own: Vec<map::Rect> = self.model.tiles.iter().filter(|t| is_one(t)).map(|t| t.rect).collect();
+        let own: Vec<usize> = self.model.tiles.iter().enumerate().filter(|x| is_one(x.1)).map(|x| x.0).collect();
         if !own.is_empty() {
             return own;
         }
-        self.tile_of(tree, folder).and_then(|k| self.about(tree).at.get(&k).copied()).and_then(|i| self.model.tiles.get(i)).map(|t| t.rect).into_iter().collect()
+        self.tile_of(tree, folder).and_then(|k| self.about(tree).at.get(&k).copied()).into_iter().collect()
     }
 
     /// How the map shows what is marked, or the copies of the list while none of them is; `None` where nothing stands out.
@@ -4302,20 +4303,7 @@ impl View {
             let i = *about.at.get(&(n?, rest))?;
             let t = self.model.tiles.get(i)?;
             let (rect, seen) = way.map_or((t.rect, 1.), |(f, at)| f.tile(i, t, at));
-            (seen >= 0.5).then_some((t, rect))
-        };
-        let frame = |n: Option<NodeId>, rest: bool, calm: bool, c: Hsla| {
-            let (t, rect) = spot(n, rest)?;
-            // (one that is hardly to be seen gets a frame that is)
-            let rect = at_least(rect, 14., self.area.size);
-            let d = div().absolute().left(px(rect.x)).top(px(rect.y)).w(px(rect.w)).h(px(rect.h)).rounded(px(self.settings.round.min(rect.w * 0.13).min(rect.h * 0.13)));
-            // (a folder is large: a fine line is enough)
-            if calm && matches!(t.what, What::Folder { .. }) {
-                return Some(d.border_1().border_color(c.opacity(0.6)));
-            }
-            Some(d.border_2().border_color(c)
-                // (a dark line inside it: the frame is seen on a tile of its own colour too)
-                .child(div().size_full().border_1().border_color(gpui::hsla(0., 0., 0., 0.75))))
+            (seen >= 0.5).then_some((i, t, rect))
         };
         let white = gpui::hsla(0., 0., if l.dark { 1. } else { 0. }, 0.95);
         // (the pointer is on the line of a group of versions: they all are lit)
@@ -4329,50 +4317,51 @@ impl View {
         let plain = self.tab == Tab::Changes;
         let chosen = if !plain && (marks || self.usual_paint() == Paint::Kind && !is_shaded) { l.accent } else { white };
         let of_group = if marks { l.accent } else { white };
-        // around what is too small for a frame of its own size to catch the eye a larger one
-        let rings = {
-            let all = [(selected, chosen), (pointed, white)].into_iter()
-                .chain(lit.iter().take(200).chain(&chosen_ones).map(|k| (Some(*k), of_group))).chain(above.iter().map(|k| (Some(*k), of_group)));
-            let mut at: Vec<map::Rect> = Vec::new();
-            all.filter_map(|(k, c)| {
-                let r = around_tiny(spot(k.map(|k| k.0), k?.1)?.1, self.area.size)?;
-                // (tiny ones lie side by side: one for them together)
-                let is_new = !at.iter().any(|o| (o.x - r.x).abs() < r.w && (o.y - r.y).abs() < r.h);
-                is_new.then(|| {
-                    at.push(r);
-                    let line = gpui::hsla(0., 0., if l.dark { 0. } else { 1. }, 0.75);
-                    div().absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h)).rounded(px(7.)).border_1().border_color(line)
-                        .child(div().size_full().rounded(px(6.)).border_2().border_color(c).child(div().size_full().rounded(px(4.)).border_1().border_color(line)))
-                })
-            }).collect::<Vec<_>>()
+        // (each tile once: two frames on one would be seen as two)
+        let mut lights: Vec<(usize, map::Rect, lit::Light)> = Vec::new();
+        let mut places: HashMap<map::Key, usize> = HashMap::new();
+        let mut light = |k: map::Key, color: Hsla, wide: f32, wash: bool| {
+            let Some((i, t, rect)) = spot(Some(k.0), k.1) else { return };
+            let at = *places.entry(t.key()).or_insert(lights.len());
+            let before = lights.get(at).is_some_and(|x| x.2.wash);
+            let now = (i, rect, lit::Light { color, wide, wash: wash || before });
+            if at < lights.len() { lights[at] = now } else { lights.push(now) }
         };
-        // (drawn in one go and not as a frame each: there can be thousands of them)
-        let together = |folder: Option<NodeId>, c: Hsla, wash: f32| folder.filter(|_| self.flow.is_none()).map(|f| {
-            let (all, area) = (self.tiles_of_files(&tree, f), self.area.size);
-            canvas(|_, _, _| {}, move |b, _, window, _| {
-                for r in &all {
-                    let r = if all.len() <= 200 { at_least(*r, 14., area) } else { *r };
-                    let at = Bounds::new(b.origin + gpui::point(px(r.x), px(r.y)), gpui::size(px(r.w), px(r.h)));
-                    let wide = if r.w.min(r.h) < 12. { 1. } else { 2. };
-                    window.paint_quad(gpui::quad(at, px(0.), c.opacity(wash), px(wide), c, gpui::BorderStyle::Solid));
-                }
-            }).absolute().size_full()
-        });
+        // (a line of a group is chosen: that one stands out among the others of it)
+        let beside = |group: &HashSet<map::Key>| if self.in_list && !self.on_head && selected.is_some_and(|k| group.contains(&k)) { 1. } else { 2. };
+        // (as many as anybody can look at)
+        lit.iter().take(200).for_each(|k| light(*k, of_group, beside(&lit), true));
+        // (the ones of the chosen group too: nothing else shows where they are)
+        chosen_ones.iter().for_each(|k| light(*k, of_group, beside(&chosen_ones), false));
+        if let Some(k) = selected {
+            let (c, wide) = if self.lights_tile() { (white, 3.) } else { (chosen, 2.) };
+            light(k, c, wide, false);
+        }
+        above.iter().for_each(|k| light(*k, of_group, 2., true));
+        if let Some(k) = pointed {
+            // (a folder is large: a fine line is enough. From beside the map that is looked for in vain: it is lit as a whole)
+            let fine = self.hover_map && spot(Some(k.0), k.1).is_some_and(|x| matches!(x.1.what, What::Folder { .. }));
+            light(k, if fine { white.opacity(0.6) } else { white }, if fine { 1. } else { 2. }, !self.hover_map);
+        }
+        // the files of a folder that have no folder of their own on the map. There can be thousands of them
+        let mut together = |folder: Option<NodeId>, color: Hsla, wash: bool| {
+            let all = folder.filter(|_| self.flow.is_none()).map(|f| self.tiles_of_files(&tree, f));
+            lights.splice(0..0, all.into_iter().flatten().map(|i| (i, self.model.tiles[i].rect, lit::Light { color, wide: 2., wash })));
+        };
+        together(self.hand.points(self.over_files), white, true);
+        together(self.chosen_files.filter(|_| self.selected.is_none()), chosen, false);
+        let (dark, round) = (l.dark, self.settings.round);
+        // (drawn from the same pixel as the tiles)
+        let lights = (!lights.is_empty()).then(|| canvas(|_, _, _| {}, move |b, _, window, _| {
+            let origin = window.pixel_snap_point(b.origin);
+            let colors = map.colors();
+            lights.iter().for_each(|(i, r, l)| l.paint(origin, r, colors[*i], round, dark, window));
+        }).absolute().size_full());
         let map = div().id("map").relative().size_full().overflow_hidden().child(probe)
             .child(tiles)
             .when(self.is_bare(), |d| d.child(div().absolute().size_full().flex().items_center().justify_center().child(div().max_w(self.px(360.)).text_center().text_color(l.ink2)
                 .child(say("Nothing here takes up space on the disk. Choose “{name}” to see the map.").replace("{name}", say("Size"))))))
-            // (as many as anybody can look at)
-            .children(lit.iter().take(200).filter_map(|k| frame(Some(k.0), k.1, false, of_group)).map(|d| d.bg(white.opacity(0.14))).collect::<Vec<_>>())
-            .children(selected.and_then(|k| frame(Some(k.0), k.1, false, if self.lights_tile() { white } else { chosen })).map(|d| if self.lights_tile() { d.border_3() } else { d }))
-            // (from beside the map a fine line around a folder is looked for in vain: it is lit as a whole)
-            .children(pointed.and_then(|k| frame(Some(k.0), k.1, self.hover_map, white)).map(|d| d.when(!self.hover_map, |d| d.bg(white.opacity(0.14)))))
-            // (the ones of the chosen group too: they can be too small for tiles of their own, and then nothing else shows where they are)
-            .children(chosen_ones.iter().filter_map(|k| frame(Some(k.0), k.1, false, of_group)).collect::<Vec<_>>())
-            .children(above.iter().filter(|k| Some(**k) != pointed).filter_map(|k| frame(Some(k.0), k.1, false, of_group)).map(|d| d.bg(white.opacity(0.14))).collect::<Vec<_>>())
-            .children(together(self.chosen_files.filter(|_| self.selected.is_none()), chosen, 0.))
-            .children(together(self.hand.points(self.over_files), white, 0.14))
-            .children(rings)
+            .children(lights)
             .children(self.map_tip(&tree).filter(|_| self.carrying.is_none()))
             .on_mouse_move(cx.listener(|v, e: &MouseMoveEvent, _, cx| {
                 // (Windows sends one also when nothing moved)
@@ -5983,18 +5972,6 @@ fn as_table(t: &Tree, m: &Model) -> String {
     m.largest.iter().map(|&(n, size)| format!("{}\t{size}\t{}\r\n", m.path(t, n, false).to_string_lossy().replace(char::is_control, " "), text::date(m.totals.seen(t, n).mtime))).collect()
 }
 
-/// The same place, not smaller than `least` each way and not over the map's edge.
-fn at_least(r: map::Rect, least: f32, area: gpui::Size<Pixels>) -> map::Rect {
-    let one = |at: f32, long: f32, all: f32| if long >= least { (at, long) } else { ((at + (long - least) / 2.).min(all - least).max(0.), least) };
-    let ((x, w), (y, h)) = (one(r.x, r.w, f32::from(area.width)), one(r.y, r.h, f32::from(area.height)));
-    map::Rect { x, y, w, h }
-}
-
-/// Where the larger frame around something tiny goes; `None` where its own frame is large enough to be seen.
-fn around_tiny(r: map::Rect, area: gpui::Size<Pixels>) -> Option<map::Rect> {
-    (r.w < 14. && r.h < 14.).then(|| at_least(r, 34., area))
-}
-
 fn rf_ui_bar() -> f32 {
     f32::from(rf_ui::tokens::caption::HEIGHT)
 }
@@ -6365,19 +6342,5 @@ mod tests {
         assert_eq!(look_at(None, Some(7), false), None, "the pointer is elsewhere");
         assert_eq!((look_at(Some(6), None, false), look_at(Some(6), None, true)), (Some(6), Some(6)));
         assert_eq!(look_at::<u32>(None, None, false), None);
-    }
-
-    #[test]
-    fn a_frame_around_something_tiny_can_be_seen_and_stays_on_the_map() {
-        let area = gpui::size(px(100.), px(80.));
-        let r = |x, y, w, h| map::Rect { x, y, w, h };
-        assert_eq!(at_least(r(20., 20., 30., 15.), 14., area), r(20., 20., 30., 15.));
-        assert_eq!(at_least(r(50., 40., 2., 30.), 14., area), r(44., 40., 14., 30.));
-        assert_eq!(at_least(r(98., 1., 2., 2.), 14., area), r(86., 0., 14., 14.));
-        // the larger one only where both sides are short: a long strip is seen
-        assert_eq!(around_tiny(r(50., 40., 2., 30.), area), None);
-        assert_eq!(around_tiny(r(50., 40., 14., 14.), area), None);
-        assert_eq!(around_tiny(r(50., 40., 4., 6.), area), Some(r(35., 26., 34., 34.)));
-        assert_eq!(around_tiny(r(98., 1., 2., 2.), area), Some(r(66., 0., 34., 34.)));
     }
 }

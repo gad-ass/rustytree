@@ -319,6 +319,16 @@ impl Map {
         marked && shade && self.changes == o.changes && Rc::ptr_eq(&self.model, &o.model) && std::sync::Arc::ptr_eq(&self.tree, &o.tree) && self.settings == o.settings && self.look == o.look && self.font == o.font
     }
 
+    /// What is not marked steps back while something is.
+    fn fade(&self, c: Hsla, marked: bool) -> Hsla {
+        if self.marked.is_some() && self.shade.is_none() && !marked { faded(&self.look, c) } else { c }
+    }
+
+    /// The colour of each tile, in their order.
+    pub fn colors(&self) -> &[Hsla] {
+        self.colors.get_or_init(|| self.model.tiles.iter().map(|t| self.fade(self.color(t, self.model.root.largest), self.is_marked(t))).collect())
+    }
+
     pub fn paint(&self, area: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let (s, m) = (&self.settings, &*self.model);
         let begun = std::time::Instant::now();
@@ -326,16 +336,15 @@ impl Map {
         let way = self.flow.as_deref().and_then(|f| f.at(begun).map(|at| (f, at)));
         let place = |i: usize, t: &Tile| way.map_or((t.rect, 1.), |(f, at)| f.tile(i, t, at));
         let drawn = |i: usize| way.is_none_or(|(f, _)| f.draws(i));
-        let fade = |c: Hsla, marked: bool| if self.marked.is_some() && self.shade.is_none() && !marked { faded(&self.look, c) } else { c };
+        let fade = |c: Hsla, marked: bool| self.fade(c, marked);
         // (the tiles' edges are on whole pixels from here on)
         let area = Bounds::new(window.pixel_snap_point(area.origin), area.size);
         let hair = 1. / window.scale_factor();
-        let largest = m.root.largest;
         let pen = Pen { font: &self.font, size: px(12. * self.look.text) };
         let high = 16. * self.look.text;
         let line = px(high);
         // every rectangle first, then every text: the renderer draws each kind in one go
-        let colors = self.colors.get_or_init(|| m.tiles.iter().map(|t| fade(self.color(t, largest), self.is_marked(t))).collect());
+        let colors = self.colors();
         {
             let gone = |above: bool, window: &mut Window| {
                 let Some((f, at)) = way.filter(|(f, _)| f.gone_above() == above) else { return };
