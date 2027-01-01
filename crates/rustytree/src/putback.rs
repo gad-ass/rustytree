@@ -419,7 +419,7 @@ fn one(b: &Binned, rename: bool) -> Result<PathBuf, Option<Why>> {
 fn is_a_path(b: &Binned) -> bool {
     let (Some(from), Some(at)) = (b.from.to_str(), b.at.to_str()) else { return false };
     let root = |p: &str| p.get(..3).filter(|r| r.as_bytes()[0].is_ascii_alphabetic() && r.ends_with(r":\")).map(str::to_lowercase);
-    from.len() > 3 && root(from).is_some() && root(from) == root(at) && !recycle::odd_name(&b.from) && !low(&b.from)[3..].starts_with(r"$recycle.bin")
+    from.len() > 3 && root(from).is_some() && root(from) == root(at) && !recycle::odd_name(&b.from) && low(&b.from).get(3..).is_some_and(|p| !p.starts_with(r"$recycle.bin"))
 }
 
 /// Makes the folders around `to` that are missing, and says which. They have to lead where they say: a link in the place of one of them
@@ -795,6 +795,9 @@ mod tests {
             Binned { from: r"\\server\share\a.txt".into(), ..items[0].clone() },
             Binned { from: r"Q:\a.txt".into(), ..items[0].clone() },
             Binned { from: "a.txt".into(), ..items[0].clone() },
+            // (a drive and nothing on it, written in another way)
+            Binned { from: format!(r"{}\\", &t.from.to_str().unwrap()[..2]).into(), ..items[0].clone() },
+            Binned { from: format!(r"{}\\\", &t.from.to_str().unwrap()[..2]).into(), ..items[0].clone() },
             Binned { from: t.from.join(r"..\a.txt"), ..items[0].clone() },
             Binned { from: t.from.join("a.txt:x"), ..items[0].clone() },
         ];
