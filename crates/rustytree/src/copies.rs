@@ -16,6 +16,7 @@ use rustytree_scan::{FileId, NodeId, Totals, Tree, frames};
 use crate::folders::{Sought, Things};
 use crate::lang::say;
 use crate::older::Ticked;
+use crate::putback::Writing;
 use crate::queue::Lock;
 use crate::recycle::{self, Answer, Asked, Checked, No, On};
 
@@ -56,6 +57,8 @@ pub struct Moving {
     since: OnceLock<Instant>,
     /// Those that went and are still in the window.
     gone: Mutex<Vec<NodeId>>,
+    /// Where it is written down what of it lies in the bin.
+    pub lot: Option<Arc<Writing>>,
 }
 
 impl Moving {
@@ -1227,9 +1230,14 @@ impl Hand for OnDisk<'_> {
     }
 }
 
+/// The moves of a list, with what has to be known to put it back.
+fn noting(m: &Moving) -> RefCell<recycle::Run> {
+    RefCell::new(recycle::Run::noted(m.lot.clone()))
+}
+
 /// Moves the marked files to the Recycle Bin. Not on the interface thread.
 pub fn move_marked(tree: &Tree, list: &[(Group, HashSet<NodeId>)], m: &Moving) -> Moved {
-    move_by(list, m, &OnDisk { tree, run: RefCell::default() })
+    move_by(list, m, &OnDisk { tree, run: noting(m) })
 }
 
 /// Moves the files of a question, each looked at again like a single one.
@@ -1298,7 +1306,7 @@ impl Way for Each<'_> {
 
 /// Moves these files to the Recycle Bin. Not on the interface thread.
 pub fn move_each(list: &[(NodeId, Checked)], m: &Moving) -> Moved {
-    each_by(list, m, &Each::new(list, None))
+    each_by(list, m, &Each { run: noting(m), ..Each::new(list, None) })
 }
 
 /// What of a group stays when one of its versions goes: of each version all its files, or its folder. Every version that goes has an
@@ -1311,7 +1319,7 @@ type Seen = Cell<Option<(usize, usize)>>;
 /// The same for older versions: `stay` has, for each entry, the versions beside it that are not marked. One of them has to be there, whole
 /// and as it was scanned, or the entry stays too.
 pub fn move_older(list: &[(NodeId, Checked)], stay: &[Stays], m: &Moving) -> Moved {
-    each_by(list, m, &Each::new(list, Some(stay)))
+    each_by(list, m, &Each { run: noting(m), ..Each::new(list, Some(stay)) })
 }
 
 /// Whether one of the versions that stay is there. `leave`: those that do not.

@@ -30,6 +30,7 @@ use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDER
 
 use crate::ask::{Row, Said, Tone};
 use crate::lang::say;
+use crate::putback::Writing;
 use crate::text;
 
 /// The one switch of deleting. Off: no menu line, no key, and [`recycle`] refuses; all the rest of the program stays as it is.
@@ -176,7 +177,7 @@ pub struct Checked {
     /// What it takes in the bin, in whole clusters.
     room: u64,
     /// The last change of a file in it, in seconds since 1970.
-    newest: u32,
+    pub newest: u32,
     /// The user's own main folders that go whole with it: Desktop, Documents and so on, by name.
     pub main: Vec<String>,
 }
@@ -321,7 +322,7 @@ fn empty_by(admin: bool, asked: Held, held: impl Fn() -> Option<Held>, call: imp
 }
 
 /// The path that Windows takes letter by letter.
-fn literal(p: &Path) -> PathBuf {
+pub fn literal(p: &Path) -> PathBuf {
     let s = p.as_os_str();
     if s.to_string_lossy().starts_with(r"\\") {
         return p.into();
@@ -349,7 +350,7 @@ pub fn odd_name(p: &Path) -> bool {
 
 // ---- what is needed
 
-fn low(p: &Path) -> String {
+pub fn low(p: &Path) -> String {
     let s = p.to_string_lossy().to_lowercase();
     s.strip_prefix(r"\\?\").unwrap_or(&s).trim_end_matches('\\').to_string()
 }
@@ -731,9 +732,19 @@ pub struct Run {
     fills: Vec<(String, Fill)>,
     /// The bin's settings for the files that are looked at for one go of the engine.
     bins: Bins,
+    /// Where it is written down what went, and where in the bin it lies.
+    lot: Option<Arc<Writing>>,
 }
 
 impl Run {
+    pub fn noted(lot: Option<Arc<Writing>>) -> Run {
+        Run { lot, ..Default::default() }
+    }
+
+    fn note(&self, c: &Checked, at: &Path) {
+        self.lot.iter().for_each(|l| l.note(c, at));
+    }
+
     fn used(&mut self, root: &str, max: u64, size: u64) -> Result<u64, No> {
         self.used_by(root, max, size, read_used)
     }
@@ -769,7 +780,7 @@ impl Run {
             return Err(No::Grown(Box::new(now)));
         }
         self.sent(&asked.path, asked.room);
-        send(asked)
+        send(asked, &mut |_, at| self.note(asked, at))
     }
 
     /// Moves a single file that nobody asked about by itself, such as one of many copies: it has to have this id and size.
@@ -780,7 +791,7 @@ impl Run {
             return Err(No::Changed);
         }
         self.sent(&now.path, now.room);
-        send(&now)
+        send(&now, &mut |_, at| self.note(&now, at))
     }
 
     /// Whether this file can go together with others: looked at as before a move of its own. `None` says only that it has to go alone,
@@ -814,7 +825,7 @@ impl Run {
             return Vec::new();
         }
         list.iter().for_each(|c| self.sent(&c.path, c.room));
-        send_many(list, on)
+        send_many(list, on, &mut |i, at| self.note(&list[i], at))
     }
 
     /// Whether the bin has room for all of these together. They lie on one drive.
@@ -840,36 +851,48 @@ fn may(on: bool, admin: bool) -> Result<(), No> {
 
 // ---- what lies there
 
-struct Seen {
-    id: FileId,
-    dir: bool,
-    size: u64,
-    written: u32,
+pub struct Seen {
+    pub id: FileId,
+    pub dir: bool,
+    pub size: u64,
+    pub written: u32,
     /// The file has other names. A listing can be late for them: the size and the time are written where it was changed.
-    names: bool,
+    pub names: bool,
     attrs: u32,
     /// Another name for something elsewhere (a junction, a symbolic link). Other marks, such as OneDrive's, are on folders like any other.
-    link: bool,
-    path: PathBuf,
+    pub link: bool,
+    pub path: PathBuf,
+}
+
+/// An open file or folder, the entry itself and not where a link leads. Nobody else is kept from it.
+pub struct Opened(HANDLE);
+
+impl Opened {
+    pub fn at(p: &Path, rights: u32) -> std::io::Result<Opened> {
+        let w = wide(literal(p));
+        let h = unsafe { CreateFileW(w.as_ptr(), rights, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, null(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, null_mut()) };
+        if h == INVALID_HANDLE_VALUE { Err(std::io::Error::last_os_error()) } else { Ok(Opened(h)) }
+    }
+
+    pub fn handle(&self) -> HANDLE {
+        self.0
+    }
+}
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        unsafe { CloseHandle(self.0) };
+    }
 }
 
 /// Looks at what a path names now: the entry itself, not where a link leads.
-fn see(p: &Path) -> Result<Seen, No> {
-    struct Close(HANDLE);
-    impl Drop for Close {
-        fn drop(&mut self) {
-            unsafe { CloseHandle(self.0) };
-        }
-    }
-    let w = wide(literal(p));
-    let h = unsafe { CreateFileW(w.as_ptr(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, null(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, null_mut()) };
-    if h == INVALID_HANDLE_VALUE {
-        return Err(match std::io::Error::last_os_error().kind() {
-            std::io::ErrorKind::NotFound => No::Changed,
-            _ => No::Unreadable,
-        });
-    }
-    let h = Close(h);
+pub fn see(p: &Path) -> Result<Seen, No> {
+    let h = Opened::at(p, FILE_READ_ATTRIBUTES).map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { No::Changed } else { No::Unreadable })?;
+    see_open(&h)
+}
+
+/// The same for one that is open already: what is done with it then is done with this very entry.
+pub fn see_open(h: &Opened) -> Result<Seen, No> {
     let mut i: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     let mut name = vec![0u16; 32768];
     let n = unsafe { GetFinalPathNameByHandleW(h.0, name.as_mut_ptr(), name.len() as u32, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS) } as usize;
@@ -1235,6 +1258,30 @@ fn is_held(p: &Path) -> bool {
     h == INVALID_HANDLE_VALUE
 }
 
+/// Whether a thing that was moved to the bin could lie there: right in an account's part of a drive's bin, under a name Windows gives.
+pub fn is_a_place_in_a_bin(p: &Path) -> bool {
+    #[cfg(test)]
+    if let Some(a) = ASIDE.with_borrow(|a| a.clone()) {
+        return p.parent().is_some_and(|d| low(d) == low(&a));
+    }
+    #[cfg(feature = "trial_bin")]
+    return trial::bin().is_some_and(|b| p.parent().is_some_and(|d| low(d) == low(&b)));
+    #[cfg(not(feature = "trial_bin"))]
+    {
+        let p = low(p);
+        let parts: Vec<&str> = p.split('\\').collect();
+        matches!(parts[..], [drive, "$recycle.bin", user, name] if drive.len() == 2 && user.starts_with("s-1-") && name.len() > 2 && name.starts_with("$r"))
+    }
+}
+
+/// It is no longer in the bin: the one that stands for it in trials keeps count.
+pub fn came_back(room: u64) {
+    #[cfg(feature = "trial_bin")]
+    trial::came_back(room);
+    #[cfg(not(feature = "trial_bin"))]
+    let _ = room;
+}
+
 /// Is it in the Recycle Bin of its drive, and the same item? (On one NTFS drive a move keeps the id.)
 fn is_in_the_bin(p: &Path, asked: &Checked) -> bool {
     low(p).get(3..).is_some_and(|r| r.starts_with(r"$recycle.bin\")) && is_same(p, asked)
@@ -1261,6 +1308,8 @@ struct Sink {
 /// From the engine's thread to the one that waits for it.
 enum Word {
     Ask(On, mpsc::Sender<Answer>),
+    /// It was seen in the bin, there.
+    Kept(usize, PathBuf),
     End,
 }
 
@@ -1324,7 +1373,8 @@ impl Sink_Impl {
             h.codes.push(hr.0);
             h.kept |= kept;
         }
-        if kept {
+        if let Some(at) = at.filter(|_| kept) {
+            _ = self.ask.send(Word::Kept(i, at));
             _ = self.ask(On::Went(i));
         }
     }
@@ -1371,30 +1421,33 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
     fn ResumeTimer(&self) -> windows_core::Result<()> { Ok(()) }
 }
 
+/// Told where in the bin one of a list was seen, as soon as it was.
+type Kept<'a> = &'a mut dyn FnMut(usize, &Path);
+
 /// Hands a checked item to Windows' engine and looks what came of it.
-fn send(asked: &Checked) -> Result<(), No> {
+fn send(asked: &Checked, kept: Kept) -> Result<(), No> {
     if !is_same(&asked.path, asked) {
         return Err(No::Changed);
     }
-    let (heard, code) = engine(std::slice::from_ref(asked), HOW, &mut |_| Ok(()));
+    let (heard, code) = engine(std::slice::from_ref(asked), HOW, &mut |_| Ok(()), kept);
     heard[0].verdict(look_after(asked), code)
 }
 
 /// The same for several files at once. Each is looked at by itself afterwards: the engine's one number says nothing of a single one.
-fn send_many(list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Option<Result<(), No>>> {
-    let (heard, code) = engine(list, HOW, on);
+fn send_many(list: &[Checked], on: &mut dyn FnMut(On) -> Answer, kept: Kept) -> Vec<Option<Result<(), No>>> {
+    let (heard, code) = engine(list, HOW, on, kept);
     list.iter().zip(&heard).map(|(c, h)| h.outcome(c, code)).collect()
 }
 
 /// The engine, on a thread of its own (the shell wants one it can set up its way): what it said of each, and its error or 0.
-fn engine(asked: &[Checked], how: u32, on: &mut dyn FnMut(On) -> Answer) -> (Vec<Heard>, i32) {
+fn engine(asked: &[Checked], how: u32, on: &mut dyn FnMut(On) -> Answer, kept: Kept) -> (Vec<Heard>, i32) {
     #[cfg(feature = "trial_bin")]
     return {
         let _ = how;
-        (trial::engine(asked, on), 0)
+        (trial::engine(asked, on, kept), 0)
     };
     #[cfg(not(feature = "trial_bin"))]
-    windows_engine(asked, how, on)
+    windows_engine(asked, how, on, kept)
 }
 
 #[cfg(test)]
@@ -1404,7 +1457,7 @@ thread_local! {
 }
 
 #[cfg_attr(feature = "trial_bin", allow(dead_code))]
-fn windows_engine(asked: &[Checked], how: u32, on: &mut dyn FnMut(On) -> Answer) -> (Vec<Heard>, i32) {
+fn windows_engine(asked: &[Checked], how: u32, on: &mut dyn FnMut(On) -> Answer, kept: Kept) -> (Vec<Heard>, i32) {
     /// Said also when the engine's thread breaks.
     struct End(mpsc::Sender<Word>);
     impl Drop for End {
@@ -1465,8 +1518,12 @@ fn windows_engine(asked: &[Checked], how: u32, on: &mut dyn FnMut(On) -> Answer)
         }
         r.err().map_or(0, |e| e.code().0)
     });
-    while let Ok(Word::Ask(what, answer)) = words.recv() {
-        _ = answer.send(on(what));
+    loop {
+        match words.recv() {
+            Ok(Word::Ask(what, answer)) => _ = answer.send(on(what)),
+            Ok(Word::Kept(i, at)) => kept(i, &at),
+            Ok(Word::End) | Err(_) => break,
+        }
     }
     let ran = ran.join();
     let h = std::mem::take(&mut *heard.lock().unwrap_or_else(|e| e.into_inner()));
@@ -1504,8 +1561,19 @@ mod trial {
         Held { items: ITEMS.load(SeqCst) + number("RUSTYTREE_TRIAL_ITEMS").unwrap_or(0), size: BYTES.load(SeqCst) }
     }
 
+    pub fn bin() -> Option<PathBuf> {
+        std::env::var_os("RUSTYTREE_TRIAL_BIN").map(PathBuf::from).filter(|b| b.is_dir())
+    }
+
+    /// (what an earlier start of the program put there was never counted)
+    pub fn came_back(room: u64) {
+        for (n, by) in [(&ITEMS, 1), (&BYTES, room)] {
+            _ = n.try_update(SeqCst, SeqCst, |n| Some(n.saturating_sub(by)));
+        }
+    }
+
     /// Like Windows' engine it takes its time to get ready, then little for each, and the first no ends it.
-    pub fn engine(list: &[Checked], on: &mut dyn FnMut(On) -> Answer) -> Vec<Heard> {
+    pub fn engine(list: &[Checked], on: &mut dyn FnMut(On) -> Answer, kept: Kept) -> Vec<Heard> {
         let delay = Duration::from_millis(number("RUSTYTREE_TRIAL_DELAY").unwrap_or(80));
         std::thread::sleep(delay);
         let mut all: Vec<Heard> = list.iter().map(|_| Heard::default()).collect();
@@ -1514,7 +1582,7 @@ mod trial {
                 std::thread::sleep(delay / 40);
             }
             all[i] = match on(On::Before(i)) {
-                Ok(()) => one(asked),
+                Ok(()) => one(asked, &mut |at| kept(i, at)),
                 Err(why) => Heard { refused: Some(why), codes: vec![ERROR_CANCELLED.to_hresult().0], ..Default::default() },
             };
             if !all[i].kept {
@@ -1525,9 +1593,9 @@ mod trial {
         all
     }
 
-    fn one(asked: &Checked) -> Heard {
+    fn one(asked: &Checked, kept: &mut dyn FnMut(&Path)) -> Heard {
         let failed = |code: u32| Heard { failed: Some(code as i32), codes: vec![code as i32], ..Default::default() };
-        let Some(bin) = std::env::var_os("RUSTYTREE_TRIAL_BIN").map(PathBuf::from).filter(|b| b.is_dir()) else { return failed(0x8007_0005) };
+        let Some(bin) = bin() else { return failed(0x8007_0005) };
         if !is_as_it_was(&asked.path, asked) {
             return Heard { changed: true, ..Default::default() };
         }
@@ -1538,7 +1606,11 @@ mod trial {
             return failed(0x8007_0000 | e.raw_os_error().unwrap_or(5) as u32);
         }
         BYTES.fetch_add(asked.room, SeqCst);
-        Heard { moved: true, kept: is_same(&to, asked), codes: vec![0], ..Default::default() }
+        let is_there = is_same(&to, asked);
+        if is_there {
+            kept(&to);
+        }
+        Heard { moved: true, kept: is_there, codes: vec![0], ..Default::default() }
     }
 }
 
@@ -1587,7 +1659,7 @@ mod tests {
 
     /// Windows' engine with a single item.
     fn engine_of_one(c: &Checked, how: u32) -> (Heard, i32) {
-        let (mut h, code) = engine(std::slice::from_ref(c), how, &mut |_| Ok(()));
+        let (mut h, code) = engine(std::slice::from_ref(c), how, &mut |_| Ok(()), &mut |_, _| {});
         (h.remove(0), code)
     }
 
@@ -2146,7 +2218,7 @@ mod tests {
         };
         fs::rename(&f, t.0.join("aside")).unwrap();
         t.file("a.txt", "two");
-        assert_eq!(send(&c), Err(No::Changed));
+        assert_eq!(send(&c, &mut |_, _| {}), Err(No::Changed));
         // and when that happens after the last look here: Windows' engine is ended by the sink
         let (h, code) = engine_of_one(&c, HOW);
         eprintln!("exchanged: {h:?} {code:#x}");
@@ -2173,7 +2245,7 @@ mod tests {
         // the folder itself, and a file whose way leads through it by now
         assert_eq!((check(&d, did, true), check(&d.join("in.txt"), fid, false)), (Err(No::Changed), Err(No::Changed)));
         // exchanged after the question, and after the last look before the engine
-        assert_eq!((Run::default().recycle_if(true, false, &before), send(&before)), (Err(No::Changed), Err(No::Changed)));
+        assert_eq!((Run::default().recycle_if(true, false, &before), send(&before, &mut |_, _| {})), (Err(No::Changed), Err(No::Changed)));
         let (h, _) = engine_of_one(&before, HOW);
         assert!(h.changed && !h.moved && !h.kept, "{h:?}");
         // scanned as the link it is by now, it is called one
@@ -2206,7 +2278,7 @@ mod tests {
             fs::create_dir(&own).unwrap();
             fs::write(own.join("x.css"), "made by RustyTree's tests").unwrap();
             let Some(c) = checked(&t, &page, false) else { return };
-            assert_eq!(send(&c), Ok(()));
+            assert_eq!(send(&c, &mut |_, _| {}), Ok(()));
             eprintln!("page with {ending}: page there {}, folder there {}", page.exists(), own.exists());
             assert!(!page.exists() && own.join("x.css").exists());
         }
@@ -2239,7 +2311,7 @@ mod tests {
         }
         let held = fs::File::options().read(true).share_mode(0).open(d.join("b.txt")).unwrap();
         let Some(c) = checked(&t, &d, true) else { return };
-        let r = send(&c);
+        let r = send(&c, &mut |_, _| {});
         let left = fs::read_dir(&d).map_or(0, |l| l.count());
         eprintln!("folder with an open file: {r:?}, {left} of 3 files there");
         drop(held);
@@ -2271,7 +2343,7 @@ mod tests {
                 false
             }
         });
-        let r = send(&c);
+        let r = send(&c, &mut |_, _| {});
         assert!(again.join().unwrap());
         eprintln!("folder made again at once: {r:?}, new one there {}", d.exists());
         assert_eq!(r, Ok(()));
@@ -2308,7 +2380,7 @@ mod tests {
                 Err(no) if no_bin_here(&no) => return,
                 r => r.unwrap(),
             };
-            assert_eq!(send(&c), Ok(()));
+            assert_eq!(send(&c, &mut |_, _| {}), Ok(()));
             assert!(!p.exists());
         }
     }

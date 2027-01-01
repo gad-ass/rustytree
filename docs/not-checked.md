@@ -14,13 +14,14 @@
 - The way to the timeline of a film with a real mouse and keyboard, and with several screens. It was tried on a hidden desktop. In rustyfiles 1.3.4 a click in the preview closes it while Space is held; in 1.3.6-beta.3 it does not.
 - Downloading the preview on Windows on ARM, behind a proxy, and on a computer where no rustyfiles ever was: it was tried with the ones here hidden from it, into a folder for the trial.
 - Dragging with a real mouse to what is collected for the bin: it was tried on a hidden desktop with messages sent to the window, from the tree and the map, and the move after it was pretended.
+- Putting things back from the real Recycle Bin. It was tried with an ordinary folder in the place of the bin, with up to 20,000 files. That a move to the real bin keeps the number of a file, and where its parts lie there, was seen with a few small files.
 - Emptying the Recycle Bin. It was tried with a pretended bin only; reading what the real one holds was not tried on its own.
 - Going from the window with administrator rights to a normal one ("Normal window"). How it looks was seen, the step itself was not.
 - The remembered scans of a whole real drive: they were tried with a demo folder, and with damaged files.
-- The translations: 209 of the 319 texts were translated by machine, and no speaker has read them.
+- The translations: 229 of the 339 texts were translated by machine, and no speaker has read them.
 - Most of the 49 languages on the screen: seen were English, Polish, German, Finnish and Arabic.
 
-**Good to know:** RustyTree moves things to the Recycle Bin and can empty it, but does not put things back. That is done in Windows, from the bin itself: "Open" in RustyTree's list of the bin leads there.
+**Good to know:** RustyTree puts back only what it moved to the Recycle Bin itself. Everything else is put back in Windows, from the bin itself: "Open" in RustyTree's list of the bin leads there.
 
 **Known limit:** closed during the scan of a busy hard disk, the window goes at once, but the program can stay in the Task Manager for some seconds (up to 16 in our trials), probably until Windows has its answer from the disk.
 

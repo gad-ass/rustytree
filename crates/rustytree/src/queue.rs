@@ -14,6 +14,7 @@ use crate::ask::Said;
 use crate::basket;
 use crate::copies::{self, Moved, Moving, Stays};
 use crate::model::Tab;
+use crate::putback::{Of, Writing};
 use crate::recycle::{self, Checked, No};
 
 /// What goes, with what has to be there still when it does.
@@ -62,7 +63,9 @@ impl Job {
         };
         // (of a single thing nobody knows how far it is: it has its name instead)
         let name = if let (What::Each(l), true) = (&what, basket.is_empty()) && l.len() == 1 { Some(tree.name(l[0].0).replace(char::is_control, " ")) } else { None };
-        let moving = Moving::of(items.len() as u64).sized(size).named(name);
+        let mut moving = Moving::of(items.len() as u64).sized(size).named(name);
+        let of = match &what { What::Each(_) => Of::Chosen, What::Older(..) => Of::Older, What::Copies(_) => Of::Copies };
+        moving.lot = Writing::new(&root, of).map(Arc::new);
         Job { id, tree, root, tab, what, items, basket, moving, taken: AtomicBool::new(false), ended: AtomicBool::new(false) }
     }
 

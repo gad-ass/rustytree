@@ -48,6 +48,31 @@ pub(super) struct Away {
     lists: [UniformListScrollHandle; 5],
     /// Lists that ended meanwhile, chosen in it or with things of it in them: what went leaves it, and what did not is marked again.
     ended: Vec<Arc<Job>>,
+    /// Something came back into it meanwhile.
+    grew: bool,
+}
+
+impl Away {
+    pub(super) fn is_of(&self, tree: &Arc<Tree>) -> bool {
+        Arc::ptr_eq(&self.tree, tree)
+    }
+
+    /// Its own, and those of the lists that ended meanwhile.
+    pub(super) fn trees(&self) -> impl Iterator<Item = &Arc<Tree>> {
+        std::iter::once(&self.tree).chain(self.ended.iter().map(|j| &j.tree))
+    }
+
+    pub(super) fn watch(&self) -> Option<&Watch> {
+        self.watch.as_ref()
+    }
+
+    /// Things came back into it; `lost`: one of those that this scan knows nothing of.
+    pub(super) fn has_more(&mut self, lost: Option<&Path>) {
+        self.grew = true;
+        if let Some(p) = lost.filter(|p| p.starts_with(&self.root)) {
+            if let Some(w) = &self.watch { w.tell(p) } else { (self.stale, self.stale_by) = (true, Some(p.into())) }
+        }
+    }
 }
 
 /// The entries of `job` that did not go, as the scan `t` numbers them: by itself where it is of that scan, else only by what was found of
@@ -96,8 +121,8 @@ impl View {
     }
 
     /// The first one that waits begins, when none goes.
-    fn start_next(&mut self, cx: &mut Context<Self>) {
-        if self.runs {
+    pub(super) fn start_next(&mut self, cx: &mut Context<Self>) {
+        if self.runs || self.is_putting_back() {
             return;
         }
         let Some(job) = self.jobs.first().cloned() else { return };
@@ -180,7 +205,12 @@ impl View {
         if touched {
             self.find_older(cx);
         }
-        self.say_done(job, r, here, cx);
+        let noted = job.moving.lot.as_ref().and_then(|l| l.end());
+        let is_noted = noted.is_some();
+        if !r.gone.is_empty() || is_noted {
+            self.went_to_bin(noted, cx);
+        }
+        self.say_done(job, r, here, is_noted, cx);
         self.start_next(cx);
         self.ask(cx);
         cx.notify();
@@ -200,7 +230,7 @@ impl View {
         }
     }
 
-    fn say_done(&mut self, job: &Job, r: copies::Moved, here: bool, cx: &mut Context<Self>) {
+    fn say_done(&mut self, job: &Job, r: copies::Moved, here: bool, noted: bool, cx: &mut Context<Self>) {
         let single = job.moving.name.is_some();
         // (what was not begun after a "stop" is no failure: it is only counted)
         let (gone, left) = (r.gone.len() as u64, (job.items.len() - r.gone.len().min(job.items.len())) as u64);
@@ -238,6 +268,10 @@ impl View {
         let id = job.id;
         // (all went before the user's eyes: said, and nobody has to close it)
         if here && left == 0 && said.is_none() {
+            // (the strip says it, with the way back)
+            if noted {
+                return cx.notify();
+            }
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(SAID).await;
                 let _ = this.update(cx, |v, cx| {
@@ -353,7 +387,7 @@ impl View {
             selected: self.selected, in_list: self.in_list, on_head: self.on_head, alone: self.alone, tab: self.tab, wanted: self.wanted.clone(),
             basket: std::mem::take(&mut self.basket), copies: std::mem::take(&mut self.copies), older: std::mem::take(&mut self.older), synced: std::mem::take(&mut self.synced),
             lists: [std::mem::replace(&mut self.rows, new()), std::mem::replace(&mut self.list, new()), std::mem::replace(&mut self.copies_list, new()), std::mem::replace(&mut self.older_list, new()), std::mem::replace(&mut self.changes_list, new())],
-            ended: Vec::new(),
+            ended: Vec::new(), grew: false,
         });
     }
 
@@ -418,6 +452,9 @@ impl View {
         self.lay_older();
         self.look_for_moving(others, cx);
         self.follow_searches(cx);
+        if a.grew {
+            self.copies_again(cx);
+        }
         self.find_older(cx);
         self.read_bins(cx);
         self.ask(cx);
@@ -561,7 +598,7 @@ impl View {
         (!lines.is_empty()).then(|| v_flex().flex_shrink_0().w_full().children(lines))
     }
 
-    fn small_button(&self, id: (&'static str, u64), icon: Option<I>, name: String) -> Stateful<Div> {
+    pub(super) fn small_button(&self, id: (&'static str, u64), icon: Option<I>, name: String) -> Stateful<Div> {
         let l = &self.look;
         h_flex().id(id).flex_shrink_0().h(self.px(26.)).px(px(8.)).gap(px(6.)).rounded(px(6.)).border_1().border_color(l.border).bg(l.card).cursor_pointer().hover(|s| s.bg(l.hover))
             .children(icon.map(|i| Icon::new(i).size(self.px(14.)).text_color(l.ink2))).when(!name.is_empty(), |d| d.child(name))

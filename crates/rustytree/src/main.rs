@@ -20,6 +20,7 @@ mod older;
 mod paint;
 mod page;
 mod preview;
+mod putback;
 mod queue;
 mod ready;
 mod recycle;

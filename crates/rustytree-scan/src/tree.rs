@@ -6,9 +6,11 @@
 //! some milliseconds for half a million folders. The threads that scan never touch a total, so they do not wait for each other, and a
 //! window can ask for fresh totals several times a second.
 
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering::*};
 
 use rayon::prelude::*;
@@ -35,7 +37,7 @@ pub(crate) const AWAY: u8 = 32;
 
 /// What tells a file or folder from any other on this computer, also from a later one of the same name: the volume's serial number,
 /// and the NTFS record with the number of times it was used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FileId {
     pub volume: u32,
     pub file: u64,
@@ -174,6 +176,27 @@ impl Metric {
     }
 }
 
+/// An entry that was taken out of the numbers, with what it counted.
+struct Forgotten {
+    id: NodeId,
+    /// Of a file.
+    size: u64,
+    alloc: u64,
+    /// The folder a folder lay in, and what lay directly in it and in each one below.
+    parent: u32,
+    folders: Vec<Emptied>,
+}
+
+struct Emptied {
+    place: u32,
+    count: u32,
+    files: u32,
+    mtime: u32,
+    size: u64,
+    alloc: u64,
+    largest: u64,
+}
+
 pub struct Tree {
     root: PathBuf,
     nodes: Seg<Node, 16>,
@@ -184,6 +207,7 @@ pub struct Tree {
     pub(crate) volume: AtomicU32,
     pub(crate) cancel: AtomicBool,
     full: AtomicBool,
+    forgotten: Mutex<Vec<Forgotten>>,
 }
 
 impl Tree {
@@ -197,6 +221,7 @@ impl Tree {
             volume: AtomicU32::new(0),
             cancel: AtomicBool::new(false),
             full: AtomicBool::new(false),
+            forgotten: Mutex::default(),
         };
         let mut b = Vec::new();
         crate::seg::to_wtf8(root.file_name().unwrap_or(root.as_os_str()).to_string_lossy().encode_utf16(), &mut b);
@@ -522,14 +547,16 @@ impl Tree {
         if id == 0 || n.flags.fetch_or(GONE, Relaxed) & GONE != 0 {
             return;
         }
+        let mut was = Forgotten { id, size: 0, alloc: 0, parent: NONE, folders: Vec::new() };
         let mut open = Vec::new();
         if let Some(p) = self.place(id) {
-            self.dirs.at(p).parent.store(NONE, Relaxed);
+            was.parent = self.dirs.at(p).parent.swap(NONE, Relaxed);
             open.push(id);
         } else if n.flags.load(Relaxed) & (LINK | POINTS) == 0 {
             let d = self.dirs.at(n.dir.load(Relaxed));
-            d.size.fetch_sub(n.size.swap(0, Relaxed), Relaxed);
-            d.alloc.fetch_sub(n.alloc.swap(0, Relaxed), Relaxed);
+            (was.size, was.alloc) = (n.size.swap(0, Relaxed), n.alloc.swap(0, Relaxed));
+            d.size.fetch_sub(was.size, Relaxed);
+            d.alloc.fetch_sub(was.alloc, Relaxed);
             d.files.fetch_sub(1, Relaxed);
             self.set_largest(d);
         }
@@ -537,10 +564,78 @@ impl Tree {
             open.extend(self.children(f).filter(|&c| self.is_dir(c)));
             if let Some(p) = self.place(f) {
                 let d = self.dirs.at(p);
-                [&d.count, &d.files, &d.mtime].iter().for_each(|x| x.store(0, Relaxed));
-                [&d.size, &d.alloc, &d.largest].iter().for_each(|x| x.store(0, Relaxed));
+                let (small, large) = (|x: &AtomicU32| x.swap(0, Relaxed), |x: &AtomicU64| x.swap(0, Relaxed));
+                was.folders.push(Emptied { place: p, count: small(&d.count), files: small(&d.files), mtime: small(&d.mtime), size: large(&d.size), alloc: large(&d.alloc), largest: large(&d.largest) });
             }
         }
+        self.forgotten().push(was);
+    }
+
+    fn forgotten(&self) -> std::sync::MutexGuard<'_, Vec<Forgotten>> {
+        self.forgotten.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Which of the entries that were [forgotten](Self::forget) these are, by their paths and, where the scan knows it, who they are. In
+    /// their order; `None` for what is none of them. (A scan through a `subst` drive has other paths: there the name and the id tell it.)
+    pub fn find_forgotten(&self, wanted: &[(&Path, FileId)]) -> Vec<Option<NodeId>> {
+        let low = |p: &Path| p.to_string_lossy().to_lowercase();
+        let (mut by_path, mut by_id) = (HashMap::new(), HashMap::new());
+        for f in self.forgotten().iter() {
+            by_path.insert(low(&self.path(f.id)), f.id);
+            if let Some(i) = self.file_id(f.id) {
+                by_id.entry((i.volume, i.file)).or_insert_with(Vec::new).push(f.id);
+            }
+        }
+        wanted.iter().map(|(p, id)| {
+            let there = by_path.get(&low(p)).copied().filter(|&n| self.file_id(n).is_none_or(|i| i == *id));
+            there.or_else(|| match by_id.get(&(id.volume, id.file)).map(Vec::as_slice) {
+                Some(&[n]) if p.file_name().is_some_and(|f| low(Path::new(f)) == self.name(n).to_lowercase()) => Some(n),
+                _ => None,
+            })
+        }).collect()
+    }
+
+    /// Entries that were [forgotten](Self::forget) are there again, with all that was in them, and count as before. Returns those: one in a
+    /// folder that is still gone is not.
+    pub fn take_back(&self, ids: &[NodeId]) -> Vec<NodeId> {
+        let wanted: HashSet<NodeId> = ids.iter().copied().collect();
+        let mut all = self.forgotten();
+        let (mut back, mut still) = (Vec::new(), Vec::new());
+        // (the last one first: what was in a folder went before the folder itself)
+        for f in std::mem::take(&mut *all).into_iter().rev() {
+            let n = self.nodes.at(f.id);
+            let up = n.dir.load(Relaxed);
+            let in_gone = std::iter::successors(Some(self.node_of_place(up)), |&n| self.parent(n)).any(|n| self.is_gone(n));
+            if in_gone || !wanted.contains(&f.id) {
+                still.push(f);
+                continue;
+            }
+            for e in &f.folders {
+                let d = self.dirs.at(e.place);
+                for (x, v) in [(&d.count, e.count), (&d.files, e.files), (&d.mtime, e.mtime)] {
+                    x.store(v, Relaxed);
+                }
+                for (x, v) in [(&d.size, e.size), (&d.alloc, e.alloc), (&d.largest, e.largest)] {
+                    x.store(v, Relaxed);
+                }
+            }
+            if let Some(p) = self.place(f.id) {
+                self.dirs.at(p).parent.store(f.parent, Relaxed);
+            } else if n.flags.load(Relaxed) & (LINK | POINTS) == 0 {
+                let d = self.dirs.at(up);
+                n.size.store(f.size, Relaxed);
+                n.alloc.store(f.alloc, Relaxed);
+                d.size.fetch_add(f.size, Relaxed);
+                d.alloc.fetch_add(f.alloc, Relaxed);
+                d.files.fetch_add(1, Relaxed);
+                d.largest.fetch_max(f.size, Relaxed);
+            }
+            n.flags.fetch_and(!GONE, Relaxed);
+            back.push(f.id);
+        }
+        still.reverse();
+        *all = still;
+        back
     }
 
     fn set_largest(&self, d: &Dir) {
@@ -720,5 +815,65 @@ mod tests {
             let all = t.total(0, &t.totals());
             assert_eq!((all.size, all.alloc, all.files), (1000, 400, 1), "asked first: {asked_first}");
         }
+    }
+
+    /// X:\ has a (1 and 2 bytes, and deep with 4) and a file of 8.
+    fn small() -> Tree {
+        let t = Tree::new(Path::new(r"X:\"));
+        t.volume.store(7, Relaxed);
+        let mut w = Worker::default();
+        let mut entry = |name: &str, size, flags| Entry { size, alloc: size * 10, record: 40 + size as u32, flags, mtime: size as u32, len: name.len() as u16, name: t.names.push(&mut w.names, name.as_bytes()).unwrap(), ..Default::default() };
+        let lists = [vec![entry("a", 0, DIR), entry("8", 8, 0)], vec![entry("1", 1, 0), entry("2", 2, 0), entry("deep", 100, DIR)], vec![entry("4", 4, 0)]];
+        for (i, l) in lists.iter().enumerate() {
+            t.add_listing(&mut w, i as u32, l, State::Listed).unwrap();
+        }
+        t
+    }
+
+    #[test]
+    fn what_comes_back_counts_as_before() {
+        let t = small();
+        let n = |p: &str| t.find(&Path::new(r"X:\").join(p)).unwrap();
+        let all = || { let all = t.totals(); (0..t.len()).map(|i| t.total(i, &all)).collect::<Vec<_>>() };
+        let before = all();
+        assert_eq!((before[0].size, before[0].alloc, before[0].files, before[0].dirs, before[0].largest), (15, 150, 4, 2, 8));
+        let (a, one, deep, four, eight) = (n("a"), n(r"a\1"), n(r"a\deep"), n(r"a\deep\4"), n("8"));
+        // one after the other, each in what goes next, and all at once back
+        for list in [vec![eight], vec![one], vec![a], vec![four, deep, one, a, eight], vec![a, eight]] {
+            list.iter().for_each(|&n| t.forget(n));
+            assert!(all()[0].size < 15);
+            let mut back = t.take_back(&list);
+            (back.sort_unstable(), assert_eq!(all(), before, "{list:?}"));
+            let mut list = list;
+            list.sort_unstable();
+            assert_eq!(back, list);
+            assert!(t.take_back(&list).is_empty() && all() == before, "twice");
+        }
+    }
+
+    #[test]
+    fn nothing_comes_back_into_a_folder_that_is_gone() {
+        let t = small();
+        let n = |p: &str| t.find(&Path::new(r"X:\").join(p)).unwrap();
+        let (a, one, two) = (n("a"), n(r"a\1"), n(r"a\2"));
+        [one, two, a].iter().for_each(|&n| t.forget(n));
+        let size = || t.total(0, &t.totals()).size;
+        assert!(t.take_back(&[one]).is_empty() && size() == 8);
+        // the folder as it was when it went, without what had gone before
+        assert_eq!((t.take_back(&[a]), size()), (vec![a], 12));
+        assert_eq!((t.take_back(&[one]), size()), (vec![one], 13));
+        assert!(t.is_gone(two));
+    }
+
+    #[test]
+    fn what_was_forgotten_is_found_by_its_path_or_by_who_it_is() {
+        let t = small();
+        let n = |p: &str| t.find(&Path::new(r"X:\").join(p)).unwrap();
+        let (one, two) = (n(r"a\1"), n(r"a\2"));
+        let id = |file| FileId { volume: 7, file };
+        let one_was = |p: &'static str, i| t.find_forgotten(&[(Path::new(p), id(i))])[0];
+        assert_eq!(one_was(r"X:\a\1", 41), None, "it is still there");
+        (t.forget(one), t.forget(two));
+        assert_eq!((one_was(r"x:\A\1", 41), one_was(r"X:\a\1", 42), one_was(r"Y:\other\1", 41), one_was(r"Y:\other\3", 41)), (Some(one), None, Some(one), None));
     }
 }

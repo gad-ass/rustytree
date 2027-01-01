@@ -57,6 +57,7 @@ rustyfiles also has a Disk usage page of its own. If that is enough for you, you
 ## Deleting and the network
 
 - Files and folders go to the Recycle Bin, after a question. You can also empty the bin from RustyTree, after another question; that cannot be undone.
+- "Put back" brings back what RustyTree moved to the bin, right after the move or another day. It never replaces a file: where something with the same name is now, it asks.
 - While files move, a line at the top shows how far it is. You can scan another folder and add more to the queue; "Show" leads back to the list.
 - Up to 50 files go in one step, and each is still checked right before its turn. In a trial with an ordinary folder in the place of the bin, 400 small files took 2.5 seconds.
 - If a file is also in OneDrive, Dropbox, Google Drive or another cloud that RustyTree knows, the question says that it is deleted there too. You can add other cloud folders in the settings.

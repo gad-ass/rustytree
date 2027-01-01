@@ -3,6 +3,7 @@
 //! Only that there was a change is kept, not what it was: the answer to it is a new scan, so a change that was lost (Windows drops them
 //! when there are too many at once) costs nothing.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -26,11 +27,17 @@ struct Seen {
     first: Mutex<Option<PathBuf>>,
     /// What the program itself removes, below the folder: that is no news.
     own: Mutex<Vec<PathBuf>>,
+    /// What the program itself puts there, each once: that is none either.
+    coming: Mutex<HashSet<PathBuf>>,
 }
 
 impl Seen {
     fn own(&self) -> std::sync::MutexGuard<'_, Vec<PathBuf>> {
         self.own.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn coming(&self) -> std::sync::MutexGuard<'_, HashSet<PathBuf>> {
+        self.coming.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -95,6 +102,28 @@ impl Watch {
         if let Ok(p) = path.strip_prefix(&self.root) {
             self.seen.own().push(p.to_path_buf());
         }
+    }
+
+    /// This program is about to put these there.
+    pub fn brings(&self, paths: &[PathBuf]) {
+        let coming: HashSet<PathBuf> = paths.iter().filter_map(|p| p.strip_prefix(&self.root).ok()).map(Path::to_path_buf).collect();
+        // (whoever removes one of them then is somebody else. One lock after the other: the thread that hears them takes both)
+        self.seen.own().retain(|o| !coming.contains(o));
+        self.seen.coming().extend(coming);
+    }
+
+    /// Something that this program did is not in the scan: it is news all the same.
+    pub fn tell(&self, path: &Path) {
+        if let Ok(p) = path.strip_prefix(&self.root) {
+            self.seen.first.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| p.to_path_buf());
+            self.seen.changes.fetch_add(1, Relaxed);
+        }
+    }
+
+    /// It put these there after all not.
+    pub fn did_not_bring(&self, paths: &[PathBuf]) {
+        let mut coming = self.seen.coming();
+        paths.iter().filter_map(|p| p.strip_prefix(&self.root).ok()).for_each(|p| _ = coming.remove(p));
     }
 
     /// These were not removed after all.
@@ -168,6 +197,9 @@ fn run(mut r: Reading, stop: &Handle, seen: &Seen, drive: bool) {
         let mut own = seen.own();
         for (action, path) in changes(bytes) {
             if matches!(action, FILE_ACTION_ADDED | FILE_ACTION_RENAMED_NEW_NAME) {
+                if seen.coming().remove(&path) {
+                    continue;
+                }
                 // (a new thing in the removed one's place: from here on it is somebody else's)
                 own.retain(|o| !path.starts_with(o));
             }
@@ -283,6 +315,30 @@ mod tests {
         assert!(more_than(&w, 0));
         // made again under the same name and removed by another
         let steps: [&dyn Fn(); 2] = [&|| fs::create_dir(t.0.join("inside")).unwrap(), &|| fs::remove_dir(t.0.join("inside")).unwrap()];
+        for step in steps {
+            let n = w.changes();
+            step();
+            assert!(more_than(&w, n));
+        }
+    }
+
+    #[test]
+    fn what_this_program_puts_there_is_none_once() {
+        let t = Temp::new("brings");
+        let (seen, bin) = (t.0.join("seen"), t.0.join("bin"));
+        fs::create_dir_all(&seen).unwrap();
+        fs::create_dir_all(bin.join("folder").join("in it")).unwrap();
+        fs::write(bin.join("a"), "1").unwrap();
+        let w = Watch::start(&seen).unwrap();
+        let (a, folder) = (seen.join("a"), seen.join("folder"));
+        w.brings(&[a.clone(), folder.clone(), seen.join("b")]);
+        w.did_not_bring(&[seen.join("b")]);
+        fs::rename(bin.join("a"), &a).unwrap();
+        fs::rename(bin.join("folder"), &folder).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!((w.changes(), w.first()), (0, None));
+        // the one that did not come, and another one under the same name
+        let steps: [&dyn Fn(); 3] = [&|| fs::write(seen.join("b"), "").unwrap(), &|| fs::remove_file(&a).unwrap(), &|| fs::write(&a, "").unwrap()];
         for step in steps {
             let n = w.changes();
             step();

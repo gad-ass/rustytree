@@ -54,6 +54,8 @@ use crate::Args;
 mod moving;
 #[path = "clouded.rs"]
 mod clouded;
+#[path = "back.rs"]
+mod back;
 #[path = "start.rs"]
 mod start;
 #[path = "tidy.rs"]
@@ -179,6 +181,8 @@ enum Over {
     First,
     /// All that goes to the bin or waits for it.
     Queue,
+    /// Where something lay that was to be put back lies something else now.
+    Taken(Rc<back::Taken>),
     /// The window is closed while a list goes: whether the rest goes too.
     Closing,
 }
@@ -187,7 +191,7 @@ impl Over {
     /// Enter closes it: "OK" under a message, and "Cancel" under a question before the bin, never what the question is about.
     fn enter_closes(&self) -> bool {
         matches!(self, Over::Problem(_) | Over::NotFetched(_) | Over::Check(..) | Over::Delete(..) | Over::DeleteNumbered(_) | Over::Hidden(..) | Over::DeleteCopies(..) | Over::CheckOlder | Over::DeleteOlder(_)
-            | Over::CheckBasket | Over::DeleteBasket(_) | Over::EmptyBin(..) | Over::Forget(..) | Over::Closing)
+            | Over::CheckBasket | Over::DeleteBasket(_) | Over::EmptyBin(..) | Over::Forget(..) | Over::Closing | Over::Taken(_))
     }
 
     /// It has a list of its own, whose rows can be looked at and have a menu: the questions, the messages and what was collected.
@@ -664,6 +668,8 @@ pub struct View {
     bins: Vec<(PathBuf, recycle::Held)>,
     all_bins: recycle::Held,
     emptying: bool,
+    /// What can be put back from the bin.
+    returns: back::Returns,
     /// How long the last answer about the scan took.
     answer_took: Duration,
     /// What changed first since the scan.
@@ -866,6 +872,7 @@ impl View {
             bins: Vec::new(),
             all_bins: Default::default(),
             emptying: false,
+            returns: Default::default(),
             answer_took: Duration::ZERO,
             stale_by: None,
             updated: false,
@@ -900,6 +907,7 @@ impl View {
             v.preview.raise();
             // (it can have been emptied in Windows meanwhile)
             v.read_bins(cx);
+            v.look_at_lots_again(cx);
         }).detach();
         v.read_drives(cx);
         v.read_menu(cx);
@@ -1057,8 +1065,10 @@ impl View {
 
     /// Closes what lies over the window. The first question closed without an answer is "not now": it does not come again.
     fn close_over(&mut self, cx: &mut Context<Self>) {
-        if matches!(self.over.take(), Some(Over::First)) {
-            self.menu_answered(cx);
+        match self.over.take() {
+            Some(Over::First) => self.menu_answered(cx),
+            Some(Over::Taken(t)) => self.answer_taken(&t, false, cx),
+            _ => {}
         }
         cx.notify();
     }
@@ -1105,12 +1115,13 @@ impl View {
     fn open_bin(&mut self, cx: &mut Context<Self>) {
         self.over = if matches!(self.over, Some(Over::Bin)) { None } else { Some(Over::Bin) };
         self.read_bins(cx);
+        self.look_at_lots(cx);
         cx.notify();
     }
 
-    /// Whether the bin can be emptied now: not while something is on its way into it.
+    /// Whether the bin can be emptied now: not while something is on its way into it or out of it.
     fn may_empty(&self) -> bool {
-        recycle::DELETING && !self.admin && !self.is_moving() && !self.emptying
+        recycle::DELETING && !self.admin && !self.is_moving() && !self.emptying && !self.is_putting_back()
     }
 
     fn empty_bin(&mut self, root: Option<PathBuf>, asked: recycle::Held, cx: &mut Context<Self>) {
@@ -1136,6 +1147,7 @@ impl View {
                 // (with the free space, which is what it was emptied for)
                 v.read_drives(cx);
                 v.read_bins(cx);
+                v.look_at_lots(cx);
                 cx.notify();
             });
         }).detach();
@@ -1383,12 +1395,13 @@ impl View {
         self.earlier.clear();
         self.leave_changes(cx);
         cx.spawn(async move |this, cx| {
-            let r = cx.background_spawn(async { kept::folder().map_or(Ok(()), |d| kept::forget(&d)) }).await;
+            let r = cx.background_spawn(async { kept::folder().map_or(Ok(()), |d| kept::forget(&d)).and(crate::putback::folder().map_or(Ok(()), |d| crate::putback::forget(&d))) }).await;
             let _ = this.update(cx, |v, cx| {
                 if let Err(e) = r {
                     v.over = Some(Over::Problem(Said::new(Tone::Error, say("Error"), e.to_string())));
                 }
                 v.read_kept(cx);
+                v.look_at_lots(cx);
                 cx.notify();
             });
         }).detach();
@@ -1807,7 +1820,8 @@ impl View {
 
     /// Nothing may move while a question is open, a menu names a file, or something of this scan is on its way to the bin.
     fn may_refresh(&self) -> bool {
-        self.over.is_none() && self.carrying.is_none() && !self.is_choosing_older() && self.lock.is_empty() && !self.moves_here() && !self.asking && self.scan.is_none() && matches!(self.copies.state, copies::State::Before)
+        // (the bin's panel shows nothing of this scan, and what it put back is looked for in the tree beside it)
+        matches!(self.over, None | Some(Over::Bin)) && self.carrying.is_none() && !self.is_choosing_older() && self.lock.is_empty() && !self.moves_here() && !self.is_putting_back() && !self.asking && self.scan.is_none() && matches!(self.copies.state, copies::State::Before)
     }
 
     /// The map's tiles as they are drawn at this moment.
@@ -3682,6 +3696,7 @@ impl View {
     fn settings_or_not(&mut self, cx: &mut Context<Self>) {
         self.over = if matches!(self.over, Some(Over::Settings)) { None } else { Some(Over::Settings) };
         self.read_kept(cx);
+        self.look_at_lots(cx);
         self.look_for_fetched(cx);
         cx.notify();
     }
@@ -5179,7 +5194,7 @@ impl View {
                 (v.carrying, v.hover, v.hover_map) = (None, None, false);
                 v.collect(c.node, c.alone, cx);
             }))
-            .child(left).when(!self.basket.is_empty(), |d| d.child(self.basket_button(cx))).child(self.bin_button(cx))
+            .child(left).when(!self.basket.is_empty(), |d| d.child(self.basket_button(cx))).children(self.back_note(cx)).child(self.bin_button(cx))
     }
 
     /// How much was collected; a click shows what.
@@ -5257,7 +5272,7 @@ impl View {
                         cx.notify();
                     })))
         });
-        self.panel().p(px(6.)).w(self.px(470.)).child(div().px(px(10.)).pt(px(8.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Recycle Bin"))).children(rows)
+        self.panel().p(px(6.)).w(self.px(470.)).child(div().px(px(10.)).pt(px(8.)).pb(px(4.)).text_color(l.ink3).text_size(self.px(12.)).child(say("Recycle Bin"))).children(rows).children(self.lot_rows(cx))
             // (what is opened from the window with administrator rights would have them too)
             .when(!self.admin, |d| d.child(div().my(px(4.)).h(px(1.)).bg(l.divider)).child(h_flex().id("bin-open").w_full().h(self.px(32.)).px(px(10.)).gap(px(10.)).rounded(px(6.)).hover(|s| s.bg(l.hover))
                 .child(Icon::new(I::FolderOpen).size(self.px(16.)).text_color(l.ink2)).child(say("Open")).on_click(cx.listener(|v, _, _, cx| {
@@ -5459,7 +5474,7 @@ impl View {
             .when(!self.admin, |d| d.child(title(say("Earlier scans")))
                 .child(self.switch("s-remember", say("Remember scans to see what changed"), s.remember, cx, |s| s.remember = !s.remember))
                 .child(h_flex().h(self.px(34.)).justify_between().gap(px(10.)).child(div().text_color(l.ink2).child(format!("{} · {}", text::count(self.kept.0), text::size(self.kept.1))))
-                    .child(self.button("forget-scans", None, say("Forget the remembered scans"), self.kept.0 > 0).border_1().border_color(l.border).on_click(cx.listener(|v, _, _, cx| if v.kept.0 > 0 {
+                    .child(self.button("forget-scans", None, say("Forget the remembered scans"), self.kept.0 + self.returns.held.0 > 0).border_1().border_color(l.border).on_click(cx.listener(|v, _, _, cx| if v.kept.0 + v.returns.held.0 > 0 {
                         v.over = Some(Over::Forget(v.kept.0, v.kept.1));
                         cx.notify();
                     })))))
@@ -5648,8 +5663,9 @@ impl View {
                 Card { sum, list: Some(List::of(Arc::new(list))), after: last, main: Some((say("Empty Recycle Bin"), true)), ..Card::new(Tone::Warning, say("Empty the Recycle Bin?"), cancel) }.with_caution(changed(*again).into_iter().collect())
             }
             Over::Forget(n, size) => {
-                let what = say("Your files stay as they are.");
-                Card { sum: format!("{} · {}", text::count(*n), text::size(*size)), text: vec![what.into()], main: Some((say("Clear"), true)), ..Card::new(Tone::Warning, say("Forget the remembered scans"), cancel) }
+                let lists = (self.returns.held.0 > 0).then(|| say("The lists for putting things back from the Recycle Bin go too. The things themselves stay there."));
+                let text = [say("Your files stay as they are.")].into_iter().chain(lists).map(String::from).collect();
+                Card { sum: format!("{} · {}", text::count(*n), text::size(*size)), text, main: Some((say("Clear"), true)), ..Card::new(Tone::Warning, say("Forget the remembered scans"), cancel) }
             }
             Over::Hidden(n, files, size) => {
                 let name = self.tree.as_ref()?.name(*n).into_owned().replace(char::is_control, " ");
@@ -5672,6 +5688,7 @@ impl View {
                 Card { text, list: (!p.rows.is_empty()).then(|| List::of(p.rows.clone())), ..Card::new(p.tone, p.title.clone(), "OK") }
             }
             Over::Closing => self.closing_card(),
+            Over::Taken(t) => self.taken_card(t),
             Over::Drives | Over::Settings | Over::Filters | Over::Menu { .. } | Over::Group { .. } | Over::Basket | Over::Bin | Over::Earlier(_) | Over::News | Over::Queue => return None,
         };
         let after = card.after.iter().cloned().chain(self.ask_note.clone()).collect();
@@ -5694,6 +5711,7 @@ impl View {
                 self.show_everything(window, cx);
             }
             Some(Over::Forget(..)) => self.forget_scans(cx),
+            Some(Over::Taken(t)) => self.answer_taken(&t, true, cx),
             Some(Over::Closing) => self.close_window(true, window),
             Some(Over::First) => {
                 self.close_over(cx);
@@ -5961,6 +5979,7 @@ impl Render for View {
         if matches!(self.over, Some(Over::Closing)) && !self.asks_before_close() || matches!(self.over, Some(Over::Queue)) && !self.is_moving() {
             self.over = None;
         }
+        self.ask_later();
         // (the language can change)
         let name = say("Filter");
         if self.named != name {

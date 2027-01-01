@@ -12,6 +12,7 @@
 - [Older versions](#older-versions)
 - [Finding and sparing in "Clean up"](#finding-and-sparing-in-clean-up)
 - [Moving things to the Recycle Bin](#moving-things-to-the-recycle-bin)
+- [Putting things back](#putting-things-back)
 - [Emptying the Recycle Bin](#emptying-the-recycle-bin)
 - [In a tab of rustyfiles](#in-a-tab-of-rustyfiles)
 - [Look and language](#look-and-language)
@@ -256,6 +257,23 @@ question, and what had not been moved by then stays where it is.
 Afterwards RustyTree looks whether the bin has that very item; when that cannot be seen, it says so.
 
 The bin is Windows' own. What Windows does with it later, and what another program changes during the move, is not in RustyTree's hands.
+
+## Putting things back
+
+After a move, the line at the bottom has "Put back": it brings everything of that move back to where it was. "Recycle Bin" at the bottom has the list
+of earlier moves with the same button, also after RustyTree was closed.
+
+Before anything is moved, RustyTree looks whether what lies in the bin is still the same thing: its number on the drive, its size and its date. Then:
+
+- when something with the same name is there by now, nothing is replaced. The rest comes back, and one question asks about all of those: leave them in
+  the bin ("Skip"), or put them back as "name (2)";
+- when the folder is gone, it is made again;
+- when the drive is not connected, the button is grey and says so;
+- when something did not work, the number says how many came back and how many did not, "Why?" has the reasons, and the rest stays in the list.
+
+What you put back or deleted in Windows itself, or emptied, disappears from the list. Things that came to the bin from elsewhere, or before this
+version, are not in it. While things are on their way to the bin or back, the other direction waits. The window with administrator rights puts nothing
+back.
 
 ## Emptying the Recycle Bin
 
