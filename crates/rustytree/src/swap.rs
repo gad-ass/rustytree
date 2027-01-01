@@ -736,6 +736,16 @@ mod tests {
         assert!(!beside(&p.exe(), "old").exists());
     }
 
+    /// Since RustyTree updates itself, everybody's program comes from a release.
+    #[test]
+    fn what_builds_a_release_cannot_write_to_the_repository() {
+        let all = include_str!("../../../.github/workflows/release.yml").replace('\r', "");
+        let (head, jobs) = all.split_once("\njobs:\n").unwrap();
+        let (build, publish) = jobs.split_once("\n  publish:\n").unwrap();
+        assert!(head.contains("\npermissions:\n  contents: read") && !head.contains(": write") && !build.contains("permissions:"));
+        assert_eq!((publish.matches(": write").count(), publish.matches("    permissions:\n      contents: write\n").count()), (1, 1));
+    }
+
     #[test]
     fn errors_are_told_apart() {
         let of = |c: u32| Why::from(io::Error::from_raw_os_error(c as i32));
