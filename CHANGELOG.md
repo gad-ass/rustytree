@@ -26,7 +26,7 @@ Changed
 - The buttons over "Older versions" stay in their places when another number of versions is kept.
 - Older versions in a folder that is synced with a cloud stand under "Check first", and no button marks copies in such a folder.
 - The preview has a steady place: from the tree over the map, from the map over the tree. Where you move it, the next ones open too, until RustyTree is closed.
-- Duplicates are found sooner on an SSD: in a trial with 8,263 files (1.7 GB) that were not in memory yet, in 0.5 seconds instead of 0.9. Older versions are found sooner too: in a made-up scan of about 1 million files and folders, in 0.03 seconds instead of 0.19.
+- Duplicates are found sooner on an SSD: in a trial with 8,263 files (1.7 GB) that were not in memory yet, in 0.4 seconds instead of 0.9. Older versions are found sooner too: in a made-up scan of about 1 million files and folders, in 0.03 seconds instead of 0.19.
 - A long list goes to the Recycle Bin much faster: up to 50 files go in one step, and each is still looked at right before its turn. In a trial with an ordinary folder in the place of the bin, 400 small files took 2.5 seconds; before, each file took about 0.09 seconds.
 - The map moves with less work when it has thousands of tiles.
 - In a small window the lists of "Clean up" come before the map: where it would leave less than five lines, the list is there alone.

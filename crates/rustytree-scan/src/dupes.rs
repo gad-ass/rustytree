@@ -27,8 +27,7 @@ use crate::tree::{FileId, NodeId, Totals, Tree};
 
 /// What the second step reads at each end of a file.
 const EDGE: u64 = 64 << 10;
-/// What all readers together keep in memory, and the most for one. (Of less at a time an SSD gives a large file more slowly.)
-const BUFFERS: u64 = 6 << 20;
+/// What a reader takes at a time. (Of less an SSD gives a large file more slowly: with 384 KB a set of large ones took 250 ms, not 153.)
 const BUFFER: u64 = 1 << 20;
 
 type Print = [u8; 32];
@@ -273,13 +272,12 @@ struct Search<'a> {
 impl Search<'_> {
     /// Reads on from where the file stands. `None`: stopped, or it ended early.
     fn read(&self, f: &mut File, h: &mut sys::Sha, mut left: u64) -> Option<()> {
-        let most = BUFFER.min(BUFFERS / rayon::current_num_threads() as u64);
-        let mut buffer = vec![0u8; left.min(most) as usize];
+        let mut buffer = vec![0u8; left.min(BUFFER) as usize];
         while left > 0 {
             if self.cancel.load(Relaxed) {
                 return None;
             }
-            let want = left.min(most) as usize;
+            let want = left.min(BUFFER) as usize;
             let n = f.read(&mut buffer[..want]).ok().filter(|&n| n > 0)?;
             h.add(&buffer[..n])?;
             left -= n as u64;
